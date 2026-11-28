@@ -18,8 +18,36 @@
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
   var UI_TAG = "PRISM-POPUP-BUTTON";
 
+  // A PRISM panel that closes with the finger still down leaves nothing under the finger but the page (B-626, 2026-11-28, a report
+  // from Safari on an iPhone that a tap off the quick bar or the menu opened the link under it; in headless Firefox a finger that
+  // moved 14 px before it lifted closed the bar as a drag, the clear layer went with it, and the page got the lift). Every closer
+  // of a panel calls PV.pressShield: the press that is going on, or that ended a moment ago, is taken to its end here and its
+  // click with it, and a clear layer handed over stays where it is for that long (it also covers frames, which this window's
+  // listeners do not see). The next press is the page's. A mouse closes on the click itself and needs none of this.
+  var SHIELD_MS = 350, fingerDown = false, liftAt = 0, shield = false, kept = [], keptT = 0;
+  function fingerOf(e) { return e.type.indexOf("touch") === 0 || e.pointerType === "touch" || e.pointerType === "pen"; }
+  function shieldOn() {
+    if (!shield) return false;
+    if (fingerDown || Date.now() - liftAt < SHIELD_MS) return true;
+    shieldOff(); return false;
+  }
+  function shieldOff() {
+    shield = false; if (keptT) { clearInterval(keptT); keptT = 0; }
+    kept.splice(0).forEach(function (l) { try { l.remove(); } catch (e) {} });
+  }
+  PV.pressShield = function (layer) {
+    if (!(fingerDown || Date.now() - liftAt < SHIELD_MS)) { if (layer) { try { layer.remove(); } catch (e) {} } return false; }
+    shield = true; if (layer) kept.push(layer);
+    if (!keptT) keptT = setInterval(shieldOn, 100);
+    return true;
+  };
+  ["touchcancel", "pointercancel"].forEach(function (type) {
+    addEventListener(type, function (e) { if (fingerOf(e)) { fingerDown = false; liftAt = Date.now(); } }, { capture: true, passive: true });
+  });
   ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "auxclick", "dblclick", "touchstart", "touchend", "keydown", "keyup", "keypress"].forEach(function (type) {
     addEventListener(type, function (e) {
+      if ((type === "touchstart" || type === "pointerdown") && fingerOf(e)) { if (shield) shieldOn(); fingerDown = true; }   // a shield past its time is ended before a new press begins
+      else if ((type === "touchend" || type === "pointerup") && fingerOf(e)) { fingerDown = false; liftAt = Date.now(); }
       if (e.__prismInner) return;
       if (e.key === "Escape") return;   // Escape always reaches the UI's own closers
       var path = e.composedPath ? e.composedPath() : [];
@@ -45,6 +73,12 @@
         e.stopImmediatePropagation();
         if (e.cancelable && /^(click|auxclick|dblclick)$/.test(type)) e.preventDefault();
         if (type === "click") { try { PV.panelClose(); } catch (x) {} }
+        return;
+      }
+      if (!ours && !/^key/.test(type) && shieldOn()) {
+        e.stopImmediatePropagation();
+        if (e.cancelable && /^(click|auxclick|dblclick)$/.test(type)) e.preventDefault();
+        if (type === "click") shieldOff();   // the press's own click: taken, and the shield is done
         return;
       }
       if (!ours) return;

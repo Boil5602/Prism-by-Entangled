@@ -1759,7 +1759,7 @@
       } catch (e2) {}
     }
     c.__peepKeyhole = null; c.__peepSaved = null;
-    try { if (c.__peepShield && c.__peepShield.parentNode) c.__peepShield.parentNode.removeChild(c.__peepShield); } catch (e5) {}
+    try { if (c.__peepShield && c.__peepShield.parentNode) { if (PV.pressShield) PV.pressShield(c.__peepShield); else c.__peepShield.parentNode.removeChild(c.__peepShield); } } catch (e5) {}   // kept to the end of a press still going on (B-626)
     c.__peepShield = null;
     if (c.__peepScroll) { try { removeEventListener("scroll", c.__peepScroll, { capture: true }); } catch (e6) {} c.__peepScroll = null; }
     try { (c.__peepHidden || []).forEach(function (h) { if (h[1]) h[0].style.setProperty("visibility", h[1], h[2]); else h[0].style.removeProperty("visibility"); }); } catch (e4) {}

@@ -515,7 +515,9 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
   function closePanel() {
     if (!panelOpen) return;
     panelOpen = false; if (pill) pill.classList.remove("on"); armSmall();
-    if (pvBar) { previewBarOff(); try { PV.inpagePreviewEnd(); } catch (e) {} } if (panel) panel.remove(); panel = null; if (scrim) scrim.remove(); scrim = null;
+    if (pvBar) { previewBarOff(); try { PV.inpagePreviewEnd(); } catch (e) {} } if (panel) panel.remove(); panel = null;
+    // the clear layer stays to the end of a press that is still going on (B-626): the finger that closed the panel lifts on it
+    if (scrim) { if (PV.pressShield) PV.pressShield(scrim); else scrim.remove(); } scrim = null;
     removeEventListener("click", tapAway, true); removeEventListener("keydown", escClose, true); removeEventListener("scroll", scrollAway, { capture: true });
   }
   PV.panelIsOpen = function () { return panelOpen; };
@@ -594,9 +596,6 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     ".qc:first-child{border-left:0}.qc .qi{color:#F0A83C;width:24px;height:24px}.qc.on{background:rgba(240,168,60,.2);color:#F2F4F7}",
     ".qc:hover{color:#F2F4F7}",
     ".qbd{position:absolute;top:7px;left:50%;margin-left:6px;min-width:18px;height:18px;border-radius:9px;background:#F0A83C;color:#0A0C0F;font:700 11px/18px 'Segoe UI',-apple-system,Roboto,sans-serif;text-align:center;padding:0 4px}",
-    ".qstrip{display:flex;gap:8px;margin-bottom:8px}",
-    ".qchip{flex:1;height:44px;border-radius:14px;background:rgba(20,23,28,.97);border:1px solid #2C333E;display:flex;align-items:center;justify-content:center;gap:8px;font:600 14px/1 'Segoe UI',-apple-system,Roboto,sans-serif;color:#F2F4F7;box-shadow:0 6px 24px rgba(0,0,0,.6);padding:0 12px;white-space:nowrap}",
-    ".qchip.on{border-color:#F0A83C;background:rgba(58,44,22,.98)}.qchip.on .qi{color:#F0A83C}",
     ".qover{margin-bottom:8px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.6);max-height:50vh;overflow:auto}.qover .qlist{margin:0}",
     ".qsw{flex:none;display:inline-block;width:60px;height:30px;border-radius:9px;border:1px solid #2C333E;background:#0A0C0F;position:relative}",
     ".qsw span{position:absolute;left:2px;top:2px;width:30px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 11px/1 'Segoe UI',-apple-system,Roboto,sans-serif;color:#F2F4F7;background:linear-gradient(#4A5362,#2F3642)}",
@@ -752,18 +751,8 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     if (!vtotal) popsUp = false;
     var off = veilIsOff();
     if (popsUp) add(panel, add(el("div", "qover"), qlist(blockedRows())));
-    else if ((HAS_SUG || HAS_AI) && !off) {
-      var chip = function (label, k) {
-        var hidden = prefHere(k);
-        var c = tapBtn("qchip" + (hidden ? " on" : ""), [ico(hidden ? "eyeoff" : "eye"), label], function () {
-          var nv = !hidden; if (PV.setSiteChoice) PV.setSiteChoice(k, nv === prefAll(k) ? null : nv);
-          renderPanel();
-        }, label + (hidden ? ": hidden" : ": shown"));
-        c.setAttribute("data-k", k);
-        return c;
-      };
-      add(panel, add(el("div", "qstrip"), HAS_SUG && chip("Suggested", "suggestedVeil"), HAS_AI && chip("AI-made", "aiVeil")));
-    }
+    // No switches over the bar (2026-11-28, asked for the Suggested and AI-made chips to go: the bar holds its four cells and the
+    // list of stopped popups, nothing more; the two settings have their rows under This site and All sites).
     var bar = el("div", "qbar");
     var cell = function (id, kids, fn, cls) { var c = tapBtn("qc" + (cls ? " " + cls : ""), kids, fn); c.setAttribute("data-q", id); return c; };
     if (vtotal) bar.appendChild(cell("popups", [ico("win"), el("span", "qbd", String(vtotal)), el("span", null, "Popups")], function () { popsUp = !popsUp; renderPanel(); }, popsUp ? "on" : ""));
@@ -1020,7 +1009,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
   addEventListener("resize", function () { if (setFrame && setWant) settingsSize(setWant); });
   function settingsClose() {
     try { if (setKey) removeEventListener("keydown", setKey, true); } catch (e) {}
-    try { if (setHost) setHost.remove(); } catch (e) {}
+    try { if (setHost) { setHost.remove(); if (PV.pressShield) PV.pressShield(); } } catch (e) {}
     setHost = null; setFrame = null; setKey = null; setWant = 0;
   }
   function settingsSize(h) {
@@ -1040,7 +1029,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
         + "iframe{position:fixed;z-index:2147483647;top:16px;left:50%;transform:translateX(-50%);width:min(380px,calc(100vw - 32px));height:300px;"
         + "border:1px solid #2C333E;border-radius:14px;background:#14171C;box-shadow:0 24px 80px rgba(0,0,0,.6);color-scheme:dark}";
       var dim = document.createElement("div"); dim.className = "dim";
-      dim.addEventListener("click", function (ev) { ev.stopPropagation(); settingsClose(); });
+      dim.addEventListener("click", function (ev) { ev.stopPropagation(); ev.preventDefault(); settingsClose(); });
       setFrame = document.createElement("iframe");
       setFrame.setAttribute("title", "PRISM settings");
       setFrame.setAttribute("allow", "clipboard-write");   // Copy in the settings (the veil log)

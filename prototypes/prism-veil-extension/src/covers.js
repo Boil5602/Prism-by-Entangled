@@ -265,7 +265,7 @@
     clearTimeout(l.timer); clearInterval(l.watch);
     try { removeEventListener("scroll", lookClose, true); } catch (e) {}
     try { l.host.remove(); } catch (e2) {}
-    try { if (l.scrim) l.scrim.remove(); } catch (e5) {}
+    try { if (l.scrim) { if (PV.pressShield) PV.pressShield(l.scrim); else l.scrim.remove(); } } catch (e5) {}   // kept to the end of a press still going on (B-626)
     (l.moved || []).forEach(function (m) {
       LOOK_PROPS.forEach(function (p, i) { try { if (m.saved[i][0]) m.el.style.setProperty(p, m.saved[i][0], m.saved[i][1]); else m.el.style.removeProperty(p); } catch (e3) {} });
     });

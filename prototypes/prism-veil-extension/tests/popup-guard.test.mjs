@@ -131,3 +131,28 @@ describe("popup guard (isolated world, document_start)", () => {
     expect(seen).toEqual(["page click"]);
   });
 });
+describe("press shield (B-626)", () => {
+  it("a press under way at a panel close is stopped with its click, the clear layer is kept until then, the next press reaches the page", () => {
+    window.__prismVeilNS = {};
+    (0, eval)(read("src/popups-guard.js"));
+    const PV = window.__prismVeilNS;
+    document.body.innerHTML = "<a id='l' href='#x'>link</a>";
+    const a = document.getElementById("l"), seen = [];
+    ["touchend", "pointerup", "click"].forEach((t) => document.addEventListener(t, () => seen.push(t)));
+    const layer = document.createElement("div"); document.body.appendChild(layer);
+    const ev = (t) => a.dispatchEvent(new Event(t, { bubbles: true, cancelable: true }));
+    expect(PV.pressShield()).toBe(false);          // no press going on: nothing to take
+    ev("touchstart");
+    expect(PV.pressShield(layer)).toBe(true);      // the panel closes under a finger that is down
+    expect(layer.isConnected).toBe(true);
+    ev("touchend");
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true }); a.dispatchEvent(click);
+    expect(seen).toEqual([]);
+    expect(click.defaultPrevented).toBe(true);
+    expect(layer.isConnected).toBe(false);         // the press's click came: the layer is gone
+    ev("touchstart"); ev("touchend"); a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(seen).toEqual(["touchend", "click"]);   // the next press is the page's
+    const spare = document.createElement("div"); document.body.appendChild(spare);
+    return new Promise((r) => setTimeout(r, 400)).then(() => { PV.pressShield(spare); expect(spare.isConnected).toBe(false); });   // long after a lift: removed at once
+  });
+});

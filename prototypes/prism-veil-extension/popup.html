@@ -5,11 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The page is dark, and says so (2026-11-27, Safari on an iPhone: the title Safari draws over the sheet was black on the dark sheet, not readable). -->
 <meta name="color-scheme" content="dark">
-<!-- Saying it was not enough (B-623, 2026-11-27, Safari on an iPhone on 0.9.102: the title still black on the dark strip). Safari
-     draws its title in the phone's own light or dark, whatever the page says, over a strip in the page's colour. So on a phone set
-     to light the strip is given a light colour, by the theme colour and by the root's ground; the page under it stays dark. -->
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A0C0F">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#E8ECF2">
+<!-- Safari draws its title over a strip in the colour of the page's own ground (B-623). The strip is to look like the menu's own
+     top row under it (2026-11-28, asked for; the light strip of 0.9.104 was not liked), so the ground is that row's colour. -->
+<meta name="theme-color" content="#0A0C0F">
 <title>PRISM</title>
 <style>
   :root { --bezel:#0A0C0F; --rail:#101317; --wall:#14171C; --panel:#1E232B; --edge:#2C333E; --ink:#F2F4F7; --dim:#D4DAE3; --faint:#C0C8D2; --accent:#F0A83C; --off:#3A4250; --card:#1D222A; }
@@ -20,15 +18,14 @@
      everything that holds for every site on a sheet of two columns. One sheet, no scroll area, nothing deeper than a list that
      opens in place. Switches sit at the right of their rows; the picture sets and the sources are chips. */
   html, body { margin:0; }
-  /* iOS Safari alone (the touch-callout property is its own), with the phone set to light: a light ground behind Safari's black title */
-  /* 0.9.103 gave the root a light ground and the strip stayed dark (B-623, a picture on 0.9.103). The strip's colour in both pictures is
-     the body's own ground (#14171C), so the body's ground is the light one, and the dark the page shows is drawn by a layer under
-     the content. */
-  @supports (-webkit-touch-callout: none) { @media (prefers-color-scheme: light) {
-    html { background:#E8ECF2; }
-    html body { background:#E8ECF2; isolation:isolate; }   /* a stacking context, so the layer lies over this ground and under the content */
+  /* iOS Safari alone (the touch-callout property is its own). The strip Safari draws its title on takes the body's own ground
+     (B-623, read from two pictures), so the body's ground is the colour of the menu's top row and the strip reads as one piece
+     with it; the colour of the rest of the page is drawn by a layer under the content. Colours only: no size or position. */
+  @supports (-webkit-touch-callout: none) {
+    html { background:var(--bezel); }
+    html body { background:var(--bezel); isolation:isolate; }   /* a stacking context, so the layer lies over this ground and under the content */
     html body::before { content:""; position:fixed; left:0; top:0; right:0; bottom:0; background:var(--wall); z-index:-1; pointer-events:none; }
-  } }
+  }
   html.framed { overflow:hidden; scrollbar-width:thin; scrollbar-color:var(--edge) transparent; }
   html.framed body { min-width:0; }
   html.paged { overflow-y:auto; -webkit-overflow-scrolling:touch; }

@@ -157,7 +157,8 @@ describe("the quick bar and the menu", () => {
     const p = load("www.facebook.com"); await p.pass(0);
     p.PV.uiPrefs.aiVeil = true;
     p.press(".pill"); await p.pass(0);
-    expect(p.all(".qchip").map((c) => c.getAttribute("aria-label"))).toEqual(["Suggested: shown", "AI-made: hidden"]);
+    expect(p.all(".qchip").length).toBe(0); expect(p.$(".qstrip")).toBe(null);   // no switches over the bar (2026-11-28)
+    expect(p.cells()).toEqual(["reveal", "report", "prism", "more"]);
     p.press('[data-q="more"]');
     expect(p.rows()).toEqual(["Suggested", "AI-made", "Popups", "PRISM button"]);
     const g = () => p.$('.qglb[data-k="aiVeil"]'), e = () => p.$('.qeye[data-k="aiVeil"]');
