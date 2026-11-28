@@ -1009,6 +1009,14 @@ describe("carousel controls through the cover", () => {
     sr.elementsFromPoint = (x, y) => [y > 480 ? $("low") : y > 395 ? $("nav") : y < 250 && x > 370 ? $("x") : $("pic")];
     expect(PV.closeControls($("pic"))).toEqual([$("nav")]);   // not the strip below the picture, not the card's own button
   });
+  it("a Next button inside the covered post itself is not a hole (B-635, Instagram)", () => {
+    const PV = withCovers(loadVeil({ host: "www.instagram.com", width: 440, height: 836 }));
+    document.body.innerHTML = `<article id="post" ${R(0, 136, 440, 496)}><div ${R(0, 136, 440, 440)}><img ${R(0, 136, 440, 440)}>
+      <button id="nx" aria-label="Next" class="_afxw" ${R(394, 325, 46, 62)}><div ${R(402, 341, 30, 30)}></div></button></div></article>`;
+    const nx = document.getElementById("nx");
+    document.elementsFromPoint = () => [nx];
+    expect(PV.closeControls(document.getElementById("post"))).toEqual([]);
+  });
   it("a control the ad's own layer sits over is not a hole", () => {
     const PV = withCovers(loadVeil({ host: "www.msn.com" }));
     const { host, sr, $ } = card();

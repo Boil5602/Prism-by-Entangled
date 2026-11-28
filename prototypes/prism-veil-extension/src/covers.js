@@ -1193,6 +1193,10 @@
         if (!(cx > tr.left && cx < tr.right && cy > tr.top && cy < tr.bottom)) continue;
       }
       if (nk) {
+        // A slider's control inside the covered element itself moves between parts of the ad, and needs no opening; one beside
+        // the covered slide, in the unit around it, leads to the other slides (2026-11-28, B-635, a report from instagram.com on
+        // an iPhone: an opening over the `Next` button of an ad post's own pictures).
+        try { if (target !== e && (target.contains(e) || PV.deepContains(target, e))) continue; } catch (eIn) {}
         // a dots strip is long and thin (MSN's is 318 x 8); a nav button an X's size
         if (nk === "dots" ? (r.width < 16 || r.width > 420 || r.height < 4 || r.height > 40) : (r.width < 14 || r.width > 72 || r.height < 14 || r.height > 72)) continue;
         if (!PV.elVisible(e)) continue;
