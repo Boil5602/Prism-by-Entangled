@@ -303,6 +303,9 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
       clearTimeout(mv.t);
       if (mv.on) {
         pill.classList.remove("moving"); movedAt = Date.now();
+        // a second tick as the button is let go (B-628, 2026-11-28: no tick came at the hold in Safari on an iPhone, where the turn
+        // of the switch is made from a timer; this one is made inside the finger's own lift, which is what Safari may want)
+        if (keep) buzz();
         if (keep) { var r = pill.getBoundingClientRect(); setUi("pillPos", { r: Math.round(innerWidth - r.right), b: Math.round(innerHeight - r.bottom) }); }
         mv = null; pillPlace();
       } else mv = null;
