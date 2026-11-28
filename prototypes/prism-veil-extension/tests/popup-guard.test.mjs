@@ -156,3 +156,18 @@ describe("press shield (B-626)", () => {
     return new Promise((r) => setTimeout(r, 400)).then(() => { PV.pressShield(spare); expect(spare.isConnected).toBe(false); });   // long after a lift: removed at once
   });
 });
+describe("the tick at a long press", () => {
+  it("the click that turns the unseen switch is stopped before any page listener", () => {
+    window.__prismVeilNS = {};
+    (0, eval)(read("src/popups-guard.js"));
+    const PV = window.__prismVeilNS, seen = [];
+    document.addEventListener("click", () => seen.push("page click"), true);
+    const h = document.createElement("div"), sr = h.attachShadow({ mode: "closed" });
+    const lb = document.createElement("label"), inp = document.createElement("input"); inp.type = "checkbox"; lb.appendChild(inp); sr.appendChild(lb);
+    document.documentElement.appendChild(h);
+    PV.__buzz = true; lb.click(); PV.__buzz = false;
+    expect(seen).toEqual([]);
+    // (a browser turns the switch all the same: stopping a click does not stop its default; the test DOM does not model that)
+    h.remove();
+  });
+});

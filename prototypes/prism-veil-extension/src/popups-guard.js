@@ -48,6 +48,7 @@
     addEventListener(type, function (e) {
       if ((type === "touchstart" || type === "pointerdown") && fingerOf(e)) { if (shield) shieldOn(); fingerDown = true; }   // a shield past its time is ended before a new press begins
       else if ((type === "touchend" || type === "pointerup") && fingerOf(e)) { fingerDown = false; liftAt = Date.now(); }
+      if (PV.__buzz && type === "click") { e.stopImmediatePropagation(); return; }   // the turn of the unseen switch that gives the tick in the hand (popups-ui.js, buzz): nobody's click
       if (e.__prismInner) return;
       if (e.key === "Escape") return;   // Escape always reaches the UI's own closers
       var path = e.composedPath ? e.composedPath() : [];

@@ -269,6 +269,24 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     // from the right and the bottom (pv:ui.pillPos), and held inside the window at any size. A short press is the press it
     // always was; the click that ends a move opens nothing. A page cannot scroll under a move (touchmove is stopped then).
     var mv = null, movedAt = 0;
+    // A short tick in the hand as the long press takes hold (2026-11-28, asked for in Safari on an iPhone). Where the browser has
+    // navigator.vibrate, that. Safari on an iPhone has none: the one tick a page can get there is the one Safari gives when a
+    // switch control is turned, so a switch that is never shown, in a closed tree of its own, is turned once through its label
+    // and taken away. The click that turns it is stopped at the guard (PV.__buzz), so no page script and no PRISM control sees
+    // it. Whether Safari gives the tick for a turn made from a timer is not known: it does nothing where it does not.
+    function buzz() {
+      try { if (navigator.vibrate) { navigator.vibrate(12); return; } } catch (e) {}
+      var h = null;
+      try {
+        h = document.createElement("div"); h.setAttribute("data-prism-ui", "1"); h.setAttribute("aria-hidden", "true"); h.style.cssText = "display:none!important";
+        var sr = h.attachShadow({ mode: "closed" }), lb = document.createElement("label"), inp = document.createElement("input");
+        inp.type = "checkbox"; inp.setAttribute("switch", ""); lb.appendChild(inp); sr.appendChild(lb);
+        document.documentElement.appendChild(h);
+        PV.__buzz = true; lb.click();
+      } catch (e2) {}
+      PV.__buzz = false;
+      try { if (h) h.remove(); } catch (e3) {}
+    }
     function pillPlace(pos) {
       if (!pill) return;
       var p = pos || (PV.uiPrefs && PV.uiPrefs.pillPos);
@@ -293,7 +311,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
       if (panelOpen || (typeof e.button === "number" && e.button > 0)) return;
       var r = pill.getBoundingClientRect();
       mv = { x: e.clientX, y: e.clientY, dx: r.right - e.clientX, dy: r.bottom - e.clientY, on: false, t: 0 };
-      mv.t = setTimeout(function () { if (mv) { mv.on = true; pill.classList.add("moving"); if (PV.hideCredTip) PV.hideCredTip(pill); } }, 450);
+      mv.t = setTimeout(function () { if (mv) { mv.on = true; pill.classList.add("moving"); if (PV.hideCredTip) PV.hideCredTip(pill); buzz(); } }, 450);
     });
     function mvMove(x, y) {
       if (!mv) return false;
