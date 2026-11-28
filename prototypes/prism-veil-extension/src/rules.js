@@ -1820,6 +1820,41 @@
    * holding another target is not the ad) except for `whole` targets, which
    * win over anything nested inside them. Returns { targets:Set, why:Map }.
    */
+  // AN AD SLOT UNDER A VIDEO THAT IS PLAYING IS NOT ON SHOW (B-630, 2026-11-28, a report from reuters.com in Safari on an iPhone:
+  // a cover stayed on the player while the story's own video played; the player keeps its ad parts, Connatix's `cnx-ad-slot`
+  // video and link, in place at the player's size after the ad, under the story's video, and each matched a slot selector).
+  // Asked of the page itself: a video beside the slot, in the same box, that is playing and lies over most of the slot, and
+  // that the browser names before any part of the slot at the slot's middle. During an ad the story's video is not playing,
+  // so the ad keeps its cover. Only a slot with a video beside it pays for the question.
+  function underPlayingVideo(el) {
+    try {
+      if (typeof document.elementsFromPoint !== "function") return false;
+      var r = el.getBoundingClientRect(), over = null;
+      if (!(r.width > 0 && r.height > 0)) return false;
+      for (var box = el.parentElement, lv = 0; box && lv < 6 && box !== document.body && !over; lv++, box = box.parentElement) {
+        var vids = box.getElementsByTagName("video");
+        for (var i = 0; i < vids.length && i < 12 && !over; i++) {
+          var v = vids[i];
+          if (v === el || el.contains(v) || v.paused || v.ended || !(v.readyState >= 2) || !(v.currentTime > 0)) continue;
+          var vr = v.getBoundingClientRect();
+          var ix = Math.min(r.right, vr.right) - Math.max(r.left, vr.left), iy = Math.min(r.bottom, vr.bottom) - Math.max(r.top, vr.top);
+          if (ix > 0 && iy > 0 && ix * iy >= r.width * r.height * 0.8) over = v;
+        }
+      }
+      if (!over) return false;
+      var x = Math.max(1, Math.min(innerWidth - 2, r.left + r.width / 2)), y = Math.max(1, Math.min(innerHeight - 2, r.top + r.height / 2));
+      if (!(y > r.top && y < r.bottom && x > r.left && x < r.right)) return false;   // its middle is off the screen: not asked
+      var at = document.elementsFromPoint(x, y) || [];
+      for (var j = 0; j < at.length; j++) {
+        var n = at[j];
+        if (n.hasAttribute && (n.hasAttribute("data-prism-veil") || n.hasAttribute("data-prism-ui"))) continue;
+        if (n === over) return true;
+        if (n === el || el.contains(n)) return false;
+      }
+      return false;
+    } catch (e) { return false; }
+  }
+  PV.underPlayingVideo = underPlayingVideo;
   function collectTargets() {
     var targets = new Set(), why = new Map(), wholeCovers = new Set();
     if (!document.body) return { targets: targets, why: why };
@@ -1837,6 +1872,7 @@
         if (el.closest && el.closest("[data-prism-ui]")) return;   // PRISM's own cards: the look under a cover holds a copy of the covered element (covers.js)
         // an in-page pop held clear (src/inpage-pops.js, spec section 30): nothing in it is covered, so a cover made before it was held goes
         if (el.closest && el.closest("[data-prism-held='clear']")) return;
+        if (underPlayingVideo(el)) return;   // a player's ad part left under its story's playing video (B-630)
         if (el.__prismTooBigAt && Date.now() - el.__prismTooBigAt < 15000) return;   // a cover the sweep just dropped for growing to page/column size (any rule)
         targets.add(el); why.set(el, reason);
         if (whole) {

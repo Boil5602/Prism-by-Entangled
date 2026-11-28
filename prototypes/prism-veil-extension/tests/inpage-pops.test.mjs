@@ -368,6 +368,20 @@ describe("in-page pops", () => {
     u.remove(); await p.pass(1100);                                   // the page closes it: the page's own style is back
     expect(document.documentElement.style.getPropertyPriority("overflow-y")).toBe("");
   });
+  // B-629, 2026-11-28, ebaumsworld.com on an iPhone: the page stops its scroll a moment after its offer comes, when the offer is held already.
+  it("puts the scroll back when the page stops it after the offer was held, and the page's own style back when the offer goes", async () => {
+    const p = load(); await p.pass(0);
+    const u = offer(); await p.pass(1100);
+    expect(held(u)).toBe("clear");
+    expect(document.body.style.getPropertyValue("overflow-y")).toBe("");
+    document.body.style.overflow = "hidden"; await p.pass(1100);       // the stop comes late
+    expect(held(u)).toBe("clear");
+    expect(document.body.style.getPropertyValue("overflow-y")).toBe("auto");
+    expect(document.body.style.getPropertyPriority("overflow-y")).toBe("important");
+    u.remove(); await p.pass(1100);
+    expect(document.body.style.getPropertyPriority("overflow-y")).toBe("");
+    document.body.style.overflow = "";
+  });
   // B-588, 2026-11-26, USA Today on an iPhone: the page stops every press under its offer by a style on <html>, with its scroll free.
   it("puts the presses the offer stopped back while it is held, and the page's own style back when the offer goes", async () => {
     const p = load(); await p.pass(0);

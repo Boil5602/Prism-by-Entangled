@@ -1233,6 +1233,26 @@ describe("Dianomi on a phone (2026-11-23, CNN)", () => {
     expect(detect(W, html)).toEqual([]);
   });
 });
+describe("an ad slot under a playing video (B-630)", () => {
+  const page = `<div id="player-1" class="jwplayer" ${R(0, 200, 440, 248)}><div class="jw-media" ${R(0, 200, 440, 248)}><video id="story" class="jw-video" ${R(0, 200, 440, 248)}></video></div>
+    <div class="cnx-ad-bid-slot" ${R(0, 200, 440, 248)}><video id="adv" class="cnx-ad-slot cnx-ad-video-slot" aria-label="Advertisement" ${R(0, 200, 440, 248)}></video><a id="adl" class="cnx-ad-slot" href="https://www.adv.example/" ${R(0, 200, 440, 248)}></a></div></div>`;
+  const state = (id, o) => { const v = document.getElementById(id); Object.keys(o).forEach((k) => Object.defineProperty(v, k, { value: o[k], configurable: true })); };
+  const run = (PV, order, story) => {
+    document.body.innerHTML = page;
+    state("story", story);
+    document.elementsFromPoint = () => order.map((id) => document.getElementById(id));
+    const ct = PV.collectTargets(); const out = []; ct.targets.forEach((t) => out.push(t.id));
+    delete document.elementsFromPoint;
+    return out.sort();
+  };
+  it("is not covered while the story's video plays over it, and is covered while the ad is on top or the story is paused", () => {
+    const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 836 });
+    const playing = { paused: false, ended: false, readyState: 4, currentTime: 12 }, held = { paused: true, ended: false, readyState: 4, currentTime: 12 };
+    expect(run(PV, ["story", "adl", "adv"], playing)).toEqual([]);                 // the story plays, the ad parts lie under it
+    expect(run(PV, ["adl", "adv", "story"], playing)).toEqual(["adl", "adv"]);     // the ad parts are on top: an ad is on show
+    expect(run(PV, ["story", "adl", "adv"], held)).toEqual(["adl", "adv"]);        // the story is not playing: no proof, covered as before
+  });
+});
 describe("PRISM clear layers", () => {
   it("a finger's drag on a clear layer closes its panel, a tap does not (2026-11-23)", () => {
     const PV = loadVeil({ host: "www.linkedin.com" });

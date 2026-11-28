@@ -305,20 +305,28 @@
       } catch (e) {}
     });
   }
-  function unlockOn(rec) {
-    if (unlock) { freePress(); return true; }
-    try {
-      var b = document.body, bs = b ? getComputedStyle(b) : null;
-      if (bs && bs.position === "fixed") return false;
-      var saved = [];
-      [document.documentElement, b].forEach(function (n) {
+  // The stop on the scroll is looked for again at every look while an offer is held (B-629, 2026-11-28, ebaumsworld.com in Safari
+  // on an iPhone: with its offer tucked away the page could not be scrolled; the report shows the offer held clear and the bottom
+  // ad covered, which is what a stopped scroll gives). An offer is held the moment it comes, and the page may stop its scroll a
+  // moment after that, or again later: looked for once, at the hold, that stop was never undone.
+  function freeScroll() {
+    if (!unlock) return;
+    [document.documentElement, document.body].forEach(function (n) {
+      try {
         if (!n) return;
         var cs = getComputedStyle(n), y = cs.overflowY || String(cs.overflow || "").split(" ").pop();
         if (!/hidden|clip/.test(y)) return;
-        saved.push([n, n.style.getPropertyValue("overflow-y"), n.style.getPropertyPriority("overflow-y"), "overflow-y"]);
+        if (!unlock.saved.some(function (x) { return x[0] === n && x[3] === "overflow-y"; })) unlock.saved.push([n, n.style.getPropertyValue("overflow-y"), n.style.getPropertyPriority("overflow-y"), "overflow-y"]);
         n.style.setProperty("overflow-y", "auto", "important");
-      });
-      unlock = { saved: saved, rec: rec };
+      } catch (e) {}
+    });
+  }
+  function unlockOn(rec) {
+    try {
+      var b = document.body, bs = b ? getComputedStyle(b) : null;
+      if (bs && bs.position === "fixed") return false;
+      if (!unlock) unlock = { saved: [], rec: rec };
+      freeScroll();
       freePress();
       return true;
     } catch (e) { return false; }
@@ -504,7 +512,7 @@
       else if (!mine) clearOn(rec);
       return;
     }
-    if (rec.kind === "offer") { if (rec.mode === "clear") { clearOn(rec); if (unlock && unlock.rec === rec) freePress(); } return; }
+    if (rec.kind === "offer") { if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } } return; }
     // covered only because the page had stopped scrolling, and it scrolls again (an offer that stopped it has gone): tucked away
     if (rec.mode === "cover" && rec.lockCover && !scrollLocked() && !soundingVideo(rec.el)) { coverOff(rec); rec.mode = "clear"; clearOn(rec); return; }
     if (rec.mode === "clear") {

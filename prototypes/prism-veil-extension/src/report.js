@@ -166,6 +166,35 @@
                       bg: (ccs.backgroundImage || "").slice(0, 40), atPoint: (function () { var m = document.elementFromPoint(cr.left + cr.width / 2, cr.top + Math.min(cr.height / 2, innerHeight / 2)); return m ? (m.tagName + (m.hasAttribute("data-prism-veil") ? "#veil" : "")) : null; })() };
           d.cover.look = ct2.__lookDiag || null;   // the last small view of this cover: what it scaled and where (covers.js)
         } else d.cover = null;
+        // Every PRISM cover that lies over the reported element, whoever's it is (B-630, 2026-11-28, a report of a cover stuck on
+        // Reuters' player after Safari had been in the background: the report said no video cover was up and no display cover
+        // was on that element, so which cover it was could not be read). For each: its rule, its place and look, whether this
+        // copy of PRISM knows it (its video cover, one of its display covers, or neither: a cover left behind), and what it
+        // covers, with a video's own state. Tags, classes and numbers only.
+        try {
+          var er = el.getBoundingClientRect(), over = [], vvc = null;
+          try { var vvn = PV.vidVeil && PV.vidVeil(); vvc = vvn ? vvn.cover : null; } catch (eVv) {}
+          var mine = []; try { PV.veils.forEach(function (cv) { mine.push(cv); }); } catch (eMi) {}
+          var all = document.querySelectorAll("[data-prism-veil]");
+          for (var oi = 0; oi < all.length && over.length < 6; oi++) {
+            var oc = all[oi], or = oc.getBoundingClientRect();
+            if (or.width < 100 || or.height < 50 || oc.parentElement && oc.parentElement.closest && oc.parentElement.closest("[data-prism-veil]")) continue;
+            var ix = Math.min(er.right, or.right) - Math.max(er.left, or.left), iy = Math.min(er.bottom, or.bottom) - Math.max(er.top, or.top);
+            if (!(ix > 0 && iy > 0 && ix * iy >= er.width * er.height * 0.3)) continue;
+            var os = getComputedStyle(oc), ot = oc.__target || null, o = { why: String(oc.getAttribute("data-prism-why") || "").slice(0, 60), mode: oc.__mode || "",
+              rect: Math.round(or.left) + "," + Math.round(or.top) + " " + Math.round(or.width) + "x" + Math.round(or.height), opacity: os.opacity, z: os.zIndex, position: os.position,
+              known: oc === vvc ? "video cover" : mine.indexOf(oc) >= 0 ? "display cover" : "none", own: oc.getAttribute("data-prism-own") || "" };
+            if (ot && ot.getBoundingClientRect) {
+              var tr = ot.getBoundingClientRect(), ts = getComputedStyle(ot);
+              o.on = ot.tagName + "." + String(ot.className && ot.className.baseVal !== undefined ? ot.className.baseVal : ot.className || "").slice(0, 50) + " " + Math.round(tr.width) + "x" + Math.round(tr.height) +
+                " o" + ts.opacity + " " + ts.visibility + " " + ts.display + " z" + ts.zIndex + (ot.isConnected ? "" : " gone");
+              var tv = ot.tagName === "VIDEO" ? ot : (ot.querySelector ? ot.querySelector("video") : null);
+              if (tv) o.video = (tv.paused ? "paused" : "playing") + (tv.ended ? " ended" : "") + " t" + Math.round(tv.currentTime || 0) + "/" + Math.round(tv.duration || 0) + " ready" + tv.readyState + (tv.muted ? " muted" : "");
+            }
+            over.push(o);
+          }
+          if (over.length) d.coversOver = over;
+        } catch (eOv) {}
         try { if (PV.__lastLook) d.lastLook = PV.__lastLook; } catch (eLk) {}   // the page's last small view (covers.js)
         try { if (PV.coverLog) d.coverLog = PV.coverLog(); } catch (eCL) {}
         try { if (PV.perfDiag) d.perf = PV.perfDiag(); } catch (ePf) {}
