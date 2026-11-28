@@ -146,6 +146,33 @@
         } catch (eS) { out.fb.shapeErr = ("" + eS).slice(0, 80); }
       }
     } catch (e) { out.fbErr = "" + e; }
+    // Instagram: how the post around the reported element is built (B-633, 2026-11-28: a report of a bare ad carried the host of
+    // the post's button link and nothing of its header, so how Instagram marks the post there could not be read). The first two
+    // parts of the path of each link to facebook.com (never the query), and the header's short texts as their length, tag and
+    // whether they are links, with the text itself only where it is one of Instagram's own words. No names.
+    try {
+      if (/(^|\.)instagram\.com$/i.test(location.hostname)) {
+        var ip = el.closest ? el.closest("article") : null;
+        if (ip) {
+          var IG_WORDS = /^(ad|sponsored|paid partnership|follow|following|suggested for you|ai info|made with ai|learn more|sign up|shop now|install now|see more|more)$/i;
+          var it = ip.getBoundingClientRect().top, links = [], head = [];
+          ip.querySelectorAll("a[href]").forEach(function (a) {
+            if (links.length >= 6) return;
+            var u = null; try { u = new URL(a.href, location.href); } catch (eU) {}
+            if (u && /(^|\.)facebook\.com$/i.test(u.hostname)) links.push(u.hostname + "/" + u.pathname.split("/").filter(Boolean).slice(0, 2).join("/"));
+          });
+          var iw = document.createTreeWalker(ip, NodeFilter.SHOW_TEXT), tn, n = 0;
+          while ((tn = iw.nextNode()) && n++ < 400 && head.length < 14) {
+            var tx = (tn.nodeValue || "").trim(), pe = tn.parentElement; if (!tx || !pe) continue;
+            var tr = pe.getBoundingClientRect(); if (tr.height <= 0 || tr.top - it > 90) continue;
+            head.push({ len: tx.length, tag: pe.tagName, link: !!pe.closest("a"), word: IG_WORDS.test(tx) ? tx : "", dy: Math.round(tr.top - it) });
+          }
+          var ir = ip.getBoundingClientRect();
+          out.ig = { postW: Math.round(ir.width), postH: Math.round(ir.height), viewW: innerWidth, links: links, head: head,
+                     labels: [].slice.call(ip.querySelectorAll("[aria-label]"), 0, 40).map(function (x) { var v = x.getAttribute("aria-label") || ""; return IG_WORDS.test(v) ? v : ""; }).filter(Boolean).slice(0, 6) };
+        }
+      }
+    } catch (eIg) {}
     // Engine diagnostics (any site): did detection see this element, and why not.
     try {
       var d = { ua: /Firefox\/(\d+)/.test(navigator.userAgent) ? "firefox" : "chromium", errors: document.documentElement.getAttribute("data-prism-errors") || "",
@@ -335,6 +362,7 @@
     // post could not be compared). Counts, link kinds and Facebook's own button words only; the header's text stays on the PC.
     if (report.fb && (report.fb.shape || report.fb.shapeErr)) p.fb = { shape: report.fb.shape, near: report.fb.near, shapeErr: report.fb.shapeErr, posinset: report.fb.posinset, postH: report.fb.postH };
     if (report.fbErr) p.fbErr = String(report.fbErr).slice(0, 120);
+    if (report.ig) p.ig = report.ig;   // Instagram: the post's build (link paths to facebook.com, the header's shape; no names)
     if (opt.note) p.note = opt.note.slice(0, 280);
     // which of the page's frames PRISM runs in (B-595, 2026-11-26: a report of a video ad in a YouTube frame on a search page could
     // not say whether PRISM was in that frame at all). The frames' origins only; their addresses stay with the ticked box.
@@ -349,6 +377,7 @@
   function whatSent(site, full) {
     return "Sends the site (" + (site || "this site") + "), the ad's element details (its tags, classes and sizes, and the short labels and domains inside it), what you chose above, your note if you write one, and PRISM's version" +
       (/(^|\.)facebook\.com$/i.test(site || "") ? ", how the post and the two before it are built (counts and Facebook's own button words, no names)" : "") +
+      (/(^|\.)instagram\.com$/i.test(site || "") ? ", how the post is built (the first parts of its links to facebook.com, and Instagram's own words in its header, no names)" : "") +
       (full ? ", plus the full page address and the addresses of the video players embedded in the page" : "") + ". No page text, no account, no cookies.";
   }
   function offerSend(report, json, headline) {

@@ -507,6 +507,31 @@ describe("Instagram", () => {
       </article>`);
     expect(out).toEqual([{ tag: "article", id: "post", why: "instagram-label: Ad" }]);
   });
+  // B-633, 2026-11-28, instagram.com in Safari on an iPhone: every post is as wide as the window
+  const phoneFeed = (inner) => `<div id="feed" ${R(0, 0, 440, 14266)}><article id="post" ${R(0, 100, 440, 690)}>
+        <div ${R(0, 100, 440, 60)}><span ${R(60, 118, 60, 16)}>${inner}</span></div>
+        <div ${R(0, 160, 440, 440)}><img ${R(0, 160, 440, 440)}></div>
+      </article></div>`;
+  it("phone: a 'Sponsored' header label grows to the post, not to the feed and not to nothing", () => {
+    const PV = loadVeil({ host: "www.instagram.com", width: 440, height: 836 });
+    expect(detect(PV, phoneFeed("Sponsored")).map((o) => o.id)).toEqual(["post"]);
+    expect(detect(PV, phoneFeed("Ad"))).toEqual([{ tag: "article", id: "post", why: "instagram-label: Ad" }]);
+  });
+  it("a post with a link through Meta's ad address is covered with no label read; a post with its own links is not", () => {
+    const PV = loadVeil({ host: "www.instagram.com", width: 440, height: 836 });
+    const post = (href) => `<div id="feed" ${R(0, 0, 440, 14266)}><article id="post" ${R(0, 100, 440, 690)}>
+        <div ${R(0, 160, 440, 440)}><img ${R(0, 160, 440, 440)}></div>
+        <a href="${href}" ${R(0, 600, 440, 44)}><span ${R(12, 612, 60, 18)}>Sign up</span></a></article></div>`;
+    expect(detect(PV, post("https://www.facebook.com/ads/ig_redirect/?d=x"))).toEqual([{ tag: "article", id: "post", why: "instagram-ad-link: Meta's ad address" }]);
+    expect(detect(PV, post("https://www.instagram.com/some.account/"))).toEqual([]);
+    expect(detect(PV, post("https://www.facebook.com/some.page/ads/"))).toEqual([]);
+  });
+  it("a post Instagram labels AI info is covered whole, only with the AI switch on", () => {
+    const PV = loadVeil({ host: "www.instagram.com", width: 440, height: 836 });
+    expect(detect(PV, phoneFeed("AI info"))).toEqual([]);
+    PV.uiPrefs = { aiVeil: true };
+    expect(detect(PV, phoneFeed("AI info"))).toEqual([{ tag: "article", id: "post", why: "ai-label: AI info" }]);
+  });
   it("reels: covers the reel box even before its video mounts (avatar img must not count)", () => {
     const PV = loadVeil({ host: "www.instagram.com" });
     const out = detect(PV, `

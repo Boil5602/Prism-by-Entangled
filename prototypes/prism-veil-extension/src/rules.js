@@ -693,7 +693,7 @@
   // for the covers whose reason is in PROMOTED_WHY and for no other: the site's ad frames, its sections of paid content and its
   // video ads are not this setting's and stay covered. On unless switched off.
   var PROMOTED_HOSTS = /(^|\.)((walmart|bestbuy|newegg|linkedin|facebook|instagram|reddit|x|twitter)\.com|amazon\.[a-z]{2,3}(\.[a-z]{2})?)$/i;
-  var PROMOTED_WHY = /^(facebook-sponsored|x-promoted|instagram-label|reddit:shreddit-ad-post|badge-label: (sponsored|promoted)$)/i;
+  var PROMOTED_WHY = /^(facebook-sponsored|x-promoted|instagram-label|instagram-ad-link|reddit:shreddit-ad-post|badge-label: (sponsored|promoted)$)/i;
   PV.promotedHost = function (h) { return PROMOTED_HOSTS.test(h || location.hostname); };
   // Amazon (2026-11-27, decided: the setting for paid promotions holds there too). Until then the label search was off on Amazon
   // whole, so its sponsored products stood in view. Now the search runs there for the one word "Sponsored" and nothing else,
@@ -1376,19 +1376,22 @@
           var rg = document.createRange(); rg.selectNodeContents(tn);
           var lr = rg.getBoundingClientRect();
           if (lr.width <= 0 || lr.width > 160 || lr.height > 40) continue;
-          var an = tn.parentElement, unit = null, box = null;
-          for (var ad = 0; an && ad < 14; ad++, an = an.parentElement) {
-            var ar = an.getBoundingClientRect();
-            if (ar.width < 300 || ar.height < 300) continue;
-            if (ar.width > innerWidth * 0.8) break;
-            if (!box && ar.width >= 400 && ar.height >= 500) box = an;
-            if (an.querySelector("video,[aria-label='Video player']")) { unit = an; break; }
-            var bigImg = Array.prototype.some.call(an.querySelectorAll("img"), function (im) { return im.getBoundingClientRect().width >= 200; });
-            if (bigImg) { unit = an; break; }
-          }
-          if (!unit) unit = box;
+          var unit = igUnit(tn.parentElement);
           if (unit) ctx.add(unit, "instagram-label: " + tt);
         }
+        // An ad's own button leads through Meta's ad address, `facebook.com/ads/...` (B-633, 2026-11-28, a report of a bare ad in
+        // the feed in Safari on an iPhone: no rule had matched, so the label was not read as text there, and the post's button,
+        // `Sign up`, was a link to www.facebook.com). A post's own links stay on instagram.com or go through its link shim, so a
+        // link to that address inside a post is the platform's own mark of a paid post. Whether the path is the same for every
+        // ad is not known: the report carries the host alone, and now carries the path's first parts for the next one.
+        try {
+          root.querySelectorAll("a[href*='facebook.com/ads/']").forEach(function (a) {
+            var u = null; try { u = new URL(a.href, location.href); } catch (eU) {}
+            if (!u || !/(^|\.)facebook\.com$/i.test(u.hostname) || u.pathname.indexOf("/ads/") !== 0) return;
+            var au = igUnit(a);
+            if (au) ctx.add(au, "instagram-ad-link: Meta's ad address");
+          });
+        } catch (eA) {}
       },
     },
     {
@@ -1497,6 +1500,8 @@
             else if (!mp) { var rl = fbmReel(host); if (rl) ctx.add(rl, "ai-label: " + tt, true); }
             continue;
           }
+          // Instagram: the post the label stands on, as for its ads (B-633: the label's own line was all that was covered)
+          if (/(^|\.)instagram\.com$/i.test(location.hostname)) { var ig = igUnit(host); if (ig) { ctx.add(ig, "ai-label: " + tt, true); continue; } }
           var unit = badgeUnit(host, false, false);
           if (unit) ctx.add(unit, "ai-label: " + tt);
         }
@@ -1855,6 +1860,24 @@
     } catch (e) { return false; }
   }
   PV.underPlayingVideo = underPlayingVideo;
+  // Instagram: from a label up to the post it stands on, the first box around it that holds the media (a video, or a picture of
+  // 200 px or more, not the avatar) and is the size of a post. On a wide window a box wider than four fifths of it is the page,
+  // not a post. On a phone every post is as wide as the window (B-633, 2026-11-28, two reports from instagram.com in Safari on
+  // an iPhone: an ad stood bare, as the walk stopped at the first box of the window's width; and a post with the AI label had
+  // only its header line covered), so there the stop is a box taller than three windows, which is the feed.
+  function igUnit(from) {
+    var an = from, unit = null, box = null, wide = innerWidth >= 700;
+    for (var ad = 0; an && ad < 16; ad++, an = an.parentElement) {
+      var ar = an.getBoundingClientRect();
+      if (ar.width < 300 || ar.height < 300) continue;
+      if (wide ? ar.width > innerWidth * 0.8 : ar.height > innerHeight * 3) break;
+      if (!box && ar.width >= 400 && ar.height >= 500) box = an;
+      if (an.querySelector("video,[aria-label='Video player']")) { unit = an; break; }
+      var bigImg = Array.prototype.some.call(an.querySelectorAll("img"), function (im) { return im.getBoundingClientRect().width >= 200; });
+      if (bigImg) { unit = an; break; }
+    }
+    return unit || box;
+  }
   function collectTargets() {
     var targets = new Set(), why = new Map(), wholeCovers = new Set();
     if (!document.body) return { targets: targets, why: why };
