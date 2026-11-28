@@ -165,7 +165,7 @@
           while ((tn = iw.nextNode()) && n++ < 400 && head.length < 14) {
             var tx = (tn.nodeValue || "").trim(), pe = tn.parentElement; if (!tx || !pe) continue;
             var tr = pe.getBoundingClientRect(); if (tr.height <= 0 || tr.top - it > 90) continue;
-            head.push({ len: tx.length, tag: pe.tagName, link: !!pe.closest("a"), word: IG_WORDS.test(tx) ? tx : "", dy: Math.round(tr.top - it) });
+            head.push(tx.length + " " + pe.tagName + (pe.closest("a") ? " link" : "") + " y" + Math.round(tr.top - it) + (IG_WORDS.test(tx) ? " " + tx : ""));
           }
           var ir = ip.getBoundingClientRect();
           out.ig = { postW: Math.round(ir.width), postH: Math.round(ir.height), viewW: innerWidth, links: links, head: head,
@@ -362,11 +362,15 @@
     // post could not be compared). Counts, link kinds and Facebook's own button words only; the header's text stays on the PC.
     if (report.fb && (report.fb.shape || report.fb.shapeErr)) p.fb = { shape: report.fb.shape, near: report.fb.near, shapeErr: report.fb.shapeErr, posinset: report.fb.posinset, postH: report.fb.postH };
     if (report.fbErr) p.fbErr = String(report.fbErr).slice(0, 120);
-    if (report.ig) p.ig = report.ig;   // Instagram: the post's build (link paths to facebook.com, the header's shape; no names)
+    // Instagram: the post's build (link paths to facebook.com, the header's shape; no names). It rides in the diagnostics: the
+    // inbox keeps only the fields it knows, and the first report with a block of its own came in without it (2026-11-28).
+    if (report.ig) diag.ig = report.ig;
     if (opt.note) p.note = opt.note.slice(0, 280);
     // which of the page's frames PRISM runs in (B-595, 2026-11-26: a report of a video ad in a YouTube frame on a search page could
     // not say whether PRISM was in that frame at all). The frames' origins only; their addresses stay with the ticked box.
     try { diag.framesWithPrism = (d.frameHello || []).map(function (x) { return String(x).split(" ")[0].replace(/^https?:\/\//, ""); }).slice(0, 8); diag.framesOnPage = document.querySelectorAll("iframe").length; } catch (eFH) {}
+    // The inbox drops diagnostics of more than 8000 characters whole. The parts that can be long go first, the newest facts last.
+    try { ["perf", "lastLook", "pops", "coverLog", "coversOver", "ig"].forEach(function (k) { if (JSON.stringify(diag).length > 7600) delete diag[k]; }); } catch (eSz) {}
     if (opt.full) {
       p.url = location.href.slice(0, 200);
       if (d.iframes) diag.iframes = d.iframes;   // the embedded players' addresses (host + path)

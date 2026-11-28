@@ -27,6 +27,14 @@ describe("what a report sends", () => {
     expect(p.diag.lastLook).toEqual({ why: "slot-selector", mode: "inside" });
     expect(p.diag.coversOver).toEqual([{ why: "x", known: "none" }]);
   });
+  it("puts Instagram's block in the diagnostics, and sheds the long parts before the inbox's limit drops them all", () => {
+    const r = base(); r.ig = { links: ["www.facebook.com/ads/ig_redirect"], head: ["2 SPAN y28 Ad"] }; r.diag.perf = { pad: "x".repeat(9000) }; r.diag.coverLog = ["made"];
+    const p = sendable(r, { kind: "display", full: false }, "0.9.9");
+    expect(p.diag.ig).toEqual(r.ig);
+    expect(p.diag.perf).toBe(undefined);
+    expect(p.diag.coverLog).toEqual(["made"]);
+    expect(JSON.stringify(p.diag).length).toBeLessThan(8000);
+  });
   it("carries the element's details, the kind, the version and the note, and only the kept diagnostics", () => {
     const p = sendable(base(), { kind: "display", note: "n".repeat(400), full: false }, "0.9.9");
     expect(p.site).toBe("www.example.com");

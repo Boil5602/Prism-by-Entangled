@@ -526,6 +526,14 @@ describe("Instagram", () => {
     expect(detect(PV, post("https://www.instagram.com/some.account/"))).toEqual([]);
     expect(detect(PV, post("https://www.facebook.com/some.page/ads/"))).toEqual([]);
   });
+  it("the label and the ad's link name the same post: one cover, on the whole post with its header and its words", () => {
+    const PV = loadVeil({ host: "www.instagram.com", width: 440, height: 836 });
+    const out = detect(PV, `<div id="feed" ${R(0, 0, 440, 50414)}><article id="post" ${R(0, 100, 440, 800)}><div id="in" ${R(0, 100, 440, 800)}>
+        <div ${R(0, 100, 440, 56)}><span ${R(60, 110, 50, 16)}>netflix</span><span ${R(60, 128, 16, 14)}>Ad</span></div>
+        <div id="media" ${R(0, 156, 440, 550)}><video ${R(0, 156, 440, 550)}></video><a href="https://www.facebook.com/ads/ig_redirect/?d=x" ${R(0, 662, 440, 44)}><span ${R(12, 674, 70, 18)}>Learn more</span></a></div>
+        <div ${R(0, 706, 440, 194)}><span ${R(12, 720, 300, 18)}>words under the post</span></div></div></article></div>`);
+    expect(out.map((o) => o.id)).toEqual(["post"]);
+  });
   it("a post Instagram labels AI info is covered whole, only with the AI switch on", () => {
     const PV = loadVeil({ host: "www.instagram.com", width: 440, height: 836 });
     expect(detect(PV, phoneFeed("AI info"))).toEqual([]);

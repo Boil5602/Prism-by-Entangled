@@ -1377,7 +1377,7 @@
           var lr = rg.getBoundingClientRect();
           if (lr.width <= 0 || lr.width > 160 || lr.height > 40) continue;
           var unit = igUnit(tn.parentElement);
-          if (unit) ctx.add(unit, "instagram-label: " + tt);
+          if (unit) ctx.add(unit, "instagram-label: " + tt, true);
         }
         // An ad's own button leads through Meta's ad address, `facebook.com/ads/...` (B-633, 2026-11-28, a report of a bare ad in
         // the feed in Safari on an iPhone: no rule had matched, so the label was not read as text there, and the post's button,
@@ -1389,7 +1389,7 @@
             var u = null; try { u = new URL(a.href, location.href); } catch (eU) {}
             if (!u || !/(^|\.)facebook\.com$/i.test(u.hostname) || u.pathname.indexOf("/ads/") !== 0) return;
             var au = igUnit(a);
-            if (au) ctx.add(au, "instagram-ad-link: Meta's ad address");
+            if (au) ctx.add(au, "instagram-ad-link: Meta's ad address", true);
           });
         } catch (eA) {}
       },
@@ -1865,7 +1865,15 @@
   // not a post. On a phone every post is as wide as the window (B-633, 2026-11-28, two reports from instagram.com in Safari on
   // an iPhone: an ad stood bare, as the walk stopped at the first box of the window's width; and a post with the AI label had
   // only its header line covered), so there the stop is a box taller than three windows, which is the feed.
+  // In the feed the post is the <article>, header and words and all (2026-11-28, a second report on 0.9.111: the cover made
+  // from the ad's link took the picture alone and left the advertiser's name above it and the words under it in view, and being
+  // the inner of two it put out the cover of the whole post that the label had asked for). The walk is for the pages with no
+  // <article>, the reels.
   function igUnit(from) {
+    try {
+      var art = from && from.closest ? from.closest("article") : null;
+      if (art) { var rr = art.getBoundingClientRect(); if (rr.width >= 300 && rr.height >= 300 && rr.height <= innerHeight * 3) return art; }
+    } catch (eA) {}
     var an = from, unit = null, box = null, wide = innerWidth >= 700;
     for (var ad = 0; an && ad < 16; ad++, an = an.parentElement) {
       var ar = an.getBoundingClientRect();
