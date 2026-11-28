@@ -667,6 +667,13 @@ describe("close control through the cover", () => {
     document.elementsFromPoint = (x) => [x < 1870 ? col : cls];
     expect(PV.closeControls(unit)).toEqual([col, cls]);
   });
+  it("Jetpack: a button of the unit's own video player is no hole (B-631), the close button beside it is", () => {
+    const PV = loadCovers(loadVeil({ host: "www.foxnews.com" }));
+    const unit = mount(`<div id="unit" ${R(0, 0, 440, 205)}><div class="jpstage bp-default" ${R(0, 0, 440, 205)}><div class="jp_videoplayerwrapper_VideoPlayerModule_11_6_default videoplayer" ${R(220, 80, 208, 117)}><div id="snd" class="Button_ButtonModule_17_7_default ButtonModule_17 jp_default jpsmallcontrol jp_all jp_normal jp_collapsed" ${R(390, 160, 30, 29)}></div></div><div id="cls" class="Button_ButtonModule_32_3_default closeleavebehind jp_collapsed" ${R(396, 4, 40, 40)}></div></div></div>`);
+    const snd = document.getElementById("snd"), cls = document.getElementById("cls");
+    document.elementsFromPoint = (x, y) => [y > 100 ? snd : cls];
+    expect(PV.closeControls(unit)).toEqual([cls]);
+  });
   it("a player's own Skip Ad button is a hole in the cover (B-618, USA Today), and a wide box with those words in a sentence is not", () => {
     const PV = loadCovers(loadVeil({ host: "www.usatoday.com" }));
     const unit = mount(`<div id="unit" data-pbs-root ${R(0, 0, 400, 225)}><video ${R(0, 0, 400, 225)}></video><button id="sk" ${R(290, 170, 72, 26)}>Skip Ad <svg></svg></button><div id="t" ${R(10, 10, 150, 20)}>You can skip ads soon</div></div>`);

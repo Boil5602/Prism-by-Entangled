@@ -1208,7 +1208,10 @@
       var worded = own.length <= 16 && CLOSE_TEXT.test(own);
       if (r.width > (worded ? 160 : 64)) continue;
       var ok = worded || CLOSE_TOK.test(lab) || CLOSE_GLYPH.test(PV.ownText(e));
-      if (!ok && jetpack && /ButtonModule/.test(PV.classStr(e))) ok = true;
+      // a button of the unit's own video player (sound, play) is no way out of the ad: no opening for it (B-631, 2026-11-28, a report
+      // from foxnews.com on an iPhone: an opening of 30 by 29 in the masthead's cover over a `jpsmallcontrol` button inside the
+      // unit's `VideoPlayerModule`, with nothing to say what it was for)
+      if (!ok && jetpack && /ButtonModule/.test(PV.classStr(e)) && !(e.closest && e.closest("[class*='VideoPlayerModule'], [class*='videoplayer']"))) ok = true;
       // (0.7.151-0.7.153 also took any small pointer control at the unit's top
       // corners. YouTube grows "Watch later" / "Add to queue" there on HOVER,
       // so holes opened into in-feed ads under the mouse and closed when it

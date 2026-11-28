@@ -21,6 +21,12 @@ describe("what a report sends", () => {
     expect(block.length).toBeGreaterThan(200);
     expect(typeof sendable).toBe("function");
   });
+  it("carries the last small view and the covers over the element (B-617, B-630: both were built and left behind)", () => {
+    const r = base(); r.diag.lastLook = { why: "slot-selector", mode: "inside" }; r.diag.coversOver = [{ why: "x", known: "none" }];
+    const p = sendable(r, { kind: "other", full: false }, "0.9.9");
+    expect(p.diag.lastLook).toEqual({ why: "slot-selector", mode: "inside" });
+    expect(p.diag.coversOver).toEqual([{ why: "x", known: "none" }]);
+  });
   it("carries the element's details, the kind, the version and the note, and only the kept diagnostics", () => {
     const p = sendable(base(), { kind: "display", note: "n".repeat(400), full: false }, "0.9.9");
     expect(p.site).toBe("www.example.com");

@@ -319,7 +319,9 @@
     return "display";
   }
   // The element's own diagnostics that say nothing about the page beyond the ad itself.
-  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "perf"];
+  // lastLook and coversOver were built and never sent (found 2026-11-28: the list below is what leaves, and neither was on it, so
+  // no report could carry the small view's facts asked for under B-617). Both are tags, classes, sizes and states only.
+  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "perf", "lastLook", "coversOver"];
   function sendable(report, opt, version) {
     var d = (report && report.diag) || {}, diag = {};
     DIAG_KEEP.forEach(function (k) { if (d[k] !== undefined) diag[k] = d[k]; });
@@ -440,6 +442,23 @@
     }); }, true);
     row.appendChild(send); row.appendChild(no);
     t.appendChild(h); t.appendChild(kindRow); t.appendChild(note); t.appendChild(fullRow); t.appendChild(p); t.appendChild(row);
+    // A press off the window closes it and goes no further (B-632, 2026-11-28, asked for on an iPhone: with the send window up
+    // there was no way to tap away from it as from PRISM's other panels). The listener on the window below never heard that tap:
+    // Safari on an iPhone sends no click for a tap on plain page content, and a tap on a link went to the link. A clear layer of
+    // PRISM's own under the window, over the page, takes the press; it goes with the window however the window closes, and stays
+    // to the end of a press still going on (the guard's press shield).
+    var scrim = document.createElement("div");
+    scrim.setAttribute("data-prism-ui", "1"); scrim.setAttribute("aria-hidden", "true");
+    scrim.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483646;background:transparent;cursor:pointer;margin:0;padding:0;border:0;-webkit-tap-highlight-color:transparent";
+    scrim.addEventListener("click", function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (!t.isConnected) return;
+      if (t.__off) t.__off();
+      t.remove(); toast("Report discarded", "#A3ABB7");
+    });
+    var rm = t.remove.bind(t);
+    t.remove = function () { rm(); clearTimeout(timer); if (scrim) { var sc = scrim; scrim = null; try { if (PV.pressShield) PV.pressShield(sc); else sc.remove(); } catch (eSc) { try { sc.remove(); } catch (eSc2) {} } } };
+    document.documentElement.appendChild(scrim);
     document.documentElement.appendChild(t);
     // Click anywhere outside the panel, or Esc, to dismiss it (nothing sent).
     setTimeout(function () {
