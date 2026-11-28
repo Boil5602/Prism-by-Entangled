@@ -382,6 +382,23 @@ describe("in-page pops", () => {
     expect(document.body.style.getPropertyPriority("overflow-y")).toBe("");
     document.body.style.overflow = "";
   });
+  // B-636, 2026-11-28, ebaumsworld.com on an iPhone: the page could not be swiped with its offer held, and no style had stopped its scroll.
+  it("keeps the finger's move from the page's listeners while an offer is held, and hands it over again when the offer is gone", async () => {
+    const p = load(); await p.pass(0);
+    let got = 0; const on = () => { got++; };
+    document.addEventListener("touchmove", on);
+    const swipe = (from) => (from || document.body).dispatchEvent(new window.Event("touchmove", { bubbles: true, composed: true }));
+    swipe(); expect(got).toBe(1);                                      // no offer: the page's listener has it
+    const u = offer(); await p.pass(1100);
+    expect(held(u)).toBe("clear");
+    swipe(); expect(got).toBe(1);                                      // held: not handed on
+    const mine = document.createElement("div"); mine.setAttribute("data-prism-ui", ""); document.body.appendChild(mine);
+    swipe(mine); expect(got).toBe(2);                                  // a move on PRISM's own part is left alone
+    expect(p.PV.scrollDiag().kept).toBe(1);
+    mine.remove(); u.remove(); await p.pass(1100);
+    swipe(); expect(got).toBe(3);
+    document.removeEventListener("touchmove", on);
+  });
   // B-588, 2026-11-26, USA Today on an iPhone: the page stops every press under its offer by a style on <html>, with its scroll free.
   it("puts the presses the offer stopped back while it is held, and the page's own style back when the offer goes", async () => {
     const p = load(); await p.pass(0);

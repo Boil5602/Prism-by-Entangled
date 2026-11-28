@@ -226,6 +226,7 @@
         try { if (PV.coverLog) d.coverLog = PV.coverLog(); } catch (eCL) {}
         try { if (PV.perfDiag) d.perf = PV.perfDiag(); } catch (ePf) {}
         try { if (PV.inpageDiag) { var pops = PV.inpageDiag(); if (pops.length) d.pops = pops; } } catch (ePD) {}
+        try { if (PV.scrollDiag) d.scroll = PV.scrollDiag(); } catch (eSD) {}   // what bears on the page's scroll (B-636)
         d.topBar = PV.topBar ? { top: PV.topBar.top, from: PV.topBar.from || 0, el: PV.topBar.el && (PV.topBar.el.tagName + "." + PV.classStr(PV.topBar.el).slice(0, 40)), containsTarget: !!(PV.topBar.el && PV.deepContains(PV.topBar.el, el)) } : null;
       } catch (e5) { d.coverErr = "" + e5; }
       // iframes on the page (host + path only) and which of them said hello
@@ -348,7 +349,7 @@
   // The element's own diagnostics that say nothing about the page beyond the ad itself.
   // lastLook and coversOver were built and never sent (found 2026-11-28: the list below is what leaves, and neither was on it, so
   // no report could carry the small view's facts asked for under B-617). Both are tags, classes, sizes and states only.
-  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "perf", "lastLook", "coversOver"];
+  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "perf", "lastLook", "coversOver", "scroll"];
   function sendable(report, opt, version) {
     var d = (report && report.diag) || {}, diag = {};
     DIAG_KEEP.forEach(function (k) { if (d[k] !== undefined) diag[k] = d[k]; });

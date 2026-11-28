@@ -761,6 +761,53 @@
 
   // For a report (2026-11-25): what is held in the page and how it lies, so a preview that shows nothing can be read from one
   // report. Tags, class names, boxes and styles only.
+  // A SWIPE THE PAGE STOPS UNDER A HELD OFFER (B-636, 2026-11-28, a second report from ebaumsworld.com in Safari on an iPhone,
+  // on 0.9.113: with the offer tucked away the page still could not be swiped, though neither <html> nor <body> had its scroll
+  // stopped by a style, for the offer was held clear). The cause is NOT known. A page can also stop a swipe from a script (a
+  // listener for the finger's move that prevents its default) or by a style that takes the finger's gestures away. While a unit
+  // that is an offer, or is laid out over half the window or more, is held clear, the finger's move and the wheel are not handed
+  // to the page's listeners, so none can stop the scroll; a move that began on PRISM's own parts is left alone. And a report
+  // now says what it finds: the styles of <html> and <body> that bear on a scroll, and how many of the finger's last moves the
+  // page had stopped.
+  var bigAt = 0, bigIs = false, movesSeen = 0, movesStopped = 0, movesKept = 0;
+  function bigHeld() {
+    var now = Date.now();
+    if (now - bigAt < 400) return bigIs;
+    bigAt = now; bigIs = false;
+    try {
+      bigIs = held.some(function (rec) {
+        if (rec.mode !== "clear" || rec.parked || rec.previewing || rec.kind === "player" || !rec.el.isConnected) return false;
+        return rec.kind === "offer" || rec.el.offsetWidth * rec.el.offsetHeight >= innerWidth * innerHeight * 0.5;
+      });
+    } catch (e) {}
+    return bigIs;
+  }
+  function oursIn(e) {
+    try {
+      var path = e.composedPath ? e.composedPath() : [e.target];
+      for (var i = 0; i < path.length && i < 12; i++) { var n = path[i]; if (n && n.hasAttribute && (n.hasAttribute("data-prism-ui") || n.hasAttribute("data-prism-veil") || /^PRISM-/.test(n.tagName))) return true; }
+    } catch (x) {}
+    return false;
+  }
+  ["touchmove", "wheel"].forEach(function (type) {
+    try {
+      addEventListener(type, function (e) { if (!bigHeld() || oursIn(e)) return; movesKept++; e.stopImmediatePropagation(); }, { capture: true, passive: true });
+      addEventListener(type, function (e) { movesSeen++; if (e.defaultPrevented) movesStopped++; if (movesSeen > 400) { movesSeen = Math.round(movesSeen / 2); movesStopped = Math.round(movesStopped / 2); } }, { passive: true });
+    } catch (e) {}
+  });
+  PV.scrollDiag = function () {
+    var one = function (n) {
+      try {
+        if (!n) return "";
+        var g = getComputedStyle(n);
+        return "ov " + g.overflowX + "/" + g.overflowY + " " + g.position + " h" + Math.round(n.getBoundingClientRect().height) + " ta " + g.touchAction + " pe " + g.pointerEvents + " os " + (g.overscrollBehaviorY || "") +
+          " cls " + String(n.className || "").slice(0, 80);
+      } catch (e) { return "?"; }
+    };
+    return { html: one(document.documentElement), body: one(document.body), y: Math.round(scrollY), docH: document.documentElement.scrollHeight, winH: innerHeight,
+             moves: movesSeen, stopped: movesStopped, kept: movesKept, big: bigHeld(), unlock: unlock ? unlock.saved.map(function (x) { return x[0].tagName + " " + x[3]; }) : null,
+             kinds: held.slice(0, 6).map(function (rec) { return rec.kind + " " + rec.mode + (rec.parked ? " parked" : ""); }) };
+  };
   PV.inpageDiag = function () {
     var d = function (n) {
       try {
