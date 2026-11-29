@@ -2023,7 +2023,7 @@
           // again). The element is a shadow host with no slot, so its cover went into the ad server's container at a layer under
           // the ad's own, which draws at the top layer number; and a new element in that container is a change the ad's script
           // can answer. Over the page the cover is above every layer and nothing in the ad's tree is touched.
-          mb.__prismForceOverlay = true;
+          mb.__prismForceOverlay = true; mb.__prismTuckable = true;   // in the page, not over it: its cover may go under the site's header (covers.js, B-645)
           ctx.add(mb, "mobkoi-creative: the ad's own element in the ad server's container", true);
         });
       } catch (eK) {}

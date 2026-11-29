@@ -850,7 +850,12 @@
     positionOverlay(cover, target);
     cover.style.zIndex = "2147483647";  // max: a forced overlay must beat a max-z-index floating ad (Daily Mail sticky video)
     styleCover(cover, art, glyph);
-    document.documentElement.appendChild(cover);
+    // under PRISM's own button and panels, which are children of <html> at the same top layer number, where the later one in
+    // the page is drawn over the earlier (B-645: the cover of a screen-high ad passed in front of the PRISM button). The
+    // cover goes in ahead of the first of them.
+    var ui0 = null;
+    try { for (var hc = document.documentElement.firstElementChild; hc && !ui0; hc = hc.nextElementSibling) { if (hc.hasAttribute("data-prism-ui") || /^PRISM-/.test(hc.tagName)) ui0 = hc; } } catch (eU) {}
+    if (ui0) document.documentElement.insertBefore(cover, ui0); else document.documentElement.appendChild(cover);
     cover.__mode = "overlay";
     return cover;
   }
@@ -1451,7 +1456,7 @@
     cover.__preNo = barEl; cover.__preRetry = Date.now() + 250;
     try {
       var from = cover.style.zIndex;
-      if (from === "2147483647") { cover.__preRetry = Date.now() + 60000; return; }
+      if (from === "2147483647" && !(cover.__target && cover.__target.__prismTuckable)) { cover.__preRetry = Date.now() + 60000; return; }
       var low = barLowZ();
       if (!(isFinite(low) && low >= 1)) { cover.__preRetry = Date.now() + 5000; return; }
       var at = function () {
@@ -1492,7 +1497,12 @@
     cover.__tuckRetry = Date.now() + 300;
     try {
       var from = pre ? pre.from : cover.style.zIndex;
-      if (from === "2147483647") return false;   // a forced overlay is over a floating ad that is itself over everything
+      // a forced overlay is over a floating ad that is itself over everything. Not so the one over an ad that stands in the page
+      // (B-645, 2026-11-28, a report with a recording from reuters.com on an iPhone: the cover of the screen-high ad was cut at the
+      // header by script, a frame or more late at every scroll, so a band of the ad showed under the header going one way and
+      // the cover rode over the header going the other). Its rule marks the element (__prismTuckable): the place under the bar
+      // is tried as for any cover, and kept only when the cover is still over its ad at every point asked.
+      if (from === "2147483647" && !(cover.__target && cover.__target.__prismTuckable)) return false;
       var x = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 2);
       var t0 = topAt(x, y2); if (!(t0 === cover || cover.contains(t0))) { if (pre) cover.style.zIndex = from; return false; }
       var low = barLowZ();

@@ -65,6 +65,24 @@ describe("a screen-high creative beside the ad server's frame", () => {
     const PV2 = loadVeil({ host: "www.usatoday.com", width: 440, height: 836 });
     expect(detect(PV2, wrap("fixed")).some((o) => o.id === "mbk")).toBe(false);
   });
+  // B-645 (2026-11-28, reuters.com on an iPhone): the cover over the page passed in front of the PRISM button
+  it("a cover laid over the page is placed ahead of the PRISM button in the page, and is marked as free to go under a header", () => {
+    const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 796 });
+    (0, eval)(require("node:fs").readFileSync(require("node:path").join(require("node:path").dirname(require("node:url").fileURLToPath(import.meta.url)), "..", "src", "covers.js"), "utf8"));
+    PV.pickArt = PV.pickArt || (() => null);
+    const btn = document.createElement("prism-popup-button"); document.documentElement.appendChild(btn);
+    try {
+      document.body.innerHTML = SLOT(0);
+      PV.videoAdBreak = PV.videoAdBreak || (() => {}); PV.vidVeil = PV.vidVeil || (() => null);
+      PV.sweep();
+      const c = document.querySelector("html > [data-prism-why^='mobkoi-creative']");
+      expect(c).toBeTruthy();
+      expect(c.__mode).toBe("overlay");
+      expect(c.compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();   // the button comes later: drawn over the cover
+      expect(document.getElementById("mbk").__prismTuckable).toBe(true);
+      c.remove();
+    } finally { btn.remove(); }
+  });
   // B-642: a report of a bare ad says which test turned each box around it away
   it("names, for a report, the tests each box around a bare element fails", () => {
     const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 796 });
