@@ -1931,6 +1931,11 @@
           if (el.closest && el.closest(".html5-video-player")) return;
           var sm = slotMatch(el);
           if (adWordFalse(el, sm)) return;
+          // The heading of a Taboola widget is no slot (B-646, 2026-11-28, a report from usatoday.com on an iPhone: a cover of
+          // 64x32 on the widget's heading, beside the cover of its paid item). Its classes, trc_rbox_header and
+          // trc_rbox_header_span, hold the widget's name, so the widget's selector finds them; the heading is the widget's
+          // title and holds no ad.
+          if (sm === "[class*='trc_rbox']" && /(^|\s)trc_rbox_header/.test(PV.classStr(el)) && !/(^|\s)trc_rbox(\s|$)/.test(PV.classStr(el))) return;
           // An ad SLOT is never the whole page: MSN's .ad-banner-wrapper spans
           // the viewport for a moment at load (reported 2026-08-29: full-screen
           // veil, then gone). Skip page-sized elements, and any element a

@@ -27,6 +27,18 @@ describe("a recommendation widget taller than the screen", () => {
     expect(two.length).toBeGreaterThan(0);
     expect(two.every((o) => /^slot-selector/.test(o.why))).toBe(true);
   });
+  // B-646, 2026-11-28, a report from usatoday.com on an iPhone: a cover of 64x32 on the heading of a Taboola widget. The
+  // heading's classes hold the widget's name, so the search for the widget found the heading too.
+  it("makes no cover of its own for the heading of a widget", () => {
+    const PV = loadVeil({ host: "www.usatoday.com", width: 440, height: 836 });
+    const html = `<div class="trc_related_container" id="w" ${R(20, 100, 400, 384)}><div class="trc_rbox exchange-thumbs-feed trc-content-sponsored" id="w2" ${R(20, 100, 400, 384)}>` +
+      `<div class="trc_rbox_header trc_rbox_border_elm" id="hd" ${R(20, 100, 400, 61)}><span class="trc_rbox_header_span" role="heading" id="hs" ${R(20, 115, 64, 31)}>Deals</span></div>` +
+      `<div class="trc_rbox_outer" id="w3" ${R(20, 161, 400, 318)}><div class="trc_rbox_div" id="w4" ${R(20, 161, 400, 318)}>${cube("a", 161, 318, false)}</div></div></div></div>`;
+    const out = detect(PV, html);
+    expect(out.map((o) => o.id)).not.toContain("hs");
+    expect(out.map((o) => o.id)).not.toContain("hd");
+    expect(out.map((o) => [o.id, o.why])).toContainEqual(["a", "taboola-item: Taboola's paid label on the item"]);
+  });
   it("names a paid item that is itself most of a phone's screen, and not one over two screens tall", () => {
     const PV = loadVeil({ host: "www.cnbc.com", width: 440, height: 796 });
     const out = detect(PV, widget(2700, cube("tall", 100, 824, true) + cube("huge", 950, 1800, true)));
