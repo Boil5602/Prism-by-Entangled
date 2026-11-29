@@ -61,6 +61,11 @@ const CASES = [
     html: `<div id="ow" data-openweb-ad="" data-row="1" data-column="1" ow-ad-unit-rendered="true" ${R(10, 100, 420, 300)}><div data-mini-ad-unit="true" ow-ad-unit-root="true" ${R(10, 100, 420, 300)}><div class="spotim-light" ${R(10, 100, 420, 300)}>` +
       `<div ow-ad-unit-wrapper="true" ${R(10, 100, 420, 300)}><iframe ${R(70, 100, 300, 250)}></iframe></div></div></div></div><div id="nypost-openweb-conversation" ${R(10, 500, 420, 450)}><a href="/x" ${R(10, 500, 100, 20)}>Comments</a></div>`,
     want: [["ow", "ad-stack: OpenWeb"]] },
+  { name: "Amazon's ad placement fixed to the bottom of the page (imdb.com, B-637)", host: "www.imdb.com", win: PHONE,
+    html: `<div role="complementary" aria-label="Bottom Sponsored Advertisement" style="position:fixed" ${R(0, 786, 440, 50)}><div class="nas-slot" ${R(60, 786, 320, 50)}><div id="adhesion_bottom_wrapper" ${R(60, 786, 320, 50)}>` +
+      `<div id="ape_adhesion_bottom_wrapper" aria-label="Sponsored Content" ${R(60, 786, 320, 50)}><div id="ape_adhesion_bottom_placement" ${R(60, 786, 320, 50)}><iframe id="ape_adhesion_bottom_iframe" aria-label="Sponsored Content" ${R(60, 786, 320, 50)}></iframe></div></div></div></div></div>` +
+      `<div id="ape_empty_placement" ${R(0, 300, 0, 0)}></div>`,
+    want: [["ape_adhesion_bottom_placement", "ad-stack: Amazon (APE)"]] },
   { name: "Nativo's paid unit in a story (thehill.com)", host: "thehill.com", win: PHONE,
     html: `<div id="ntv1162786-688092-78148" class="ntv-rr noskim" data-ntv-id="1162786" ${R(20, 300, 400, 139)}><span ${R(20, 300, 150, 14)}>SPONSORED CONTENT</span><a href="https://jadserve.postrelease.com/trk?ntv_at=1" ${R(20, 320, 400, 110)}><img ${R(20, 320, 120, 90)}>Small Business Insurance</a></div>`,
     want: [["ntv1162786-688092-78148", "ad-stack: Nativo"]] },

@@ -983,6 +983,51 @@
     }
     return el;
   }
+  // THE FOOT OF A BAR IS WHERE IT IS DRAWN (B-638, 2026-11-28, a recording from nbcnews.com in Safari on an iPhone: a cover was cut
+  // some 40 px under the header, and the ad showed in that band). NBC's header and its strip of quick links stand in one sticky
+  // holder of 102 px that draws nothing itself; on a scroll the strip slides up under the header and the holder keeps its height,
+  // its lower 42 px empty. A bar that has no ground of its own is asked, from its foot up, where a part of it is under the
+  // finger: the first height at which a part inside it is hit is its foot. A bar with a ground of its own, and one in which
+  // nothing is hit at all (a bar that takes no presses), keeps the foot of its box. Kept for a moment, as this is asked at
+  // every scroll.
+  var footMemo = new WeakMap();
+  function ownGround(e) {
+    try {
+      var cs = getComputedStyle(e), m = /rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*([\d.]+))?\s*\)/.exec(cs.backgroundColor || "");
+      return !!(m && (m[1] === undefined || parseFloat(m[1]) >= 0.5)) || (cs.backgroundImage && cs.backgroundImage !== "none") || (cs.backdropFilter && cs.backdropFilter !== "none");
+    } catch (x) { return true; }
+  }
+  function drawnFoot(e, r) {
+    if (r.height < 24) return r.bottom;
+    var now = Date.now(), memo = footMemo.get(e);
+    if (memo && now - memo.at < 250 && memo.top === Math.round(r.top) && memo.h === Math.round(r.height)) return r.top + memo.foot;
+    var foot = r.bottom;
+    try {
+      if (!ownGround(e)) {
+        var part = function (y) {
+          for (var i = 0; i < 3; i++) {
+            var x = r.left + r.width * [0.5, 0.15, 0.85][i], h = deepHit(x, y);
+            if (!h || h === e || !(e.contains(h) || PV.deepContains(e, h))) continue;
+            // a part of the bar: a box inside it that is less high than the bar, or has a ground of its own. A clear box of the
+            // bar's own size is its holder again (NBC's `layout-header`), and says nothing.
+            for (var n = h, d = 0; n && n !== e && d < 30; n = PV.parentAcross(n), d++) {
+              if (n.nodeType !== 1) continue;
+              var nr = n.getBoundingClientRect();
+              if (nr.height > 0 && (nr.height <= r.height - 8 || ownGround(n))) return true;
+            }
+          }
+          return false;
+        };
+        var lo = Math.max(r.top + 2, 1), y = Math.min(r.bottom, innerHeight) - 2, found = -1;
+        if (!part(y)) {
+          for (y -= 6; y >= lo; y -= 6) { if (part(y)) { found = y; break; } }
+          if (found >= 0) { for (var up = found + 5; up > found; up--) { if (part(up)) { found = up; break; } } foot = Math.min(r.bottom, found + 1); }
+        }
+      }
+    } catch (x) { foot = r.bottom; }
+    footMemo.set(e, { at: now, top: Math.round(r.top), h: Math.round(r.height), foot: foot - r.top });
+    return foot;
+  }
   function pickTopBar() {
     // Strips held one under another are one bar (B-538, CBS News on a phone: its live strip holds under the nav, at the nav's foot,
     // and only a strip at the very top was taken, so covers rode over the live strip). Taken from the top down: a strip that starts
@@ -1011,7 +1056,7 @@
       // nothing (report 2026-09-13: clipPath inset(345.8px), the ad in full view).
       if (adIsBar(e, r)) continue;
       if (low) from = r.top;
-      t = r.bottom; el = e; els.push(e);
+      t = drawnFoot(e, r); el = e; els.push(e);
     }
     barTop = t; barEl = t ? el : null; barEls = t ? els : []; barFrom = t ? from : 0;
     PV.topBar = { top: barTop, el: barEl, from: barFrom };

@@ -310,6 +310,7 @@
     { stack: "ZergNet", sel: "[id^='zergnet-widget']" },   // tmz.com: a box of paid links 408x604 under the story, its own "Powered by ZergNet" line, every link to zergnet.com
     { stack: "OpenWeb", sel: "[data-openweb-ad]" },   // nypost.com: OpenWeb's (Spot.IM's) ad unit in the story, 420x300, its frames with no address
     { stack: "Nativo", sel: "[data-ntv-id]" },   // thehill.com (div.ntv-rr 400x139 in the story, links through jadserve.postrelease.com) and chicagotribune.com (article.ntv-rail 300x355 in the side column, links that open through Nativo's script): Nativo's own attribute on its paid unit, each with its "Sponsored Content" line
+    { stack: "Amazon (APE)", sel: "[id^='ape_'][id$='_placement']" },   // imdb.com (B-637, 2026-11-28, a report from a phone: the banner fixed to the bottom, 320x50, stood bare): the placement of Amazon's own ad system, id ape_<slot>_placement, around a frame it labels "Sponsored Content"
     { stack: "Seznam SSP", sel: ".ssp-advert" },   // seznam.cz: the slot of Seznam's own ad system, links to ssp.seznam.cz
     { stack: "VDO.AI", sel: "vdo.vdo_video_unit, [id^='_vdo_ads_player']" },   // news18.com: VDO.AI's floating ad player (its own element `vdo`, id _vdo_ads_player_ai_<n>), 256x192 fixed
     { stack: "Dable", sel: "[id^='dablewidget_']" },   // Dable's widget (its published code: div id dablewidget_<id> data-widget_id); not seen on a walk

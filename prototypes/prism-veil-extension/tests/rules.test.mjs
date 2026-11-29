@@ -767,6 +767,21 @@ describe("close control through the cover", () => {
     expect(PV.topBar.top).toBe(48);
     expect(PV.topBar.from).toBe(0);
   });
+  it("a clear holder whose lower part holds nothing has its foot where its parts end (B-638, NBC News)", () => {
+    const PV = loadCovers(loadVeil());
+    document.body.innerHTML = `<div style="background-color:rgb(255,255,255);"><div id="hold" style="position:sticky;top:0px;" ${R(0, 0, innerWidth, 102)}><div id="lay" ${R(0, 0, innerWidth, 102)}>` +
+      `<nav id="hd" style="background-color:rgb(255,255,255);" ${R(0, 0, innerWidth, 60)}></nav><nav id="ql" style="background-color:rgb(16,32,57);" ${R(0, 60, innerWidth, 42)}></nav></div></div><p id="story" ${R(0, 102, innerWidth, 900)}></p></div>`;
+    const $ = (id) => document.getElementById(id), real = document.elementsFromPoint;
+    let slid = false;
+    document.elementsFromPoint = (x, y) => [y < 60 ? $("hd") : y < 102 ? (slid ? $("lay") : $("ql")) : $("story")];
+    try {
+      PV.findTopBar(true);
+      expect(PV.topBar.top).toBe(102);                                 // the strip of quick links shows under the header
+      slid = true; $("hold").setAttribute("data-rect", "0,0," + innerWidth + ",103");   // (a new size: the kept answer is not used)
+      PV.findTopBar(true);
+      expect(PV.topBar.top).toBe(60);                                  // it slid up under the header: the holder's lower part is empty
+    } finally { document.elementsFromPoint = real; }
+  });
   it("a clear sticky header whose ground is six levels down is the bar (B-582, United)", () => {
     const PV = loadCovers(loadVeil());
     const box = (inner, more = "") => `<div style="${more}" ${R(0, 0, innerWidth, 72)}>${inner}</div>`;
