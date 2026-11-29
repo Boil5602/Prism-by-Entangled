@@ -296,6 +296,20 @@
       else movers = [target];
     } catch (e0) { movers = null; }
     var vis = tr ? { left: Math.max(tr.left, 0), top: Math.max(tr.top, 0), right: Math.min(tr.right, innerWidth), bottom: Math.min(tr.bottom, innerHeight) } : null;
+    // ...and the part the page itself shows (B-641, 2026-11-28, a picture from usatoday.com on an iPhone: the small view of one
+    // Taboola item showed the cover of the item under it). A box above the element that clips what is in it leaves only a strip
+    // of the element on the screen; the view was placed in the element's whole box, outside that strip, where the element
+    // scaled into it was clipped away and the page under the hole was the next cover. Every clipping box above the element
+    // cuts the place down, each axis by itself; too little left, and the panel opens with its line of text and no view.
+    try {
+      for (var up = target.parentElement, nUp = 0; vis && up && up !== document.documentElement && up !== document.body && nUp < 24; up = up.parentElement, nUp++) {
+        var us = getComputedStyle(up), ox = us.overflowX || us.overflow || "", oy = us.overflowY || us.overflow || "", cx = !!ox && ox !== "visible", cy = !!oy && oy !== "visible";
+        if (!cx && !cy) continue;
+        var ur = up.getBoundingClientRect();
+        if (cx) { vis.left = Math.max(vis.left, ur.left); vis.right = Math.min(vis.right, ur.right); }
+        if (cy) { vis.top = Math.max(vis.top, ur.top); vis.bottom = Math.min(vis.bottom, ur.bottom); }
+      }
+    } catch (eV) {}
     if (!movers || !movers.length || !tr || tr.width < 20 || tr.height < 20 || vis.right - vis.left < 20 || vis.bottom - vis.top < 20) { movers = null; note = "No small view for this one."; }
     // the small view can be switched off in the popup (pv:ui.smallView, on unless set false; 2026-11-11, asked for it on by default
     // with a way to turn it off): the panel then has its words and its Reveal button, and nothing on the page is moved

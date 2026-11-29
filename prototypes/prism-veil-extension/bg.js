@@ -1075,6 +1075,43 @@ try {
     try { chrome.runtime.sendMessage({ type: "pv:live-shut", target: "offscreen", tabId: tabId }, function () { void chrome.runtime.lastError; }); } catch (e) {}
   });
 } catch (e) {}
+// APP BANNERS (B-640): the script that takes Safari's app banner tag at the page's start (src/banner-off.js) is registered for
+// the sites where the setting asks for it, and for no other: all sites but those that say no, or the sites that say yes. PRISM
+// off, for all sites or for one, leaves the tag. The settings stay the judge in the page (report.js, applyAppBanner).
+function bannerPlan(ui) {
+  ui = ui || {};
+  if (ui.veilOff) return null;
+  var ok = function (h) { return /^[a-z0-9.-]+$/i.test(h); }, pat = function (h) { return "*://" + h + "/*"; };
+  var sc = ui.siteChoice || {}, off = ui.veilOffSites || {}, yes = [], no = [];
+  Object.keys(sc).forEach(function (h) { var v = sc[h] && sc[h].appBannerHide; if (!ok(h)) return; if (v === true) yes.push(h); else if (v === false) no.push(h); });
+  Object.keys(off).forEach(function (h) { if (ok(h) && off[h] === true && no.indexOf(h) < 0) no.push(h); });
+  if (ui.appBannerHide) return { matches: ["*://*/*"], exclude: no.sort().map(pat) };
+  yes = yes.filter(function (h) { return no.indexOf(h) < 0; });
+  return yes.length ? { matches: yes.sort().map(pat), exclude: [] } : null;
+}
+function bannerApply(ui) {
+  var ID = "pv-banner-off", plan = bannerPlan(ui);
+  try {
+    chrome.scripting.getRegisteredContentScripts({ ids: [ID] }, function (rs) {
+      void chrome.runtime.lastError;
+      var has = !!(rs && rs.length), cur = has ? JSON.stringify([rs[0].matches || [], rs[0].excludeMatches || []]) : "";
+      var want = plan ? JSON.stringify([plan.matches, plan.exclude]) : "";
+      if (cur === want) return;
+      var register = function () {
+        if (!plan) return;
+        var reg = { id: ID, matches: plan.matches, js: ["src/banner-off.js"], runAt: "document_start", allFrames: false, persistAcrossSessions: true };
+        if (plan.exclude.length) reg.excludeMatches = plan.exclude;
+        chrome.scripting.registerContentScripts([reg], function () { void chrome.runtime.lastError; });
+      };
+      if (has) chrome.scripting.unregisterContentScripts({ ids: [ID] }, function () { void chrome.runtime.lastError; register(); });
+      else register();
+    });
+  } catch (e) {}
+}
+try {
+  chrome.storage.local.get("pv:ui", function (r) { bannerApply((r && r["pv:ui"]) || {}); });
+  chrome.storage.onChanged.addListener(function (ch, area) { if (area === "local" && ch["pv:ui"]) bannerApply(ch["pv:ui"].newValue || {}); });
+} catch (e) {}
 try {
   chrome.scripting.unregisterContentScripts({ ids: ["pv-ytv-picture"] }, function () { void chrome.runtime.lastError; });   // its name until 0.7.222
   chrome.storage.local.get("pv:ui", function (r) { var ui = (r && r["pv:ui"]) || {}; YTV_SCRIPTS.forEach(function (sc) { ytvApply(sc, scOn(sc, ui), ui); }); });

@@ -139,6 +139,31 @@ describe("app banners", () => {
     expect(has()).toBe(false);
     PV.applyAppBanner({}); document.head.innerHTML = "";
   });
+  // B-640: the tag is taken at the page's start by a script that reads no setting; the settings then keep it out or put it back
+  it("takes over what the script at the page's start took, and puts the tag back where the banner is wanted", () => {
+    const PV = load("www.nbcnews.com");
+    document.head.innerHTML = TAG;
+    delete window.__prismBannerEarly;
+    new Function(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "banner-off.js"), "utf8"))();
+    expect(has()).toBe(false);                                         // gone before any setting is read
+    PV.applyAppBanner({ appBannerHide: true });
+    expect(has()).toBe(false);
+    expect(PV.bannerDiag()).toMatchObject({ seen: true, want: true, held: 1, left: 0, early: { n: 1 } });
+    PV.applyAppBanner({ appBannerHide: true, siteChoice: { "www.nbcnews.com": { appBannerHide: false } } });
+    expect(has()).toBe(true);                                          // this site keeps its banner
+    delete window.__prismBannerEarly; document.head.innerHTML = "";
+  });
+  it("is registered for all sites but those that say no, or for the sites that say yes, and never with PRISM off", () => {
+    const bg = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "bg.js"), "utf8");
+    const i = bg.indexOf("function bannerPlan(ui) {"), j = bg.indexOf("function bannerApply(ui) {");
+    const plan = new Function(bg.slice(i, j) + "; return bannerPlan;")();
+    expect(plan({})).toBe(null);
+    expect(plan({ appBannerHide: true, veilOff: true })).toBe(null);
+    expect(plan({ appBannerHide: true, siteChoice: { "a.example": { appBannerHide: false } }, veilOffSites: { "b.example": true } }))
+      .toEqual({ matches: ["*://*/*"], exclude: ["*://a.example/*", "*://b.example/*"] });
+    expect(plan({ siteChoice: { "a.example": { appBannerHide: true }, "b.example": { appBannerHide: true }, "bad host": { appBannerHide: true } }, veilOffSites: { "b.example": true } }))
+      .toEqual({ matches: ["*://a.example/*"], exclude: [] });
+  });
   it("is not done while PRISM is off for the site", () => {
     const PV = load("www.newegg.com");
     document.head.innerHTML = TAG;

@@ -2148,6 +2148,30 @@
   PV.SECTION_AD = SECTION_AD;
   PV.badgeUnit = badgeUnit;
   PV.collectTargets = collectTargets;
+  // Why an element and the boxes around it are no target, for a report of a bare ad (B-642, 2026-11-28, a report from
+  // usatoday.com on an iPhone: a screen-high creative in the ad server's container stood bare, the same page built in the tests
+  // is covered, and the report could not say which test turned the live one away). One line for each box that fails a test
+  // or matches a rule's search, from the element up: tags, sizes and the tests' names, never the page's text.
+  PV.whyNot = function (el) {
+    var out = [];
+    try {
+      for (var n = el, i = 0; n && n !== document.documentElement && i < 16 && out.length < 12; n = PV.parentAcross(n), i++) {
+        var f = [], cs = getComputedStyle(n), r = n.getBoundingClientRect();
+        try { if (n.matches(SLOT_QUERY)) f.push("slot"); } catch (e1) {}
+        try { if (n.matches(STACK_QUERY)) f.push("stack"); } catch (e2) {}
+        if (!PV.isVisible(n)) f.push("unseen");
+        if (cs.position === "fixed" || cs.position === "sticky") f.push(cs.position);
+        if (cs.opacity !== "1") f.push("o" + cs.opacity);
+        if (cs.display === "contents") f.push("contents");
+        if (n.getAttribute && n.getAttribute("data-prism-held")) f.push("held-" + n.getAttribute("data-prism-held"));
+        if (n.__prismTooBigAt) f.push("big " + Math.round((Date.now() - n.__prismTooBigAt) / 1000) + "s");
+        try { if (PV.pageSizedEl(n, r)) f.push("page"); } catch (e3) {}
+        try { if (underPlayingVideo(n)) f.push("video"); } catch (e4) {}
+        if (f.length) out.push(i + " " + n.tagName + " " + Math.round(r.width) + "x" + Math.round(r.height) + " " + f.join(","));
+      }
+    } catch (e) {}
+    return out;
+  };
 
   // The stored rules, read once as the page starts (one key a read: Firefox refuses a list of keys on some pages). Until they are
   // read, and whenever anything here fails, the packaged rules stand. Turning the switch off is seen at the next page load.

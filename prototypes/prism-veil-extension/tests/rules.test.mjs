@@ -57,6 +57,16 @@ describe("a screen-high creative beside the ad server's frame", () => {
       expect(document.getElementById("mbk").__prismForceOverlay).toBe(true);
     }
   });
+  // B-642: a report of a bare ad says which test turned each box around it away
+  it("names, for a report, the tests each box around a bare element fails", () => {
+    const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 796 });
+    detect(PV, SLOT(0));
+    const mbk = document.getElementById("mbk"); mbk.style.opacity = "0"; mbk.setAttribute("data-prism-held", "clear");
+    const lines = PV.whyNot(document.getElementById("creative"));
+    expect(lines.some((x) => /MBK-CONTAINER 440x836 .*unseen.*o0.*held-clear/.test(x))).toBe(true);
+    expect(lines.some((x) => /DIV 402x836 .*slot/.test(x))).toBe(true);
+    expect(lines.join(" ")).not.toMatch(/reuters|home_6/);   // no ids, no text
+  });
   it("covers the ad server's own container when a screen-high creative in it is no known element", () => {
     const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 796 });
     const out = detect(PV, SLOT(0).replace(/mbk-/g, "xyz-"));
@@ -1576,6 +1586,25 @@ describe("the look under a display cover", () => {
     const c = document.createElement("div"); document.body.appendChild(c);
     PV.__styleCover(c, "", null);
     expect(c.lastElementChild.style.cssText).toContain("padding: 0.3em 0.45em");   // happy-dom keeps no font shorthand: the padding tells the two apart
+  });
+  // B-641 (2026-11-28, usatoday.com on an iPhone): an item of which the page shows a strip only (a box above it clips the rest).
+  // The view was placed in the item's whole box, under the strip, and showed the next item's cover through the hole.
+  it("keeps the small view inside the part of the element that a clipping box above it leaves", () => {
+    const PV = load();
+    document.body.innerHTML = `<div id="clip" style="overflow:hidden" ${R(0, 100, 420, 65)}><div id="unit" ${R(0, 100, 420, 311)}><a id="ad" href="#" ${R(0, 100, 420, 311)}>x</a></div></div>`;
+    const unit = document.getElementById("unit");
+    const c = document.createElement("div"); unit.appendChild(c);
+    PV.__styleCover(c, "", null); c.__target = unit; c.__mode = "inside";
+    c.getBoundingClientRect = () => ({ left: 0, top: 100, right: 420, bottom: 411, width: 420, height: 311 });
+    PV.lookOpen(c, c.lastElementChild, false);
+    if (c.__lookOn) { expect(c.__lookBox.y1).toBeLessThanOrEqual(65.5); expect(c.__lookBox.y0).toBeGreaterThanOrEqual(0); }
+    else expect(document.getElementById("ad").style.getPropertyValue("transform")).toBe("");
+    PV.lookClose();
+    document.getElementById("clip").style.overflow = "visible";   // nothing clips: the view is as it was, in the whole box
+    PV.lookOpen(c, c.lastElementChild, false);
+    expect(c.__lookOn).toBe(true);
+    expect(c.__lookBox.y1 - c.__lookBox.y0).toBeGreaterThan(100);
+    PV.lookClose();
   });
   it("gives a line of text and scales nothing for an element with a shadow tree of its own", () => {
     const PV = load();

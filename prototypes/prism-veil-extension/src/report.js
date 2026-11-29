@@ -226,7 +226,10 @@
         try { if (PV.coverLog) d.coverLog = PV.coverLog(); } catch (eCL) {}
         try { if (PV.perfDiag) d.perf = PV.perfDiag(); } catch (ePf) {}
         try { if (PV.inpageDiag) { var pops = PV.inpageDiag(); if (pops.length) d.pops = pops; } } catch (ePD) {}
-        try { if (PV.scrollDiag) d.scroll = PV.scrollDiag(); } catch (eSD) {}   // what bears on the page's scroll (B-636)
+        try { if (PV.scrollDiag) d.scroll = PV.scrollDiag(); } catch (eSD) {}
+        try { var tp = PV.tapDiag && PV.tapDiag(); if (tp && tp.length) d.taps = tp; } catch (eTP) {}   // the presses at a video ad's Skip opening (B-643)
+        try { if (PV.whyNot && !d.inTargets) { d.whyNot = PV.whyNot(el); var er = JSON.parse(d.errors || "[]"); var kept = []; er.forEach(function (x) { var m = /^cover (?:grew|dropped [(]grew[)]) [0-9]+x[0-9]+(?: mode=[a-z]+)?(?: why=[a-z-]+)?/.exec(String(x)); if (m) kept.push(m[0]); }); if (kept.length) d.errs = kept.slice(-4); } } catch (eWN) {}   // why a bare ad is no target (B-642); of the error list (an attribute the page could write) only a dropped cover's size, mode and rule name are sent, never an id, a class or an address
+        try { var bd = PV.bannerDiag && PV.bannerDiag(); if (bd) d.banner = bd; } catch (eBD) {}   // the app banner's tag (B-640)   // what bears on the page's scroll (B-636)
         d.topBar = PV.topBar ? { top: PV.topBar.top, from: PV.topBar.from || 0, el: PV.topBar.el && (PV.topBar.el.tagName + "." + PV.classStr(PV.topBar.el).slice(0, 40)), containsTarget: !!(PV.topBar.el && PV.deepContains(PV.topBar.el, el)) } : null;
       } catch (e5) { d.coverErr = "" + e5; }
       // iframes on the page (host + path only) and which of them said hello
@@ -349,7 +352,7 @@
   // The element's own diagnostics that say nothing about the page beyond the ad itself.
   // lastLook and coversOver were built and never sent (found 2026-11-28: the list below is what leaves, and neither was on it, so
   // no report could carry the small view's facts asked for under B-617). Both are tags, classes, sizes and states only.
-  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "perf", "lastLook", "coversOver", "scroll"];
+  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "perf", "lastLook", "coversOver", "scroll", "banner", "whyNot", "errs", "taps"];
   function sendable(report, opt, version) {
     var d = (report && report.diag) || {}, diag = {};
     DIAG_KEEP.forEach(function (k) { if (d[k] !== undefined) diag[k] = d[k]; });
@@ -666,7 +669,19 @@
       document.querySelectorAll(BANNER_TAG).forEach(function (m) { bannerSeen = true; bannerHeld.push({ el: m, parent: m.parentNode }); m.remove(); });
     } catch (e) {}
   }
+  var bannerEarly = null, bannerWant = null;
   function applyAppBanner(prefs) {
+    // what the script at the page's start took (banner-off.js, B-640) is this function's from here on
+    try {
+      var early = window.__prismBannerEarly;
+      if (early) {
+        if (!bannerEarly) bannerEarly = { ran: early.ran, at: early.at, state: early.state, n: early.held.length };
+        if (early.held.length) bannerSeen = true;
+        early.held.splice(0).forEach(function (h) { bannerHeld.push(h); });
+        if (early.obs) { try { early.obs.disconnect(); } catch (eO) {} early.obs = null; }
+      }
+    } catch (eE) {}
+    bannerWant = bannerWanted(prefs);
     try { if (!bannerSeen && document.querySelector(BANNER_TAG)) bannerSeen = true; } catch (e0) {}
     if (bannerWanted(prefs)) {
       bannerTake();
@@ -682,6 +697,11 @@
     }
   }
   PV.applyAppBanner = applyAppBanner;   // tests
+  // for a report: whether the page had the tag, whether the setting asks for it to go, and when the early script ran and took it
+  PV.bannerDiag = function () {
+    var left = 0; try { left = document.querySelectorAll(BANNER_TAG).length; } catch (e) {}
+    return (bannerSeen || bannerEarly || bannerWant) ? { seen: bannerSeen, want: bannerWant, held: bannerHeld.length, left: left, early: bannerEarly } : null;
+  };
   PV.appBannerSeen = function () { return bannerSeen; };   // the menu shows the row where the page carries the tag
   // read at once, as the page starts: the rest of the settings are read later (main.js, start)
   try { if (window === window.top) chrome.storage.local.get("pv:ui", function (r) { if (chrome.runtime.lastError || !r) return; applyAppBanner(r["pv:ui"] || {}); }); } catch (eB) {}

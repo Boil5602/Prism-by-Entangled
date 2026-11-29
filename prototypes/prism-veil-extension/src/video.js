@@ -2544,7 +2544,16 @@
       }, { capture: true, passive: true });
     } catch (e0) {}
   });
-  function trace(msg) { try { if (PV.recordError) PV.recordError("veil " + msg + (vidVeilStart ? " @" + (Date.now() - vidVeilStart) + "ms" : "")); } catch (e) {} }
+  // The presses at the Skip opening, kept by this script for a report (B-643, 2026-11-28: on YouTube's phone site Skip took two
+  // presses again, and the lines written since 2026-11-24 had never left the phone, as the error list is not among what a
+  // report sends). The last sixteen lines about the opening and the presses near it, each with its time; a report made on the
+  // page after the ad carries them with their ages.
+  var tapLog = [];
+  PV.tapDiag = function () { var now = Date.now(); return tapLog.map(function (x) { return Math.round((now - x[0]) / 100) / 10 + "s " + x[1]; }); };
+  function trace(msg) {
+    try { if (/^(tap |hole |skip clicked|up[(]|down[(])/.test(msg)) { tapLog.push([Date.now(), String(msg).slice(0, 150)]); if (tapLog.length > 16) tapLog.shift(); } } catch (eT) {}
+    try { if (PV.recordError) PV.recordError("veil " + msg + (vidVeilStart ? " @" + (Date.now() - vidVeilStart) + "ms" : "")); } catch (e) {}
+  }
   // The veil log (2026-11-07): every video veil over an ad break, as it goes up and as it comes down, kept in the extension's storage
   // (bg.js, pv:veil-log) the way the PRISM app keeps its calls.log: when, on which site and channel, marked or spotted, the break
   // watch's chance and the rule that called it, and at the drop the reason and how long it stood. Copied from the panel.
