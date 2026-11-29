@@ -580,6 +580,21 @@ describe("the video cover scrolls with the page", () => {
     Object.defineProperty(window, "scrollY", { configurable: true, get: () => 0 });
     cover.remove();
   });
+  it("is fixed to the window once the page has scrolled and the player stands where it stood, held there by script (B-639, si.com)", () => {
+    const PV = loadVeil({ host: "www.si.com", width: 440, height: 750 }); PV.pickArt = () => "";
+    const { v, box } = mount("");
+    let y = 1200;
+    Object.defineProperty(window, "scrollY", { configurable: true, get: () => y });
+    const cover = PV.__buildCover(true), veil = { cover, video: v, box, mode: "pause" };
+    cover.getBoundingClientRect = () => ({ left: parseFloat(cover.style.left), top: parseFloat(cover.style.top) - (cover.style.position === "absolute" ? y : 0), width: 440, height: 248 });
+    PV.__placeCoverFor(veil);
+    expect(cover.style.position).toBe("absolute");                    // no fixed box around it: taken to move with the page
+    y = 1500; PV.__placeCoverFor(veil);                                // the page scrolled 300 px, the player did not move
+    expect(cover.style.position).toBe("fixed");
+    expect(cover.style.top).toBe("300px");
+    Object.defineProperty(window, "scrollY", { configurable: true, get: () => 0 });
+    cover.remove();
+  });
   it("stays fixed to the window where the player is pinned by the page", () => {
     const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 750 }); PV.pickArt = () => "";
     const { v, box } = mount("position:fixed");

@@ -2008,6 +2008,26 @@
     if (!vidVeil) return false;
     if (veilHost() !== document.documentElement) return false;
     if (vr.left === 0 && vr.top === 0 && vr.width === innerWidth && vr.height === innerHeight) return false;
+    // A PLAYER THE PAGE HOLDS IN PLACE BY SCRIPT (B-639, 2026-11-28, a recording from si.com in Safari on an iPhone: the cover of
+    // the ad in the small player docked under the header rode up over the header and the bar above it at every scroll, and came
+    // back). Read on the live site: the ad's video stands in `#ad-container`, an absolute box in the story's own figure, with no
+    // fixed or sticky box around it; the page's script puts it where the docked player is. By its boxes it moves with the page,
+    // so the cover was placed in the page, went with every scroll, and was put back a picture later. So it is also measured:
+    // when the page has scrolled 12 px or more and the player, at the same size, stands where it stood, it is held in place,
+    // and the cover is fixed to the window; when it moved by what the page scrolled, it moves with the page.
+    try {
+      var sy = window.scrollY || 0, mv = vidVeil.__mv;
+      if (!mv) vidVeil.__mv = mv = { y: sy, top: vr.top, w: vr.width, held: null };
+      else if (Math.abs(sy - mv.y) >= 12) {
+        if (Math.abs(vr.width - mv.w) < 2) {
+          var dTop = vr.top - mv.top, dS = sy - mv.y;
+          if (Math.abs(dTop) <= 2) mv.held = true;
+          else if (Math.abs(dTop + dS) <= Math.max(3, Math.abs(dS) * 0.15)) mv.held = false;
+        }
+        mv.y = sy; mv.top = vr.top; mv.w = vr.width;
+      }
+      if (mv.held === true) return false;
+    } catch (eM) {}
     var now = Date.now(), k = vidVeil.__pin;
     if (k && now - k.at < 1000) return !k.pinned;
     var pinned = false, n = vidVeil.video || vidVeil.box, d = 0;
