@@ -588,6 +588,16 @@ describe("Instagram", () => {
     PV.uiPrefs = { aiVeil: true };
     expect(detect(PV, phoneFeed("AI info"))).toEqual([{ tag: "article", id: "post", why: "ai-label: AI info" }]);
   });
+  // B-647, 2026-11-29, a report from a reel opened out of a message in Safari on an iPhone: the cover stood on the layer of
+  // buttons and words over the video, which holds a picture; the video is beside that layer, not in it, and its sound went on.
+  it("a reel with the AI label: the cover takes the box that holds the video, not the layer of words over it", () => {
+    const PV = loadVeil({ host: "www.instagram.com", width: 440, height: 796 });
+    PV.uiPrefs = { aiVeil: true };
+    const out = detect(PV, `<div id="page" ${R(0, 0, 440, 796)}><div id="reel" ${R(0, 0, 440, 726)}><video id="v" ${R(0, 0, 440, 726)}></video>
+      <div id="zero" ${R(0, 0, 440, 0)}><div id="ctl" ${R(0, 0, 440, 726)}><div id="layer" ${R(0, 60, 440, 666)}>
+        <img ${R(0, 60, 440, 666)}><div ${R(12, 600, 300, 20)}><span ${R(12, 600, 80, 16)}>AI content</span></div></div></div></div></div></div>`);
+    expect(out).toEqual([{ tag: "div", id: "reel", why: "ai-label: AI content" }]);
+  });
   it("reels: covers the reel box even before its video mounts (avatar img must not count)", () => {
     const PV = loadVeil({ host: "www.instagram.com" });
     const out = detect(PV, `

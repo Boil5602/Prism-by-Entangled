@@ -1883,7 +1883,19 @@
       if (!box && ar.width >= 400 && ar.height >= 500) box = an;
       if (an.querySelector("video,[aria-label='Video player']")) { unit = an; break; }
       var bigImg = Array.prototype.some.call(an.querySelectorAll("img"), function (im) { return im.getBoundingClientRect().width >= 200; });
-      if (bigImg) { unit = an; break; }
+      // A box found by its picture is not yet the unit when a box close above it holds the video (B-647, 2026-11-29, a report
+      // from a reel opened out of a message in Safari on an iPhone: the layer of buttons and words over a reel holds a picture
+      // and stands beside the video, not around it; the cover on that layer left the video outside it, and its sound went on).
+      // The box above is taken when it is within eight levels and no more than a quarter taller: the same reel, not a list.
+      if (bigImg) {
+        unit = an;
+        for (var up = an.parentElement, ud = 0; up && ud < 8; ud++, up = up.parentElement) {
+          var ur = up.getBoundingClientRect();
+          if (ur.height > ar.height * 1.25 || ur.width > ar.width * 1.25) break;
+          if (ur.width >= 300 && ur.height >= 300 && up.querySelector("video")) { unit = up; break; }
+        }
+        break;
+      }
     }
     return unit || box;
   }
