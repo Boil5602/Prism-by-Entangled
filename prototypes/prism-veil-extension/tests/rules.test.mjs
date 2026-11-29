@@ -57,6 +57,14 @@ describe("a screen-high creative beside the ad server's frame", () => {
       expect(document.getElementById("mbk").__prismForceOverlay).toBe(true);
     }
   });
+  // B-642, usatoday.com: the site's label box around the slot is sticky, and the ad's own frame inside the element is fixed
+  it("covers the ad's own element under a sticky box of the page, and leaves one in a box fixed to the window", () => {
+    const wrap = (pos) => `<aside id="lbl" class="gnt_x__lbl gnt_x__mb" aria-label="advertisement" style="position:${pos}" ${R(0, 72, 440, 864)}>` + SLOT(0).replace("<mbk-frame ", '<mbk-frame style="position:fixed" ') + `</aside>`;
+    const PV = loadVeil({ host: "www.usatoday.com", width: 440, height: 836 });
+    expect(detect(PV, wrap("sticky")).map((o) => [o.id, o.why])).toEqual([["mbk", "mobkoi-creative: the ad's own element in the ad server's container"]]);
+    const PV2 = loadVeil({ host: "www.usatoday.com", width: 440, height: 836 });
+    expect(detect(PV2, wrap("fixed")).some((o) => o.id === "mbk")).toBe(false);
+  });
   // B-642: a report of a bare ad says which test turned each box around it away
   it("names, for a report, the tests each box around a bare element fails", () => {
     const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 796 });

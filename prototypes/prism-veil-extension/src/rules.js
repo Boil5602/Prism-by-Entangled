@@ -2011,7 +2011,11 @@
       // container keeps the page's margins. The unit is that element, so no edge of the ad shows beside the cover.
       try {
         root.querySelectorAll("div[id^='google_ads_iframe'] > mbk-container").forEach(function (mb) {
-          if (fixedLayer(mb)) return;
+          // A sticky box above it is no fixed layer (B-642, 2026-11-28, two reports from usatoday.com on an iPhone, the second
+          // with the report's new lines: the ad stood bare because the site's label box around the slot, `aside.gnt_x__lbl`, is
+          // sticky, and this rule left everything in a fixed or sticky box to the pop guard). The ad moves with the page there.
+          // Only a box fixed to the window is the pop guard's.
+          if (fixedLayer(mb, true)) return;
           var br = mb.getBoundingClientRect();
           if (br.width < 100 || br.height < 50 || br.height > innerHeight * 3) return;
           // Its cover is laid over the page, never put into the ad (2026-11-27, reuters.com in Safari on an iPhone on 0.9.95: the ad
