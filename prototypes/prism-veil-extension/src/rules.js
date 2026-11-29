@@ -1552,6 +1552,22 @@
       },
     },
     {
+      // Jetpack Digital's ad in a Google slot (B-648, 2026-11-29, a report from cnn.com's front page on an iPhone, 0.9.121). The
+      // source is the two vendors' own markup: Google's container of the slot (`google_ads_iframe_..._container__`) holds the
+      // slot's frame and, beside it, Jetpack's platform box (`jpplatform_<n>`, with `jpbanner` and `jppanel` in it), where the
+      // ad is drawn in the page. The cover stood on the frame alone: part of the ad showed, and the small view showed the frame
+      // and not the ad. The container is the unit, whole, so one cover holds the frame and the ad.
+      id: "jetpack-in-slot",
+      run: function (root, ctx) {
+        root.querySelectorAll("div[id^='google_ads_iframe'] > [class*='jpplatform']").forEach(function (jp) {
+          var box = jp.parentElement, r = jp.getBoundingClientRect();
+          if (!box || r.width < 100 || r.height < 40) return;
+          try { if (isOutOfPageSlot(box) || PV.pageSizedEl(box)) return; } catch (e) { return; }
+          ctx.add(box, "jetpack-in-slot: Jetpack's ad in a Google slot", true);
+        });
+      },
+    },
+    {
       // Jetpack Digital rich-media masthead (traceable source: Jetpack's own
       // markup - a body-level #jpmasthead holding a .jpstage of jp_* modules
       // whose media loads from ads.jetpackdigital.com; Fox News home, three

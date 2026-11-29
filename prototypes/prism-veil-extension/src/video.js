@@ -36,7 +36,7 @@
     try {
       if (!vidVeil || vidVeil.mode !== "ad" || !vidVeil.cover || !vidVeil.cover.__holeEl) return;
       var el = vidVeil.cover.__holeEl, t = e.target;
-      if (t === el || (el.contains && el.contains(t))) { skipAt = Date.now(); trace("skip clicked (direct)"); }
+      if (t === el || (el.contains && el.contains(t))) { skipAt = Date.now(); trace("skip clicked (direct)" + (e.isTrusted === false ? " by PRISM" : "")); }
     } catch (x) {}
   }, true);
   var SOFT_CONTENT_S = 4;           // a soft (selector-only) ad signal over content dies after this much content playback
@@ -2544,6 +2544,46 @@
       }, { capture: true, passive: true });
     } catch (e0) {}
   });
+  // A PRESS ON SKIP THAT BRINGS NO CLICK IS COMPLETED (B-643, 2026-11-29). Three reports from YouTube's phone site in Safari on
+  // an iPhone (0.9.122) show the same thing: the finger's touchstart and pointerdown land on the Skip button in the opening, and
+  // no click follows; a later press brings the click and the ad goes. Why Safari holds the click back is not known. So the
+  // person's own press is carried through: a short press with one finger that starts and ends on the button, with no move, and
+  // brings no click within 450 ms while the same cover still stands, is given to the button as a click. One press, one click:
+  // a click that does come is never doubled. The end of each press is written to the trace too, with what lay at the point.
+  var skipPress = null, skipClickAt = 0;
+  function skipHoleEl() { var c = vidVeil && vidVeil.mode === "ad" ? vidVeil.cover : null; return c && c.__hole && c.__holeEl ? c.__holeEl : null; }
+  function onSkip(t) { var el = skipHoleEl(); return !!(el && t && (t === el || (el.contains && el.contains(t)))); }
+  function nameAt(x, y) { try { var n = document.elementFromPoint(x, y); return !n ? "nothing" : onSkip(n) ? "skip" : (vidVeil && vidVeil.cover && (n === vidVeil.cover || vidVeil.cover.contains(n))) ? "cover" : n.tagName + "." + PV.classStr(n).slice(0, 24); } catch (e) { return "?"; } }
+  try {
+    addEventListener("click", function (e) { if (onSkip(e.target)) skipClickAt = Date.now(); }, true);
+    addEventListener("touchstart", function (e) {
+      skipPress = null;
+      if (!e.touches || e.touches.length !== 1 || !onSkip(e.target)) return;
+      skipPress = { at: Date.now(), x: e.touches[0].clientX, y: e.touches[0].clientY, cover: vidVeil.cover, el: skipHoleEl() };
+    }, { capture: true, passive: true });
+    addEventListener("touchmove", function (e) {
+      var p = skipPress, t = e.touches && e.touches[0];
+      if (p && t && (Math.abs(t.clientX - p.x) > 10 || Math.abs(t.clientY - p.y) > 10)) { skipPress = null; trace("tap moved off: no click owed"); }
+    }, { capture: true, passive: true });
+    addEventListener("touchcancel", function () { if (skipPress) { skipPress = null; trace("tap touchcancel"); } }, { capture: true, passive: true });
+    addEventListener("touchend", function (e) {
+      var p = skipPress; skipPress = null;
+      if (!p) return;
+      var ms = Date.now() - p.at;
+      trace("tap touchend after " + ms + "ms, at the point: " + nameAt(p.x, p.y) + (e.defaultPrevented ? ", default stopped" : ""));
+      if (ms > 700) return;
+      setTimeout(function () {
+        try {
+          if (skipClickAt >= p.at) return;                                              // the click came
+          if (!vidVeil || vidVeil.mode !== "ad" || vidVeil.cover !== p.cover || !p.el.isConnected) return;   // the ad went, or another cover
+          trace("skip clicked (carried through: the press brought no click)");
+          skipAt = Date.now();
+          try { p.el.click(); } catch (e2) {}
+        } catch (e1) {}
+      }, 450);
+    }, { capture: true, passive: true });
+  } catch (eSP) {}
+  PV.__vidVeilForTest = function (v) { vidVeil = v; };   // tests
   // The presses at the Skip opening, kept by this script for a report (B-643, 2026-11-28: on YouTube's phone site Skip took two
   // presses again, and the lines written since 2026-11-24 had never left the phone, as the error list is not among what a
   // report sends). The last sixteen lines about the opening and the presses near it, each with its time; a report made on the
@@ -2551,7 +2591,7 @@
   var tapLog = [];
   PV.tapDiag = function () { var now = Date.now(); return tapLog.map(function (x) { return Math.round((now - x[0]) / 100) / 10 + "s " + x[1]; }); };
   function trace(msg) {
-    try { if (/^(tap |hole |skip clicked|up[(]|down[(])/.test(msg)) { tapLog.push([Date.now(), String(msg).slice(0, 150)]); if (tapLog.length > 16) tapLog.shift(); } } catch (eT) {}
+    try { if (/^(tap |hole |hold |skip clicked|up[(]|down[(])/.test(msg)) { tapLog.push([Date.now(), String(msg).slice(0, 260)]); if (tapLog.length > 16) tapLog.shift(); } } catch (eT) {}
     try { if (PV.recordError) PV.recordError("veil " + msg + (vidVeilStart ? " @" + (Date.now() - vidVeilStart) + "ms" : "")); } catch (e) {}
   }
   // The veil log (2026-11-07): every video veil over an ad break, as it goes up and as it comes down, kept in the extension's storage
@@ -2667,10 +2707,15 @@
     }
     // Every 10s while an ad veil is up: what is holding it (a stuck veil on
     // Hulu during content, 2026-08-29 - which signal, and the player state).
+    function srcNow0() { try { return activeAdSource(); } catch (e0) { return null; } }
     if (vidVeil && vidVeil.mode === "ad" && now - holdTraceAt > 10000) {
       holdTraceAt = now;
       var hs = ""; try { hs = v ? " t=" + Math.round(v.currentTime) + " dur=" + Math.round(v.duration) + (v.paused ? " paused" : "") + " rs=" + v.readyState : " v=none"; } catch (eH) {}
-      trace("hold adRaw=" + adRaw + " via=" + (ssai ? (ssai.__via || "?") : (document.documentElement.getAttribute("data-prism-ad") === "active" ? "sdk" : "none")) + (ssai && ssai.__soft ? " soft" : "") + hs);
+      // ... and the player's own state words with it (B-649, 2026-11-29, a report from reuters.com on an iPhone: the cover stood on
+      // the story's video ten seconds after its ad, and the report did not say what held it). Only class names of the player's
+      // box that are plain words with "ad", "flag" or "state" in them, eight at most; the line now leaves with a report.
+      var pf = ""; try { var pc = ssai ? rowContainer(ssai) : (srcNow0() ? rowContainer(srcNow0()) : null); if (pc) pf = " flags=" + (pc.className + "").split(/\s+/).filter(function (k) { return /^[a-z0-9_-]{3,32}$/i.test(k) && /ad|flag|state/i.test(k); }).slice(0, 8).join(","); } catch (eF) {}
+      trace("hold adRaw=" + adRaw + " via=" + (ssai ? (ssai.__via || "?") : (document.documentElement.getAttribute("data-prism-ad") === "active" ? "sdk" : "none")) + (ssai && ssai.__soft ? " soft" : "") + " sdk=" + (document.documentElement.getAttribute("data-prism-ad") || "-") + hs + pf);
     }
 
     // Debounce the END of an ad. Between two ads in a pod, and at the

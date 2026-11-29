@@ -710,6 +710,16 @@ describe("GAM out-of-page slots / Jetpack masthead", () => {
     const out = detect(PV, `<div id="desktop_desk-hp-ban1" class="ad gam" ${R(1196, 61, 300, 500)}><div id="google_ads_iframe_/4145/fnc/desk/hp/ban1_0__container__" ${R(1196, 61, 300, 500)}><div id="MagniteApex-wrapper-0.96" ${R(1196, 61, 300, 250)}><iframe id="MagniteApex-iframe-0.96" srcdoc="<p>ad</p>" ${R(1196, 61, 300, 250)}></iframe></div><iframe id="google_ads_iframe_/4145/fnc/desk/hp/ban1_0" ${R(1196, 311, 300, 250)}></iframe></div></div>`);
     expect(out.map((o) => o.id).sort()).toEqual(["MagniteApex-iframe-0.96", "google_ads_iframe_/4145/fnc/desk/hp/ban1_0"]);
   });
+  // B-648, 2026-11-29, a report from cnn.com on an iPhone: the ad is Jetpack's, drawn in the page beside the slot's frame; the
+  // cover stood on the frame alone, part of the ad showed, and the small view showed the frame and not the ad.
+  it("a Jetpack ad drawn in the page beside the frame of its Google slot: one cover, on the slot's container", () => {
+    const PV = loadVeil({ host: "www.cnn.com", width: 440, height: 796 });
+    const out = detect(PV, `<div class="ad-slot adSlotLoaded" id="slot" ${R(16, 100, 408, 462)}><div id="ad_rect_atf_01" class="ad adfuel-rendered" ${R(16, 127, 408, 408)}>` +
+      `<div id="google_ads_iframe_/8663477/CNN/homepage_0__container__" ${R(16, 127, 408, 408)}><iframe id="google_ads_iframe_/8663477/CNN/homepage_0" class="jpforceiframevisible" ${R(16, 127, 408, 408)}></iframe>` +
+      `<div class="jpplatform_77329_75488524 jpplatform_77329" id="jp" ${R(16, 127, 408, 408)}><div class="jpbanner_77329_75488524 jpbanner jpmobile" ${R(16, 127, 408, 408)}><div class="panel_2 jppanel" ${R(16, 127, 408, 408)}>` +
+      `<div class="Button_ButtonModule_8_745776649 jp_default" ${R(16, 127, 408, 408)}></div></div></div></div></div></div></div>`);
+    expect(out).toEqual([{ tag: "div", id: "google_ads_iframe_/8663477/CNN/homepage_0__container__", why: "jetpack-in-slot: Jetpack's ad in a Google slot" }]);
+  });
   it("a GAM container overflowing a collapsed (0px) slot is a spacer even without 'oop' in its path", () => {
     const PV = loadVeil();
     expect(detect(PV, `<div id="div-gpt-ad-anchor" ${R(0, 0, 1897, 0)}><div id="google_ads_iframe_/123/top_0__container__" ${R(0, 0, 1897, 212)}><iframe id="google_ads_iframe_/123/top_0" ${R(0, 0, 1897, 212)}></iframe></div></div>`)).toEqual([]);

@@ -32,6 +32,41 @@ describe("video veil cover", () => {
   });
 });
 
+// B-643, 2026-11-29, three reports from YouTube's phone site in Safari on an iPhone: a press landed on Skip and no click came.
+describe("a press on Skip through the opening", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const setup = () => {
+    const PV = loadVeil({ host: "m.youtube.com", width: 440, height: 796 }); PV.pickArt = () => "";
+    const doc = PV.__doc || globalThis.document, win = doc.defaultView;
+    const btn = doc.createElement("button"); btn.className = "ytp-ad-skip-button-modern"; doc.body.appendChild(btn);
+    const cover = doc.createElement("div"); cover.__hole = { left: 300, top: 200, width: 69, height: 34 }; cover.__holeEl = btn;
+    PV.__vidVeilForTest({ mode: "ad", cover });
+    let clicks = 0; btn.addEventListener("click", () => { clicks++; });
+    const touch = (type, n) => { const e = new win.Event(type, { bubbles: true }); e.touches = n ? [{ clientX: 330, clientY: 215 }] : []; btn.dispatchEvent(e); };
+    return { PV, btn, touch, clicks: () => clicks };
+  };
+  it("is carried through as one click when Safari sends none", () => {
+    vi.useFakeTimers();
+    const t = setup();
+    t.touch("touchstart", 1); t.touch("touchend", 0);
+    expect(t.clicks()).toBe(0);
+    vi.advanceTimersByTime(500);
+    expect(t.clicks()).toBe(1);
+    expect(t.PV.tapDiag().some((l) => /carried through/.test(l))).toBe(true);
+    t.PV.__vidVeilForTest(null);
+  });
+  it("is left alone when the click comes, and when the ad has gone", () => {
+    vi.useFakeTimers();
+    const t = setup();
+    t.touch("touchstart", 1); t.touch("touchend", 0); t.btn.click();
+    vi.advanceTimersByTime(500);
+    expect(t.clicks()).toBe(1);
+    t.touch("touchstart", 1); t.touch("touchend", 0); t.PV.__vidVeilForTest(null);
+    vi.advanceTimersByTime(500);
+    expect(t.clicks()).toBe(1);
+  });
+});
+
 // The generic player row derives its container FROM the main video: nothing
 // on the mainVideo -> rowContainer -> controlRoot path may call back into it
 // (0.7.89 recursed at runtime on aether.ist: "Maximum call stack size exceeded").
