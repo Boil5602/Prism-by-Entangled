@@ -586,7 +586,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     if (s < 60) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago"; if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago";
   }
   // a unit held in the page with no address of its own is listed under a reserved name (inpage-pops.js); the panel says what it is
-  var PLAIN = { "site-offer.invalid": "This site\u2019s own offer", "floating-video.invalid": "Floating video", "in-page-ad.invalid": "Ad drawn in the page" };
+  var PLAIN = { "site-offer.invalid": "This site\u2019s own offer", "floating-video.invalid": "Floating video", "in-page-ad.invalid": "Ad drawn in the page", "app-prompt.invalid": "App prompt" };
   function plainDest(dest) { return PLAIN[dest] || dest; }
   var nudgeFor = null;   // dest awaiting "Open these automatically next time?"
 

@@ -283,6 +283,55 @@
     }
     return out;
   }
+  // The page's own prompt for its app (B-644, 2026-11-28, asked for with a picture from msn.com in Safari on an iPhone: a sheet
+  // fixed to the foot of the window with one button, `Add MSN to Home Screen`; it goes with the App banners setting). Safari's
+  // own banner is a tag in the page (report.js, banner-off.js); this one the page draws itself. It counts when the App banners
+  // setting asks for it (PV.appBannerWant), and the box is fixed, on the screen, at the window's top or foot, half the window
+  // high at most, short of text, and holds a button or link whose own words name the app or the Home Screen. Those words are
+  // the source. Tucked away like an offer, counted and listed with the popups under a name of its own; nothing is pressed.
+  var APP = "https://app-prompt.invalid/";
+  var APP_WORDS = /^\s*(add .{0,30}to (your )?home ?screen|open (in|with) (the |our )?.{0,24}app|get (the|our) .{0,20}app|install( the| our)? .{0,20}app|use (the|our) .{0,20}app|continue in (the |our )?.{0,20}app|download (the|our) .{0,20}app|view in (the |our )?.{0,20}app|switch to (the |our )?.{0,20}app)\s*$/i;
+  var appAt = 0;
+  function appPrompts() {
+    var out = [];
+    if (!(PV.appBannerWant && PV.appBannerWant())) return out;
+    if (Date.now() - appAt < 1500) return out;
+    appAt = Date.now();
+    var roots = []; try { roots = PV.collectRoots ? PV.collectRoots() : [document]; } catch (e) { roots = [document]; }
+    var left = 600;
+    for (var ri = 0; ri < roots.length && left > 0 && out.length < 2; ri++) {
+      var bs = []; try { bs = roots[ri].querySelectorAll("button,a,[role='button']"); } catch (e1) {}
+      for (var i = 0; i < bs.length && left > 0 && out.length < 2; i++, left--) {
+        var b = bs[i];
+        try {
+          var t = b.textContent || ""; if (t.length > 60 || !APP_WORDS.test(t)) continue;
+          for (var n = b, d = 0; n && d < 14 && n !== document.body && n !== document.documentElement; n = PV.parentAcross ? PV.parentAcross(n) : n.parentElement, d++) {
+            if (n.getAttribute && (n.hasAttribute("data-prism-ui") || n.getAttribute("data-prism-held"))) break;
+            if (getComputedStyle(n).position !== "fixed") continue;
+            var r = n.getBoundingClientRect();
+            var edge = r.top <= 8 || r.bottom >= innerHeight - 8;
+            if (onScreen(n) && edge && r.width >= innerWidth * 0.5 && r.height >= 40 && r.height <= innerHeight * 0.5 && (n.textContent || "").length <= 400 && !appBar(n) && out.indexOf(n) < 0) { n.__prismAppWords = t.replace(/\s+/g, " ").trim().slice(0, 60); out.push(n); }
+            break;
+          }
+        } catch (e2) {}
+      }
+    }
+    return out;
+  }
+  // the site's own header or menu with a link to its app in it is no prompt: a prompt has the one thing to press, a way to
+  // close it, and little else (four things to press at most), and is no header, footer or menu by its tag or role
+  function appBar(n) {
+    try {
+      if (/^(HEADER|NAV|FOOTER)$/.test(n.tagName) || /banner|navigation|contentinfo|menu/.test(n.getAttribute("role") || "")) return true;
+      if (n.querySelector("nav,header,[role='navigation'],[role='menu'],input,select,textarea")) return true;
+      return n.querySelectorAll("a,button,[role='button']").length > 4;
+    } catch (e) { return true; }
+  }
+  function appPop(el) {
+    try { var fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs && (fs === el || el.contains(fs) || fs.contains(el))) return null; } catch (e) {}
+    if (anyMark(el, LEAVE_HARD)) return null;
+    return { dest: APP, reason: "the page's own prompt for its app: " + (el.__prismAppWords || ""), kind: "app" };
+  }
   function playerPop(el) {
     try { var fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs && (fs === el || el.contains(fs) || fs.contains(el))) return null; } catch (e) {}
     if (anyMark(el, LEAVE_HARD)) return null;
@@ -497,6 +546,7 @@
       return;
     }
     if (rec.kind === "player") { rec.mode = "clear"; rec.parked = false; clearOn(rec); return; }
+    if (rec.kind === "app") { rec.mode = "clear"; clearOn(rec); return; }
     if (scrollLocked() || soundingVideo(rec.el)) coverOn(rec);
     else { rec.mode = "clear"; clearOn(rec); }
   }
@@ -512,6 +562,8 @@
       else if (!mine) clearOn(rec);
       return;
     }
+    // the setting switched off: the prompt is the page's again, and is judged anew if the setting comes back
+    if (rec.kind === "app") { if (PV.appBannerWant && !PV.appBannerWant()) { clearOff(rec); rec.held = false; seen.delete(rec.el); } else if (rec.mode === "clear") clearOn(rec); return; }
     if (rec.kind === "offer") { if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } } return; }
     // covered only because the page had stopped scrolling, and it scrolls again (an offer that stopped it has gone): tucked away
     if (rec.mode === "cover" && rec.lockCover && !scrollLocked() && !soundingVideo(rec.el)) { coverOff(rec); rec.mode = "clear"; clearOn(rec); return; }
@@ -622,7 +674,9 @@
       floatingPlayers().forEach(function (f) { if (!seen.has(f)) { var pp = playerPop(f); if (pp) judge(f, "", pp); } });
       dialogBoxes().forEach(function (b) { if (!seen.has(b)) { var dp = dialogPop(b); if (dp) judge(b, "", dp); } });
       offerFrames().forEach(function (f) { if (!seen.has(f)) { var op = framePop(f); if (op) judge(f, "", op); } });
-      held.forEach(function (rec) { if ((rec.kind === "player" || rec.kind === "offer") && rec.el.isConnected) keepHeld(rec); });
+      appPrompts().forEach(function (b) { if (!seen.has(b)) { var ap = appPop(b); if (ap) judge(b, "", ap); } });
+      held.forEach(function (rec) { if ((rec.kind === "player" || rec.kind === "offer" || rec.kind === "app") && rec.held && rec.el.isConnected) keepHeld(rec); });
+      held = held.filter(function (rec) { return rec.held; });
       if (unlock && !unlock.keep && !(unlock.rec.held && shown(unlock.rec.el))) unlockOff();   // the offer has gone, by the page or by the person's Always allow
     } catch (e5) {}
     held = held.filter(function (rec) { if (rec.el.isConnected) return true; coverOff(rec); return false; });

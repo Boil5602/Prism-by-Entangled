@@ -697,6 +697,7 @@
     }
   }
   PV.applyAppBanner = applyAppBanner;   // tests
+  PV.appBannerWant = function () { return !!bannerWant; };   // the page's own app prompts go by the same setting (inpage-pops.js, B-644)
   // for a report: whether the page had the tag, whether the setting asks for it to go, and when the early script ran and took it
   PV.bannerDiag = function () {
     var left = 0; try { left = document.querySelectorAll(BANNER_TAG).length; } catch (e) {}

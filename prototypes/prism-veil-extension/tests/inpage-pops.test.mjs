@@ -582,4 +582,33 @@ describe("in-page pops", () => {
     expect(p.PV.popupPolicy.listAllowed().length).toBe(0);            // and nothing was allowed for later
     expect(p.PV.inpageHeld("site-offer.invalid")).toBe(false);
   });
+  // B-644 (2026-11-28, msn.com in Safari on an iPhone): the page's own prompt for its app goes with the App banners setting
+  function prompt(words, extra) {
+    const d = document.createElement("div"); d.setAttribute("data-box", "0,620,390,180"); d.style.cssText = "position:fixed;bottom:0;left:0;z-index:1000";
+    d.innerHTML = '<button aria-label="Close">x</button><p>One tap to get your favourite news.</p><button id="go">' + words + "</button>" + (extra || "");
+    document.body.appendChild(d); return d;
+  }
+  it("tucks the page's own app prompt away when the App banners setting asks, and lists it by its own name", async () => {
+    const p = load(); let want = true; p.PV.appBannerWant = () => want; await p.pass(0);
+    const d = prompt("Add MSN to Home Screen"); await p.pass(1600);
+    expect(held(d)).toBe("clear");
+    expect(isClear(d)).toBe(true);
+    const row = p.PV.popupPolicy.ledger("watch.example")[0];
+    expect(row.dest).toBe("app-prompt.invalid");
+    want = false; await p.pass(1600);                                 // the setting switched off: the prompt is the page's again
+    expect(held(d)).toBe(null);
+    expect(d.style.cssText).not.toMatch(/transform/);
+  });
+  it("leaves the prompt alone with the setting off, and never takes a header, a menu or a box with other words", async () => {
+    const p = load(); p.PV.appBannerWant = () => false; await p.pass(0);
+    const d = prompt("Add MSN to Home Screen"); await p.pass(1600);
+    expect(held(d)).toBe(null);
+    d.remove();
+    const q = load(); q.PV.appBannerWant = () => true; await q.pass(0);
+    const other = prompt("Subscribe now");
+    const bar = prompt("Get the app", '<a href="/a">News</a><a href="/b">Sport</a><a href="/c">Weather</a>');   // a bar of links
+    const head = document.createElement("header"); head.setAttribute("data-box", "0,0,390,60"); head.style.cssText = "position:fixed;top:0;left:0"; head.innerHTML = "<a>Open in app</a>"; document.body.appendChild(head);
+    await q.pass(1600);
+    expect(held(other)).toBe(null); expect(held(bar)).toBe(null); expect(held(head)).toBe(null);
+  });
 });
