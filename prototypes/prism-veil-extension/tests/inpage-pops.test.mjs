@@ -611,4 +611,29 @@ describe("in-page pops", () => {
     await q.pass(1600);
     expect(held(other)).toBe(null); expect(held(bar)).toBe(null); expect(held(head)).toBe(null);
   });
+  // B-650 (2026-11-29, reddit.com in Safari on an iPhone): the prompt's button is handed to a sheet component through a slot, the
+  // fixed panel is in the component's own tree with a fixed box of the window's size around it, and the page's scroll is stopped
+  function sheet(words) {
+    const host = document.createElement("div"); host.style.display = "contents";
+    const sr = host.attachShadow({ mode: "open" });
+    sr.innerHTML = '<div class="dialog" data-box="0,0,390,800" style="position:fixed"><div class="dialog-overlay" data-box="0,0,390,800" style="position:fixed"></div><div class="dialog-panel" data-box="0,480,390,320" style="position:fixed"><slot></slot></div></div>';
+    host.innerHTML = '<section data-box="0,490,390,310"><h1>The best of the site is in the app</h1><a id="go" href="https://app.example/get">  <span>          ' + words + '          </span>                                        </a></section>';
+    Object.defineProperty(host.querySelector("section"), "assignedSlot", { value: sr.querySelector("slot") });   // the test DOM does not say which slot a child is drawn in
+    document.body.appendChild(host); return { host: host, dialog: sr.querySelector(".dialog"), panel: sr.querySelector(".dialog-panel") };
+  }
+  it("holds the whole sheet of a prompt that is drawn through a slot, and puts the page's scroll back", async () => {
+    const p = load(); let want = true; p.PV.appBannerWant = () => want; await p.pass(0);
+    document.body.style.overflow = "hidden";
+    const s = sheet("Get the Reddit App"); await p.pass(1600);
+    expect(held(s.dialog)).toBe("clear");                             // the box around the panel, so its dark ground goes too
+    expect(held(s.panel)).toBe(null);
+    expect(document.body.style.getPropertyValue("overflow-y")).toBe("auto");
+    expect(p.PV.popupPolicy.ledger("watch.example")[0].dest).toBe("app-prompt.invalid");
+    await p.pass(1600);
+    expect(p.PV.popupPolicy.ledger("watch.example").length).toBe(1);  // held once, not once a look
+    want = false; await p.pass(1600);
+    expect(held(s.dialog)).toBe(null);
+    expect(document.body.style.getPropertyPriority("overflow-y")).toBe("");
+    document.body.style.overflow = ""; s.host.remove();
+  });
 });

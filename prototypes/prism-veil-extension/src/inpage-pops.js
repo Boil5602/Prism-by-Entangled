@@ -292,25 +292,47 @@
   var APP = "https://app-prompt.invalid/";
   var APP_WORDS = /^\s*(add .{0,30}to (your )?home ?screen|open (in|with) (the |our )?.{0,24}app|get (the|our) .{0,20}app|install( the| our)? .{0,20}app|use (the|our) .{0,20}app|continue in (the |our )?.{0,20}app|download (the|our) .{0,20}app|view in (the |our )?.{0,20}app|switch to (the |our )?.{0,20}app)\s*$/i;
   var appAt = 0;
+  // A PROMPT INSIDE A COMPONENT'S SHEET (B-650, 2026-11-29, a report from reddit.com in Safari on an iPhone: with the page still
+  // for a moment a sheet `Get the best of Reddit in the app` came over its foot, with the button `Get the Reddit App`, and
+  // the page's scroll was stopped). Seen on the live page in Firefox as a phone: the button is a child of a card that the
+  // page hands to a sheet component through a slot; the fixed box (the sheet's panel) is inside that component's own tree,
+  // which is no parent of the button. So the way up from the button follows the slot it is drawn in. The panel has a fixed
+  // box of the window's size around it, with the sheet's dark ground beside the panel: that box is held, so the ground goes
+  // with the panel and nothing is left over the page to take a press. The scroll the page stopped is put back as it is for
+  // an offer. The search took the first 600 buttons and links of the page; a feed has more than that before its sheet, so
+  // it takes 3000.
+  function flatUp(n) { try { if (n.assignedSlot) return n.assignedSlot; } catch (e) {} return PV.parentAcross ? PV.parentAcross(n) : n.parentElement; }
+  function sheetAround(n) {
+    try {
+      for (var p = flatUp(n), d = 0; p && d < 3 && p !== document.body && p !== document.documentElement; p = flatUp(p), d++) {
+        if (p.tagName === "SLOT") continue;
+        if (getComputedStyle(p).position !== "fixed") break;
+        var r = p.getBoundingClientRect();
+        if (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9 && (p.textContent || "").length <= 400 && !appBar(p)) return p;
+        break;
+      }
+    } catch (e) {}
+    return n;
+  }
   function appPrompts() {
     var out = [];
     if (!(PV.appBannerWant && PV.appBannerWant())) return out;
     if (Date.now() - appAt < 1500) return out;
     appAt = Date.now();
     var roots = []; try { roots = PV.collectRoots ? PV.collectRoots() : [document]; } catch (e) { roots = [document]; }
-    var left = 600;
+    var left = 3000;
     for (var ri = 0; ri < roots.length && left > 0 && out.length < 2; ri++) {
       var bs = []; try { bs = roots[ri].querySelectorAll("button,a,[role='button']"); } catch (e1) {}
       for (var i = 0; i < bs.length && left > 0 && out.length < 2; i++, left--) {
         var b = bs[i];
         try {
-          var t = b.textContent || ""; if (t.length > 60 || !APP_WORDS.test(t)) continue;
-          for (var n = b, d = 0; n && d < 14 && n !== document.body && n !== document.documentElement; n = PV.parentAcross ? PV.parentAcross(n) : n.parentElement, d++) {
+          var t = b.textContent || ""; if (t.length > 300) continue; t = t.replace(/\s+/g, " ").trim(); if (t.length > 60 || !APP_WORDS.test(t)) continue;   // the words without the blank space the markup puts around them (B-650: 72 characters for 18 of words)
+          for (var n = b, d = 0; n && d < 14 && n !== document.body && n !== document.documentElement; n = flatUp(n), d++) {
             if (n.getAttribute && (n.hasAttribute("data-prism-ui") || n.getAttribute("data-prism-held"))) break;
-            if (getComputedStyle(n).position !== "fixed") continue;
+            if (n.tagName === "SLOT" || getComputedStyle(n).position !== "fixed") continue;
             var r = n.getBoundingClientRect();
             var edge = r.top <= 8 || r.bottom >= innerHeight - 8;
-            if (onScreen(n) && edge && r.width >= innerWidth * 0.5 && r.height >= 40 && r.height <= innerHeight * 0.5 && (n.textContent || "").length <= 400 && !appBar(n) && out.indexOf(n) < 0) { n.__prismAppWords = t.replace(/\s+/g, " ").trim().slice(0, 60); out.push(n); }
+            if (onScreen(n) && edge && r.width >= innerWidth * 0.5 && r.height >= 40 && r.height <= innerHeight * 0.5 && (n.textContent || "").length <= 400 && !appBar(n)) { var box = sheetAround(n); if (out.indexOf(box) < 0 && !box.getAttribute("data-prism-held")) { box.__prismAppWords = t.replace(/\s+/g, " ").trim().slice(0, 60); out.push(box); } }
             break;
           }
         } catch (e2) {}
@@ -546,7 +568,7 @@
       return;
     }
     if (rec.kind === "player") { rec.mode = "clear"; rec.parked = false; clearOn(rec); return; }
-    if (rec.kind === "app") { rec.mode = "clear"; clearOn(rec); return; }
+    if (rec.kind === "app") { if (scrollLocked()) unlockOn(rec); rec.mode = "clear"; clearOn(rec); return; }
     if (scrollLocked() || soundingVideo(rec.el)) coverOn(rec);
     else { rec.mode = "clear"; clearOn(rec); }
   }
@@ -563,7 +585,7 @@
       return;
     }
     // the setting switched off: the prompt is the page's again, and is judged anew if the setting comes back
-    if (rec.kind === "app") { if (PV.appBannerWant && !PV.appBannerWant()) { clearOff(rec); rec.held = false; seen.delete(rec.el); } else if (rec.mode === "clear") clearOn(rec); return; }
+    if (rec.kind === "app") { if (PV.appBannerWant && !PV.appBannerWant()) { clearOff(rec); rec.held = false; seen.delete(rec.el); } else if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } else if (scrollLocked()) unlockOn(rec); } return; }
     if (rec.kind === "offer") { if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } } return; }
     // covered only because the page had stopped scrolling, and it scrolls again (an offer that stopped it has gone): tucked away
     if (rec.mode === "cover" && rec.lockCover && !scrollLocked() && !soundingVideo(rec.el)) { coverOff(rec); rec.mode = "clear"; clearOn(rec); return; }
