@@ -317,7 +317,7 @@
   function appPrompts() {
     var out = [];
     if (!(PV.appBannerWant && PV.appBannerWant())) return out;
-    if (Date.now() - appAt < 1500) return out;
+    if (Date.now() - appAt < 900) return out;
     appAt = Date.now();
     var roots = []; try { roots = PV.collectRoots ? PV.collectRoots() : [document]; } catch (e) { roots = [document]; }
     var left = 3000;
@@ -902,11 +902,26 @@
 
   var queued = false;
   function soon() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; scan(); }); }
+  // A PROMPT IS LOOKED FOR THE MOMENT THE PAGE STOPS ITS SCROLL (B-651, 2026-11-29, reddit.com in Safari on an iPhone: the app
+  // sheet stood for two to three seconds before it was put away). The look for a prompt came every other look of the page,
+  // two seconds apart. Now it comes at every look (a second apart), and at once when the class or the style of <html> or
+  // <body> changes and leaves the scroll stopped, which is what a page does as it opens a sheet: three looks, at the change,
+  // 150 ms and 450 ms after it (a sheet that slides in is not in its place at the first). Two elements are watched, for
+  // those two attributes only. PRISM's own write that puts the scroll back leaves it free, so it brings no look.
+  var appQueued = false;
+  function appSoon() {
+    try { if (appQueued || !(PV.appBannerWant && PV.appBannerWant()) || !scrollLocked()) return; } catch (e) { return; }
+    appQueued = true;
+    [0, 150, 450].forEach(function (ms, i) { setTimeout(function () { appAt = 0; if (i === 2) appQueued = false; scan(); }, ms); });
+  }
   function start() {
     try {
       var mo = new MutationObserver(soon);
       mo.observe(document.documentElement, { childList: true });
       if (document.body) mo.observe(document.body, { childList: true });
+      var lockMo = new MutationObserver(appSoon), lockOn = { attributes: true, attributeFilter: ["class", "style"] };
+      lockMo.observe(document.documentElement, lockOn);
+      if (document.body) lockMo.observe(document.body, lockOn);
     } catch (e) {}
     // a unit put in place empty or hidden and filled or shown later by a change of its style is found by the next look (no watch on
     // every style change of the page: a busy page makes thousands)

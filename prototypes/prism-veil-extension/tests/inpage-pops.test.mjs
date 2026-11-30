@@ -636,4 +636,13 @@ describe("in-page pops", () => {
     expect(document.body.style.getPropertyPriority("overflow-y")).toBe("");
     document.body.style.overflow = ""; s.host.remove();
   });
+  // B-651 (2026-11-29): the prompt is looked for the moment the page stops its scroll, not at the next look a second or two on
+  it("takes the prompt within half a second of the page stopping its scroll", async () => {
+    const p = load(); p.PV.appBannerWant = () => true; await p.pass(0);
+    await p.pass(1100);                                               // a look has just been taken
+    const s = sheet("Get the Reddit App"); document.body.className = "scroll-lock"; document.body.style.overflow = "hidden";
+    await p.pass(500);
+    expect(held(s.dialog)).toBe("clear");
+    document.body.className = ""; document.body.style.overflow = ""; s.host.remove();
+  });
 });
