@@ -313,16 +313,22 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     pill.addEventListener("pointerdown", function (e) {
       if (panelOpen || (typeof e.button === "number" && e.button > 0)) return;
       var r = pill.getBoundingClientRect();
-      mv = { x: e.clientX, y: e.clientY, dx: r.right - e.clientX, dy: r.bottom - e.clientY, on: false, t: 0 };
-      mv.t = setTimeout(function () { if (mv) { mv.on = true; pill.classList.add("moving"); if (PV.hideCredTip) PV.hideCredTip(pill); buzz(); } }, 450);
+      mv = { x: e.clientX, y: e.clientY, dx: r.right - e.clientX, dy: r.bottom - e.clientY, on: false, t: 0, mouse: e.pointerType === "mouse" || e.pointerType === "pen" };
+      mv.t = setTimeout(mvLift, 450);
     });
+    function mvLift() { if (mv && !mv.on) { clearTimeout(mv.t); mv.on = true; pill.classList.add("moving"); if (PV.hideCredTip) PV.hideCredTip(pill); buzz(); } }
     function mvMove(x, y) {
       if (!mv) return false;
-      if (!mv.on) { if (Math.abs(x - mv.x) > 8 || Math.abs(y - mv.y) > 8) mvEnd(false); return false; }
+      // With a mouse the button is moved as a thing on a desktop is: press, and move with the press held (2026-12-01, asked for
+      // in a desktop browser, where the wait of the long press was not found). A move of the mouse past 8 px lifts the button at
+      // once. A finger keeps the long press: its move with no wait is a scroll of the page.
+      if (!mv.on) { if (Math.abs(x - mv.x) > 8 || Math.abs(y - mv.y) > 8) { if (mv.mouse) mvLift(); else { mvEnd(false); return false; } } else return false; }
       pillPlace({ r: innerWidth - (x + mv.dx), b: innerHeight - (y + mv.dy) });
       return true;
     }
     addEventListener("pointermove", function (e) { mvMove(e.clientX, e.clientY); }, true);
+    // the mouse that moves the button marks no text of the page and drags no picture of it
+    ["selectstart", "dragstart"].forEach(function (ty) { addEventListener(ty, function (e) { if (mv && mv.mouse && e.cancelable) e.preventDefault(); }, true); });
     addEventListener("touchmove", function (e) { var t = e.touches && e.touches[0]; if (t && mvMove(t.clientX, t.clientY) && e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
     ["pointerup", "pointercancel", "touchend", "touchcancel", "mouseup"].forEach(function (ty) {
       addEventListener(ty, function () { mvEnd(true); }, true);
@@ -599,7 +605,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
   // the eye beside it is greyed and shows that setting; a press on the eye gives the site its own answer and the globe goes out;
   // a press on the globe takes the answer away.
   var view = "bar", tab = "site", sub = "", popsUp = false, artRec = null, artBusy = false, artErr = "", logNote = "", lastLift = 0;
-  var HAS_SUG = /(^|\.)(facebook|linkedin)\.com$/i.test(site), HAS_AI = /(^|\.)(youtube|facebook|instagram|threads|tiktok)\.com$/i.test(site), HAS_PROMO = !!(PV.promotedHost && PV.promotedHost(site));
+  var HAS_SUG = /(^|\.)(facebook|linkedin|instagram)\.com$/i.test(site), HAS_AI = /(^|\.)(youtube|facebook|instagram|threads|tiktok)\.com$/i.test(site), HAS_PROMO = !!(PV.promotedHost && PV.promotedHost(site));
   // Safari on an iPhone or iPad: the one browser that draws an app banner from the page's tag (the App banners trial, B-615)
   var APPLE_TOUCH = false; try { APPLE_TOUCH = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); } catch (eT) {}
   var QCSS = [

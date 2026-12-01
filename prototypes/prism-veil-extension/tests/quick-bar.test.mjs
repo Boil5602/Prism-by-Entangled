@@ -52,6 +52,26 @@ describe("the quick bar and the menu", () => {
   beforeEach(() => { vi.useFakeTimers(); document.body.innerHTML = ""; });
   afterEach(() => { vi.useRealTimers(); Element.prototype.attachShadow = realAttach; document.querySelectorAll("prism-popup-button").forEach((h) => h.remove()); });
 
+  it("a mouse moves the button with the press held and no wait; a finger that moves at once does not lift it", async () => {
+    const p = load("news.example"); await p.pass(0);
+    const pill = p.$(".pill"), ev = (ty, type, x, y) => { const e = new Event(ty, { bubbles: true, cancelable: true, composed: true }); Object.assign(e, { pointerType: type, clientX: x, clientY: y, button: 0 }); return e; };
+    pill.dispatchEvent(ev("pointerdown", "touch", 400, 700)); window.dispatchEvent(ev("pointermove", "touch", 360, 660));
+    expect(pill.classList.contains("moving")).toBe(false);
+    window.dispatchEvent(ev("pointerup", "touch", 360, 660));
+    expect(p.PV.uiPrefs.pillPos).toBe(undefined);
+    pill.dispatchEvent(ev("pointerdown", "mouse", 400, 700)); window.dispatchEvent(ev("pointermove", "mouse", 404, 700));
+    expect(pill.classList.contains("moving")).toBe(false);   // a small slip of the hand in a click is no move
+    window.dispatchEvent(ev("pointermove", "mouse", 300, 600));
+    expect(pill.classList.contains("moving")).toBe(true);
+    const sel = ev("selectstart", "mouse", 0, 0); document.dispatchEvent(sel);
+    expect(sel.defaultPrevented).toBe(true);
+    window.dispatchEvent(ev("pointerup", "mouse", 300, 600));
+    expect(pill.classList.contains("moving")).toBe(false);
+    expect(typeof p.PV.uiPrefs.pillPos.r).toBe("number");
+    pill.click(); await p.pass(0);
+    expect(p.$(".qbar")).toBe(null);   // the click that ends the move opens nothing
+  });
+
   it("opens the bar on one press: Reveal, Report, the PRISM switch, More, and Popups in front only when something was stopped", async () => {
     const p = load("news.example"); await p.pass(0);
     p.press(".pill"); await p.pass(0);

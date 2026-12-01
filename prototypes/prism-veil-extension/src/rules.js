@@ -1379,15 +1379,21 @@
       id: "instagram",
       host: /(^|\.)instagram\.com$/i,
       run: function (root, ctx) {
-        var tw = document.createTreeWalker((root === document) ? document.body : root, NodeFilter.SHOW_TEXT), tn, seen = 0;
+        var tw = document.createTreeWalker((root === document) ? document.body : root, NodeFilter.SHOW_TEXT), tn, seen = 0, sugOn = prefHere("suggestedVeil");
         while ((tn = tw.nextNode()) && seen++ < 40000) {
           var tt = tn.nodeValue && tn.nodeValue.trim();
-          if (!tt || tt.length > 16 || !/^(ad|sponsored|paid partnership)$/i.test(tt)) continue;
+          if (!tt || tt.length > 17) continue;
+          // A SUGGESTED POST (the opt-in pv:ui.suggestedVeil, as on Facebook and LinkedIn; B-656, 2026-12-01, a report from the
+          // feed asked for the setting on Instagram). The source is Instagram's own label in the post's header, `Suggested for
+          // you`, read from the report: it stands under the account's name, beside a Follow button. The post is found as an ad's
+          // is, from the label up to the box that holds the media.
+          var isSug = sugOn && /^suggested for you$/i.test(tt);
+          if (!isSug && !/^(ad|sponsored|paid partnership)$/i.test(tt)) continue;
           var rg = document.createRange(); rg.selectNodeContents(tn);
           var lr = rg.getBoundingClientRect();
           if (lr.width <= 0 || lr.width > 160 || lr.height > 40) continue;
           var unit = igUnit(tn.parentElement);
-          if (unit) ctx.add(unit, "instagram-label: " + tt, true);
+          if (unit) ctx.add(unit, isSug ? "instagram-suggested: Suggested for you label in the header" : "instagram-label: " + tt, true);
         }
         // An ad's own button leads through Meta's ad address, `facebook.com/ads/...` (B-633, 2026-11-28, a report of a bare ad in
         // the feed in Safari on an iPhone: no rule had matched, so the label was not read as text there, and the post's button,
@@ -1605,6 +1611,27 @@
           if (r.width < 200 || r.height < 40 || r.height > innerHeight * 0.95) return;
           unit.__prismForceOverlay = true;
           ctx.add(unit, "jetpack-masthead", true);
+        });
+      },
+    },
+    {
+      // Jetpack Digital's top unit on a phone (B-658, 2026-12-01, foxnews.com read in Safari on an iPhone from the Mac: a banner of
+      // the window's width stood bare over the site's header). The source is Jetpack's own markup: `#jp_peakwrapper`, a box in
+      // the page's flow at the very top, holds `#jp_peak_<n>` fixed behind the page with the panels (`jppanel`) of jp_* modules
+      // whose pictures load from ads.jetpackdigital.com. Its `.jpstage` is empty and of no size, and there is no `#jpmasthead`,
+      // so the masthead rule passed it by; the Google slot that loads it is out of page and a spacer. The wrapper is the unit:
+      // it is the part of the page the ad shows through, and it scrolls away with the page.
+      id: "jetpack-peak",
+      run: function (root, ctx) {
+        root.querySelectorAll("#jp_peakwrapper").forEach(function (unit) {
+          var media = unit.querySelectorAll("img,video,iframe"), fromJp = false;
+          for (var i = 0; i < media.length && !fromJp; i++) {
+            try { fromJp = /(^|\.)jetpackdigital\.com$/i.test(new URL(media[i].currentSrc || media[i].getAttribute("src") || "", location.href).hostname); } catch (e) {}
+          }
+          if (!fromJp) return;
+          var r = unit.getBoundingClientRect();
+          if (r.width < 200 || r.height < 40 || r.height > innerHeight * 0.95) return;
+          ctx.add(unit, "jetpack-peak: Jetpack's ad at the top of the page", true);
         });
       },
     },

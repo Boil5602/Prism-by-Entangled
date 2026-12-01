@@ -656,6 +656,29 @@ describe("the video cover scrolls with the page", () => {
     Object.defineProperty(window, "scrollY", { configurable: true, get: () => 0 });
     cover.remove();
   });
+  // B-659, 2026-12-01, si.com on an iPhone: the docked player stood at the top of the stack and was drawn over the cover.
+  it("goes to the top of the stack when the player is drawn over it, and stays as it was when the cover is what is drawn", () => {
+    const PV = loadVeil({ host: "www.si.com", width: 440, height: 750 }); PV.pickArt = () => "";
+    const { v, box } = mount("position:fixed;z-index:2147483647");
+    const realHit = document.elementFromPoint;
+    try {
+      const c1 = PV.__buildCover(true);
+      document.elementFromPoint = () => c1;                            // the cover is on top: nothing changes
+      PV.__placeCoverFor({ cover: c1, video: v, box, mode: "pause" });
+      expect(c1.style.zIndex).toBe("2147483000");
+      c1.remove();
+      const c2 = PV.__buildCover(true);
+      document.elementFromPoint = () => (c2.style.zIndex === "2147483647" ? c2 : v);   // the player is over it until it is lifted
+      PV.__placeCoverFor({ cover: c2, video: v, box, mode: "pause" });
+      expect(c2.style.zIndex).toBe("2147483647");
+      c2.remove();
+      const c3 = PV.__buildCover(true);
+      document.elementFromPoint = () => v;                             // lifted and still under: put back
+      PV.__placeCoverFor({ cover: c3, video: v, box, mode: "pause" });
+      expect(c3.style.zIndex).toBe("2147483000");
+      c3.remove();
+    } finally { document.elementFromPoint = realHit; }
+  });
   it("stays fixed to the window where the player is pinned by the page", () => {
     const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 750 }); PV.pickArt = () => "";
     const { v, box } = mount("position:fixed");

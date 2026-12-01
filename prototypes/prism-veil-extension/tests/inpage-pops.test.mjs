@@ -382,6 +382,21 @@ describe("in-page pops", () => {
     expect(document.body.style.getPropertyPriority("overflow-y")).toBe("");
     document.body.style.overflow = "";
   });
+  // B-657, 2026-12-01, ebaumsworld.com read on an iPhone from the Mac: the offer was tucked away and <html> stayed at overflow hidden.
+  it("keeps the scroll free under a second offer when the first one, which had put it back, goes", async () => {
+    const p = load(); await p.pass(0);
+    const u1 = offer(); await p.pass(1100);
+    document.body.style.overflow = "hidden"; await p.pass(1100);
+    expect(document.body.style.getPropertyValue("overflow-y")).toBe("auto");
+    const u2 = offer(); await p.pass(1100);
+    expect(held(u2)).toBe("clear");
+    u1.remove(); await p.pass(1100); await p.pass(1100);
+    expect(held(u2)).toBe("clear");
+    expect(document.body.style.getPropertyValue("overflow-y")).toBe("auto");
+    u2.remove(); await p.pass(1100);
+    expect(document.body.style.getPropertyPriority("overflow-y")).toBe("");
+    document.body.style.overflow = "";
+  });
   // B-636, 2026-11-28, ebaumsworld.com on an iPhone: the page could not be swiped with its offer held, and no style had stopped its scroll.
   it("keeps the finger's move from the page's listeners while an offer is held, and hands it over again when the offer is gone", async () => {
     const p = load(); await p.pass(0);

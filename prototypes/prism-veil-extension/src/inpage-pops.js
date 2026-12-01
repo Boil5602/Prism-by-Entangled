@@ -600,7 +600,8 @@
     }
     // the setting switched off: the prompt is the page's again, and is judged anew if the setting comes back
     if (rec.kind === "app") { if (PV.appBannerWant && !PV.appBannerWant()) { clearOff(rec); rec.held = false; seen.delete(rec.el); } else if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } else if (scrollLocked()) unlockOn(rec); } return; }
-    if (rec.kind === "offer") { if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } } return; }
+    // B-657: a stop on the scroll that comes with no owner of the put-back left (the unit that had it went) is undone by this offer
+    if (rec.kind === "offer") { if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } else if (scrollLocked()) unlockOn(rec); } return; }
     // covered only because the page had stopped scrolling, and it scrolls again (an offer that stopped it has gone): tucked away
     if (rec.mode === "cover" && rec.lockCover && !scrollLocked() && !soundingVideo(rec.el)) { coverOff(rec); rec.mode = "clear"; clearOn(rec); return; }
     if (rec.mode === "clear") {
@@ -711,9 +712,14 @@
       dialogBoxes().forEach(function (b) { if (!seen.has(b)) { var dp = dialogPop(b); if (dp) judge(b, "", dp); } });
       offerFrames().forEach(function (f) { if (!seen.has(f)) { var op = framePop(f); if (op) judge(f, "", op); } });
       appPrompts().forEach(function (b) { if (!seen.has(b)) { var ap = appPop(b); if (ap) judge(b, "", ap); } });
-      held.forEach(function (rec) { if ((rec.kind === "player" || rec.kind === "offer" || rec.kind === "app") && rec.held && rec.el.isConnected) keepHeld(rec); });
+      // every held unit is looked at again, of any kind (B-657: a unit tucked away as a plain pop was looked at again only when found anew at the top of the stack)
+      held.forEach(function (rec) { if (!rec.ad && rec.held && rec.el.isConnected) keepHeld(rec); });
       held = held.filter(function (rec) { return rec.held; });
-      if (unlock && !unlock.keep && !(unlock.rec.held && shown(unlock.rec.el))) unlockOff();   // the offer has gone, by the page or by the person's Always allow
+      if (unlock && !unlock.keep && !(unlock.rec.held && shown(unlock.rec.el))) {
+        // another offer or prompt still tucked away takes the put-back over (B-657): the scroll is not stopped again under it
+        var heir = null; held.forEach(function (r) { if (!heir && r !== unlock.rec && r.held && r.mode === "clear" && (r.kind === "offer" || r.kind === "app") && shown(r.el)) heir = r; });
+        if (heir) unlock.rec = heir; else unlockOff();
+      }   // the offer has gone, by the page or by the person's Always allow
     } catch (e5) {}
     held = held.filter(function (rec) { if (rec.el.isConnected) return true; coverOff(rec); return false; });
     tidyWatch();

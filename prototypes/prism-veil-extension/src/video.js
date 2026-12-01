@@ -2112,7 +2112,7 @@
     // made. Where the bar has no z-index of its own, or the proof fails, the cut by script above stays, and the try is made again.
     try {
       var tb2 = PV.topBar, be2 = tb2 && tb2.el, okBar = inPage && be2 && be2.isConnected && PV.barLowZ && !(vidVeil.box && be2.contains(vidVeil.box)) && !(vidVeil.video && be2.contains(vidVeil.video));
-      if (!okBar) { if (c.__tuckBar) { c.style.zIndex = "2147483000"; c.__tuckBar = null; c.__tuckOk = false; } }
+      if (!okBar) { if (c.__tuckBar) { c.style.zIndex = c.__lift ? "2147483647" : "2147483000"; c.__tuckBar = null; c.__tuckOk = false; } }
       else {
         var nowT2 = Date.now(), bb = be2.getBoundingClientRect().bottom, yTop = Math.max(vr.top, bb) + 3, yBot = Math.min(vr.top + vr.height, innerHeight) - 3;
         var hitCover = function (x, y) { var e = document.elementFromPoint(Math.min(Math.max(x, 1), innerWidth - 2), y); return !!e && (e === c || c.contains(e) || (!!c.__holeEl && (e === c.__holeEl || c.__holeEl.contains(e)))); };
@@ -2124,17 +2124,40 @@
             var whole = true;
             [0.2, 0.5, 0.8].forEach(function (fx) { [(yTop + yBot) / 2, yBot].forEach(function (yy) { if (whole && !hitCover(vr.left + vr.width * fx, yy)) whole = false; }); });
             if (whole) { c.__tuckOk = true; c.__tuckZ = c.style.zIndex; trace("under the bar by z " + c.__tuckZ); }
-            else c.style.zIndex = "2147483000";
+            else c.style.zIndex = c.__lift ? "2147483647" : "2147483000";
           } else c.__tuckRetry = nowT2 + 4000;
         }
         if (c.__tuckOk) {
           if (c.style.zIndex !== c.__tuckZ) c.style.zIndex = c.__tuckZ;
           // where the cover reaches under the bar, the bar must be what is drawn there
-          if (vr.top < bb - 6 && bb > 6) { var eb = document.elementFromPoint(Math.min(Math.max(vr.left + vr.width / 2, 1), innerWidth - 2), Math.max(1, bb - 4)); if (eb && (eb === c || c.contains(eb))) { c.__tuckOk = false; c.__tuckRetry = nowT2 + 4000; c.style.zIndex = "2147483000"; } }
+          if (vr.top < bb - 6 && bb > 6) { var eb = document.elementFromPoint(Math.min(Math.max(vr.left + vr.width / 2, 1), innerWidth - 2), Math.max(1, bb - 4)); if (eb && (eb === c || c.contains(eb))) { c.__tuckOk = false; c.__tuckRetry = nowT2 + 4000; c.style.zIndex = c.__lift ? "2147483647" : "2147483000"; } }
         }
         if (c.__tuckOk) bar = 0;
       }
     } catch (eT) {}
+    // OVER A PLAYER AT THE TOP OF THE STACK (B-659, 2026-12-01, si.com read in Safari on an iPhone from the Mac: the player docked
+    // in a fixed box at z-index 2147483647, the cover's box was the player's, and the ad showed bare). The cover stands a little
+    // under the top of the stack, for PRISM's own controls, so a player at the very top was drawn over it. Where the thing drawn
+    // at a point of the cover is the page's and not the cover, the cover goes to the top of the stack; it stays there only if
+    // the same point is then the cover's. Not while the cover is under the page's bar by the page's own stacking.
+    try {
+      var nowL = Date.now();
+      if (!c.__tuckOk && !c.__lift && nowL >= (c.__liftAt || 0)) {
+        c.__liftAt = nowL + 700;
+        var lx = vr.left + vr.width * 0.5, ly = vr.top + Math.max(bar + 6, vr.height * 0.3);
+        if (lx > 1 && ly > 1 && lx < innerWidth - 1 && ly < innerHeight - 1 && ly < vr.top + vr.height - 2) {
+          var oursAt = function () {
+            var e = document.elementFromPoint(lx, ly);
+            return !e || e === c || c.contains(e) || (!!c.__holeEl && (e === c.__holeEl || c.__holeEl.contains(e))) || !!(e.closest && e.closest("[data-prism-ui],[data-prism-veil]"));
+          };
+          if (!oursAt()) {
+            c.style.zIndex = "2147483647";
+            if (oursAt()) { c.__lift = true; trace("to the top of the stack, over the player"); }
+            else c.style.zIndex = "2147483000";
+          }
+        }
+      }
+    } catch (eL) {}
     var barWas = c.__bar || 0; c.__bar = bar;
     if (vidVeil.mode === "ad") { if (withSkip) applySkipHole(c, vr, findSkip()); else if (bar !== barWas && c.__holeKey !== undefined && c.__holeEl) applySkipHole(c, vr, c.__holeEl); }
     else clearHole(c);

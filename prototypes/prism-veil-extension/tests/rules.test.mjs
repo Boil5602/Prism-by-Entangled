@@ -582,6 +582,14 @@ describe("Instagram", () => {
     expect(detect(PV, phoneFeed("Sponsored")).map((o) => o.id)).toEqual(["post"]);
     expect(detect(PV, phoneFeed("Ad"))).toEqual([{ tag: "article", id: "post", why: "instagram-label: Ad" }]);
   });
+  // B-656 (2026-12-01): Instagram's own `Suggested for you` label, only with the Suggested setting on
+  it("a post with the `Suggested for you` label is covered when the Suggested setting is on, and left alone when it is off", () => {
+    const PV = loadVeil({ host: "www.instagram.com", width: 440, height: 836 });
+    PV.uiPrefs = Object.assign({}, PV.uiPrefs, { suggestedVeil: false });
+    expect(detect(PV, phoneFeed("Suggested for you"))).toEqual([]);
+    PV.uiPrefs = Object.assign({}, PV.uiPrefs, { suggestedVeil: true });
+    expect(detect(PV, phoneFeed("Suggested for you"))).toEqual([{ tag: "article", id: "post", why: "instagram-suggested: Suggested for you label in the header" }]);
+  });
   it("a post with a link through Meta's ad address is covered with no label read; a post with its own links is not", () => {
     const PV = loadVeil({ host: "www.instagram.com", width: 440, height: 836 });
     const post = (href) => `<div id="feed" ${R(0, 0, 440, 14266)}><article id="post" ${R(0, 100, 440, 690)}>
@@ -704,6 +712,14 @@ describe("GAM out-of-page slots / Jetpack masthead", () => {
     const PV = loadVeil({ host: "www.foxnews.com" });
     const out = detect(PV, `<div id="jpmasthead" class="jpfixed" ${R(0, 0, 1897, 212)}><div class="jpstage background2 bp-default" ${R(0, 0, 1912, 212)}><img src="https://ads.jetpackdigital.com/creative/collapsed.jpg" ${R(0, 0, 1912, 212)}></div></div>`);
     expect(out.map((o) => o.id)).toEqual(["jpmasthead"]);
+  });
+  // B-658, 2026-12-01, foxnews.com on an iPhone: the top unit on a phone is `#jp_peakwrapper`, with an empty `.jpstage` of no size.
+  it("covers Jetpack's top unit on a phone by its wrapper, and leaves a wrapper with first-party pictures", () => {
+    const PV = loadVeil({ host: "www.foxnews.com" });
+    const peak = (src) => `<div id="jp_peakwrapper" ${R(0, 0, 440, 147)}><div id="jp_peakouter" ${R(0, 0, 440, 147)}><div id="jp_peak_1134340097" class="jpskiprelative" style="position:fixed" ${R(0, 0, 440, 147)}><div class="background1 jpstage bp-default" ${R(0, 0, 0, 0)}></div><div id="panel_2" class="jppanel background1" ${R(0, 0, 440, 147)}><div class="Image_ImageModule_38_939640777_default MOBILEBG jp_default" ${R(0, 0, 440, 147)}><img src="${src}" ${R(0, 0, 440, 147)}></div><div class="Button_ButtonModule_48_71000991_default clickthroughmob jp_default" ${R(0, 0, 440, 147)}></div></div></div></div></div>`;
+    const out = detect(PV, peak("https://ads.jetpackdigital.com/sites/_uploads/bg_750x250.avif"));
+    expect(out.map((o) => o.id + " " + o.why.split(":")[0])).toEqual(["jp_peakwrapper jetpack-peak"]);
+    expect(detect(PV, peak("https://static.foxnews.com/top.png"))).toEqual([]);
   });
   it("a masthead whose media is first-party is not Jetpack's", () => {
     const PV = loadVeil({ host: "www.foxnews.com" });
@@ -1514,6 +1530,23 @@ describe("the look under a display cover", () => {
     const b = PV.lookHole({ left: 0, top: 300, width: 728, height: 90 }, { left: 0, top: 300, right: 728, bottom: 390 }, 318, 230, 10, 62);
     expect(b.y + b.h).toBeLessThanOrEqual(390);   // a banner: the view stays inside its 90 px
     expect(b.y).toBeGreaterThanOrEqual(300);
+  });
+  // B-660, 2026-12-01, a reel on instagram.com on an iPhone: a covered reel could not be swiped past.
+  it("a touch on a cover of the whole screen reaches the page; a smaller cover keeps it, and a click is always kept", () => {
+    const PV = load();
+    document.body.innerHTML = `<div id="unit"></div>`;
+    const unit = document.getElementById("unit"), seen = [];
+    ["pointerdown", "pointerup", "click"].forEach((ty) => unit.addEventListener(ty, (e) => seen.push(ty + " " + (e.pointerType || ""))));
+    const c = document.createElement("div"); unit.appendChild(c);
+    PV.__styleCover(c, "", null);
+    let box = { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    c.getBoundingClientRect = () => box;
+    const press = (ty, pt) => c.dispatchEvent(new PointerEvent(ty, { bubbles: true, cancelable: true, pointerType: pt }));
+    press("pointerdown", "touch"); press("pointerup", "touch"); press("pointerdown", "mouse"); c.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(seen).toEqual(["pointerdown touch", "pointerup touch"]);
+    seen.length = 0; box = { left: 0, top: 0, width: 300, height: 250 };
+    press("pointerdown", "touch"); press("pointerup", "touch");
+    expect(seen).toEqual([]);
   });
   it("scales the page's own element into a hole in the cover, and puts everything back", () => {
     const PV = load();

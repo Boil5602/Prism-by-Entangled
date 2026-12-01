@@ -29,7 +29,7 @@
   PV.coverSymbols = SYM;
   PV.coverSymbol = function (reason) {
     if (/^ai-(lookup|label)/.test(reason)) return SYM.ai;
-    if (/^(facebook|linkedin)-suggested/.test(reason)) return SYM.suggested;
+    if (/^(facebook|linkedin|instagram)-suggested/.test(reason)) return SYM.suggested;
     return SYM.ad;
   };
   function styleCover(cover, art, glyph) {
@@ -41,8 +41,16 @@
     // Swallow clicks so a tap on the art can't open the covered ad's link.
     cover.style.pointerEvents = "auto";
     cover.style.cursor = "default";
+    // A COVER OF THE WHOLE SCREEN LETS A FINGER'S SWIPE REACH THE PAGE (B-660, 2026-12-01, a report from a reel on instagram.com
+    // in Safari on an iPhone, 0.9.126: with the reel covered, no swipe went to the next one). A page that turns its own pages by
+    // script follows the finger from its press; the cover kept the press from the page, so the page saw no swipe. Where the cover
+    // takes most of the window, a finger's press and lift pass on to the page; the click is still kept, so a tap opens nothing.
+    var pageSized = function () { try { var r = cover.getBoundingClientRect(); return r.width >= innerWidth * 0.85 && r.height >= innerHeight * 0.7; } catch (e) { return false; } };
     ["click", "auxclick", "mousedown", "mouseup", "pointerdown", "pointerup"].forEach(function (ty) {
-      cover.addEventListener(ty, function (e) { e.preventDefault(); e.stopPropagation(); }, true);
+      cover.addEventListener(ty, function (e) {
+        if ((ty === "pointerdown" || ty === "pointerup") && e.pointerType === "touch" && pageSized()) return;
+        e.preventDefault(); e.stopPropagation();
+      }, true);
     });
     cover.style.overflow = "hidden";
     // A new cover fades in. One made where a cover stood a moment ago does not (2026-11-22, measured in Safari on an iPhone,
@@ -148,6 +156,7 @@
     if (ai) return { kind: "Labeled AI content", source: "The platform's own label" + (d ? ": " + d : "") };
     if (/^facebook-suggested/.test(reason)) return { kind: "A suggested post", source: /Interested/.test(d) ? "Facebook's own Interested and Not interested buttons on the post" : "Facebook's own " + (/Join/.test(d) ? "Join" : "Follow") + " button in the post's header" };
     if (/^linkedin-suggested/.test(reason)) return { kind: "A suggested post", source: "LinkedIn's own Follow button at the top of the item" };
+    if (/^instagram-suggested/.test(reason)) return { kind: "A suggested post", source: "Instagram's own Suggested for you label on the post" };
     if (/^facebook-sponsored/.test(reason)) return { kind: "An ad", source: "Facebook's own Sponsored or Ad label in the post's header" };
     if (/^(badge-label|section-label)/.test(reason)) return { kind: "An ad", source: "The page's own label" + (d ? ": " + d : "") };
     if (/^(slot-selector|ad-stack)/.test(reason)) return { kind: "An ad", source: "An ad slot in the page" };
