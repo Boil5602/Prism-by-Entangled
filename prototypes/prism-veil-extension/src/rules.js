@@ -41,7 +41,16 @@
       // The ad server's own container round its frame is the creative's box too (B-598, 2026-11-26, three reports from
       // reuters.com on an iPhone: an ad the height of the screen was drawn by the ad's own elements beside the server's frame,
       // in the server's container, 402x836 on a 440x796 screen, and stood bare). Its id is the server's, never a page's wrapper.
-      return el.tagName === "DIV" && /^google_ads_iframe_.+__container__$/.test(el.id || "");
+      if (el.tagName === "DIV" && /^google_ads_iframe_.+__container__$/.test(el.id || "")) return true;
+      // Outbrain's widget of one paid item is that item's box (B-653, 2026-11-30, a report from dailymail.com on an iPhone: a
+      // sponsored upright video, 406x722 on a 440x796 screen, in `#outbrain_widget_1009`; it was covered, read as page-sized
+      // when it grew, and stood bare). Only a widget that holds one item and whose item carries Outbrain's own paid mark
+      // (`ob-p`); a widget of many items, or of the site's own stories, is still a wrapper.
+      if (el.tagName === "DIV" && /^outbrain_widget_/.test(el.id || "")) {
+        var recs = el.querySelectorAll(".ob-dynamic-rec-container");
+        return recs.length === 1 && /(^|\s)ob-p(\s|$)/.test(PV.classStr(recs[0]));
+      }
+      return false;
     } catch (e) { return false; }
   };
   PV.pageSizedEl = function (el, r) {

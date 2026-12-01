@@ -52,6 +52,23 @@ describe("a recommendation widget taller than the screen", () => {
   });
 });
 
+// B-653, 2026-11-30, a report from dailymail.com on an iPhone: Outbrain's sponsored upright video, most of the screen, stood bare
+describe("an Outbrain widget of one paid item, most of the screen", () => {
+  const W = (mark, n) => `<div id="outbrain_widget_0" class="OUTBRAIN" ${R(4, 0, 432, 5402)}><div id="outbrain_widget_1009" class="OUTBRAIN" ${R(17, 60, 406, 722)}>` +
+    Array.from({ length: n }, () => `<div class="ob-dynamic-rec-container ob-recIdx-0 ${mark}" ${R(17, 60, 406, 722)}><a class="ob-dynamic-rec-link" ${R(17, 60, 406, 722)}><video class="ob-rec-video" ${R(17, 60, 406, 722)}></video></a></div>`).join("") + `</div></div>`;
+  it("is the item's own box and keeps its cover; a widget of many items or of the site's stories is still page-sized", () => {
+    const PV = loadVeil({ host: "www.dailymail.com", width: 440, height: 796 });
+    const out = detect(PV, W("ob-p", 1));
+    expect(out.map((o) => o.id)).toEqual(["outbrain_widget_1009"]);
+    expect(PV.pageSizedEl(document.getElementById("outbrain_widget_1009"))).toBe(false);
+    expect(PV.pageSizedEl(document.getElementById("outbrain_widget_0"))).toBe(true);
+    document.body.innerHTML = W("ob-o", 1);
+    expect(PV.pageSizedEl(document.getElementById("outbrain_widget_1009"))).toBe(true);
+    document.body.innerHTML = W("ob-p", 2);
+    expect(PV.pageSizedEl(document.getElementById("outbrain_widget_1009"))).toBe(true);
+  });
+});
+
 // B-598, 2026-11-26, three reports from reuters.com on an iPhone: an ad the height of the screen, drawn by the ad's own elements
 // beside the ad server's frame in the server's container, stood bare
 describe("a screen-high creative beside the ad server's frame", () => {

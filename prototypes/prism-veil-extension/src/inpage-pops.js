@@ -302,13 +302,21 @@
   // an offer. The search took the first 600 buttons and links of the page; a feed has more than that before its sheet, so
   // it takes 3000.
   function flatUp(n) { try { if (n.assignedSlot) return n.assignedSlot; } catch (e) {} return PV.parentAcross ? PV.parentAcross(n) : n.parentElement; }
+  // THE WORDS OF A BOX, WITHOUT ITS STYLE SHEET (B-655, 2026-11-30, foxnews.com in Firefox as a phone: the sheet `Fox News App`
+  // with the button `View in App` stayed). The box holds 71 characters of words and a <style> of 650 more, so it read as long
+  // of text and was no prompt. The text of style, script and template elements is not counted.
+  function wordsLen(n) {
+    var len = (n.textContent || "").length;
+    try { var xs = n.querySelectorAll("style,script,template,noscript"); for (var i = 0; i < xs.length; i++) len -= (xs[i].textContent || "").length; } catch (e) {}
+    return len;
+  }
   function sheetAround(n) {
     try {
       for (var p = flatUp(n), d = 0; p && d < 3 && p !== document.body && p !== document.documentElement; p = flatUp(p), d++) {
         if (p.tagName === "SLOT") continue;
         if (getComputedStyle(p).position !== "fixed") break;
         var r = p.getBoundingClientRect();
-        if (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9 && (p.textContent || "").length <= 400 && !appBar(p)) return p;
+        if (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9 && wordsLen(p) <= 400 && !appBar(p)) return p;
         break;
       }
     } catch (e) {}
@@ -326,13 +334,19 @@
       for (var i = 0; i < bs.length && left > 0 && out.length < 2; i++, left--) {
         var b = bs[i];
         try {
-          var t = b.textContent || ""; if (t.length > 300) continue; t = t.replace(/\s+/g, " ").trim(); if (t.length > 60 || !APP_WORDS.test(t)) continue;   // the words without the blank space the markup puts around them (B-650: 72 characters for 18 of words)
+          var t = b.textContent || ""; if (t.length > 300) continue; t = t.replace(/\s+/g, " ").trim();
+          // A BUTTON OF A COMPONENT HAS ITS WORDS ON THE COMPONENT (B-654, 2026-11-30, msn.com in Firefox as a phone: the sheet of
+          // B-644 came and stayed). The button is inside the component's own tree and holds only a slot; the words `Add MSN to
+          // Home Screen` are a child of the component (`fluent-button`), drawn through that slot. A button with no words of its
+          // own takes the words of the component it is the inside of.
+          if (!t) { var rn = b.getRootNode ? b.getRootNode() : null; if (rn && rn.host) { t = rn.host.textContent || ""; if (t.length > 300) continue; t = t.replace(/\s+/g, " ").trim(); } }
+          if (t.length > 60 || !APP_WORDS.test(t)) continue;   // the words without the blank space the markup puts around them (B-650: 72 characters for 18 of words)
           for (var n = b, d = 0; n && d < 14 && n !== document.body && n !== document.documentElement; n = flatUp(n), d++) {
             if (n.getAttribute && (n.hasAttribute("data-prism-ui") || n.getAttribute("data-prism-held"))) break;
             if (n.tagName === "SLOT" || getComputedStyle(n).position !== "fixed") continue;
             var r = n.getBoundingClientRect();
             var edge = r.top <= 8 || r.bottom >= innerHeight - 8;
-            if (onScreen(n) && edge && r.width >= innerWidth * 0.5 && r.height >= 40 && r.height <= innerHeight * 0.5 && (n.textContent || "").length <= 400 && !appBar(n)) { var box = sheetAround(n); if (out.indexOf(box) < 0 && !box.getAttribute("data-prism-held")) { box.__prismAppWords = t.replace(/\s+/g, " ").trim().slice(0, 60); out.push(box); } }
+            if (onScreen(n) && edge && r.width >= innerWidth * 0.5 && r.height >= 40 && r.height <= innerHeight * 0.5 && wordsLen(n) <= 400 && !appBar(n)) { var box = sheetAround(n); if (out.indexOf(box) < 0 && !box.getAttribute("data-prism-held")) { box.__prismAppWords = t.replace(/\s+/g, " ").trim().slice(0, 60); out.push(box); } }
             break;
           }
         } catch (e2) {}

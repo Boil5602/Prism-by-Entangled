@@ -645,4 +645,29 @@ describe("in-page pops", () => {
     expect(held(s.dialog)).toBe("clear");
     document.body.className = ""; document.body.style.overflow = ""; s.host.remove();
   });
+  // B-654 (2026-11-30, msn.com in Firefox as a phone): the button is inside a component and holds only a slot; its words are a
+  // child of the component
+  it("takes the words of a component for the button inside it that has none of its own", async () => {
+    const p = load(); p.PV.appBannerWant = () => true; await p.pass(0);
+    const bar = document.createElement("div"); bar.setAttribute("role", "alert"); bar.setAttribute("data-box", "0,625,390,175"); bar.style.cssText = "position:fixed;bottom:0;left:0";
+    bar.innerHTML = "<p>One tap to get your news.</p>";
+    const comp = document.createElement("fluent-button"); comp.innerHTML = "<p>Add MSN to Home Screen</p>";
+    comp.attachShadow({ mode: "open" }).innerHTML = '<button class="control">  <span class="content"><slot></slot></span>  </button>';
+    bar.appendChild(comp); document.body.appendChild(bar);
+    const had = p.PV.collectRoots; p.PV.collectRoots = () => [document, comp.shadowRoot]; const hadUp = p.PV.parentAcross; p.PV.parentAcross = (n) => n.parentElement || (n.getRootNode() && n.getRootNode().host) || null;   // src/dom.js is not loaded here
+    await p.pass(1600);
+    expect(held(bar)).toBe("clear");
+    p.PV.collectRoots = had; p.PV.parentAcross = hadUp; bar.remove();
+  });
+  // B-655 (2026-11-30, foxnews.com in Firefox as a phone): the prompt's box carries its own style sheet, longer than its words
+  it("does not count a style sheet inside the prompt as its words", async () => {
+    const p = load(); p.PV.appBannerWant = () => true; await p.pass(0);
+    const bar = document.createElement("div"); bar.setAttribute("data-box", "0,636,390,164"); bar.style.cssText = "position:fixed;bottom:0;left:0";
+    bar.innerHTML = "<style>" + ".responsive-wrapper .row { display: flex; } ".repeat(20) + "</style><div><b>News App</b><p>Get the latest in news and more!</p><button>View in App</button><button aria-label='Close'></button></div>";
+    document.body.appendChild(bar);
+    expect(bar.textContent.length).toBeGreaterThan(400);
+    await p.pass(1600);
+    expect(held(bar)).toBe("clear");
+    bar.remove();
+  });
 });

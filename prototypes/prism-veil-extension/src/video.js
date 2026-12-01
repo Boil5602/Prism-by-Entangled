@@ -1372,7 +1372,16 @@
         } catch (eR) {}
         c.__hole = { left: sr.left - pad, top: sr.top - pad, width: sr.width + 2 * pad, height: sr.height + 2 * pad }; c.__holeEl = sk;
         var key = [W, H, Math.round(hx), Math.round(hy), Math.round(hw), Math.round(hh), Math.round(rr), Math.round(bar)].join(",");
-        if (c.__holeKey !== key) {
+        // THE OPENING STAYS AS IT IS WHILE A FINGER PRESSES IT (B-652, 2026-11-30, a report from YouTube's phone site in Safari on
+        // an iPhone, 0.9.125: Skip took two presses again; the first press landed on the button and brought no click, the click
+        // PRISM then sent for it did not skip, and the second press brought a click). The trace shows the opening 69x34 at the
+        // first press and 75x40 at the second: the button grows when it is pressed, and PRISM cut the opening again to match,
+        // between the finger's touch and the click Safari owed. Safari gives no click for a press when the page changes what
+        // is shown under the finger in that moment (a known rule of that browser for a first press; that this redraw is what
+        // sets it off is likely, not proven). So from a touch on the button until its click, or 900 ms, the cut is not
+        // redrawn; it follows the button after that.
+        if (c.__holeKey !== key && c.__holeKey !== undefined && Date.now() < holeStill) { if (!c.__stillSaid) { c.__stillSaid = true; trace("hole kept still during a press"); } }
+        else if (c.__holeKey !== key) {
           if (c.__holeKey === undefined) trace("hole open " + sk.tagName + "." + PV.classStr(sk).slice(0, 40) + " " + Math.round(sr.width) + "x" + Math.round(sr.height));
           c.__holeKey = key;
           var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>" +
@@ -2550,22 +2559,23 @@
   // person's own press is carried through: a short press with one finger that starts and ends on the button, with no move, and
   // brings no click within 450 ms while the same cover still stands, is given to the button as a click. One press, one click:
   // a click that does come is never doubled. The end of each press is written to the trace too, with what lay at the point.
-  var skipPress = null, skipClickAt = 0;
+  var skipPress = null, skipClickAt = 0, holeStill = 0;
   function skipHoleEl() { var c = vidVeil && vidVeil.mode === "ad" ? vidVeil.cover : null; return c && c.__hole && c.__holeEl ? c.__holeEl : null; }
   function onSkip(t) { var el = skipHoleEl(); return !!(el && t && (t === el || (el.contains && el.contains(t)))); }
   function nameAt(x, y) { try { var n = document.elementFromPoint(x, y); return !n ? "nothing" : onSkip(n) ? "skip" : (vidVeil && vidVeil.cover && (n === vidVeil.cover || vidVeil.cover.contains(n))) ? "cover" : n.tagName + "." + PV.classStr(n).slice(0, 24); } catch (e) { return "?"; } }
   try {
-    addEventListener("click", function (e) { if (onSkip(e.target)) skipClickAt = Date.now(); }, true);
+    addEventListener("click", function (e) { if (onSkip(e.target)) { skipClickAt = Date.now(); holeStill = 0; } }, true);
     addEventListener("touchstart", function (e) {
       skipPress = null;
       if (!e.touches || e.touches.length !== 1 || !onSkip(e.target)) return;
       skipPress = { at: Date.now(), x: e.touches[0].clientX, y: e.touches[0].clientY, cover: vidVeil.cover, el: skipHoleEl() };
+      holeStill = Date.now() + 900; vidVeil.cover.__stillSaid = false;
     }, { capture: true, passive: true });
     addEventListener("touchmove", function (e) {
       var p = skipPress, t = e.touches && e.touches[0];
-      if (p && t && (Math.abs(t.clientX - p.x) > 10 || Math.abs(t.clientY - p.y) > 10)) { skipPress = null; trace("tap moved off: no click owed"); }
+      if (p && t && (Math.abs(t.clientX - p.x) > 10 || Math.abs(t.clientY - p.y) > 10)) { skipPress = null; holeStill = 0; trace("tap moved off: no click owed"); }
     }, { capture: true, passive: true });
-    addEventListener("touchcancel", function () { if (skipPress) { skipPress = null; trace("tap touchcancel"); } }, { capture: true, passive: true });
+    addEventListener("touchcancel", function () { if (skipPress) { skipPress = null; holeStill = 0; trace("tap touchcancel"); } }, { capture: true, passive: true });
     addEventListener("touchend", function (e) {
       var p = skipPress; skipPress = null;
       if (!p) return;
@@ -2584,6 +2594,7 @@
     }, { capture: true, passive: true });
   } catch (eSP) {}
   PV.__vidVeilForTest = function (v) { vidVeil = v; };   // tests
+  PV.__applySkipHole = applySkipHole;   // tests
   // The presses at the Skip opening, kept by this script for a report (B-643, 2026-11-28: on YouTube's phone site Skip took two
   // presses again, and the lines written since 2026-11-24 had never left the phone, as the error list is not among what a
   // report sends). The last sixteen lines about the opening and the presses near it, each with its time; a report made on the

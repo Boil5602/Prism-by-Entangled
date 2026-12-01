@@ -65,6 +65,32 @@ describe("a press on Skip through the opening", () => {
     vi.advanceTimersByTime(500);
     expect(t.clicks()).toBe(1);
   });
+  // B-652 (2026-11-30): the button grows under the finger; the cut is not redrawn between the touch and its click
+  it("does not redraw the opening during a press on the button; the opening follows the button after the click or 900 ms", () => {
+    vi.useFakeTimers();
+    const t = setup(), cover = document.createElement("div"); t.btn.textContent = "Skip";
+    let box = { left: 300, top: 200, width: 67, height: 32 };
+    t.btn.getBoundingClientRect = () => ({ ...box, right: box.left + box.width, bottom: box.top + box.height });
+    const vr = { left: 0, top: 0, width: 440, height: 248 };
+    t.PV.__vidVeilForTest({ mode: "ad", cover });
+    t.PV.__applySkipHole(cover, vr, t.btn);
+    const first = cover.style.clipPath; expect(first).not.toBe("");
+    t.touch("touchstart", 1);
+    box = { left: 297, top: 197, width: 73, height: 38 };            // the button grows as it is pressed
+    t.PV.__applySkipHole(cover, vr, t.btn);
+    expect(cover.style.clipPath).toBe(first);
+    t.touch("touchend", 0); t.btn.click();                            // the click came: the cut follows the button again
+    t.PV.__applySkipHole(cover, vr, t.btn);
+    expect(cover.style.clipPath).not.toBe(first);
+    const second = cover.style.clipPath;
+    t.touch("touchstart", 1); box = { left: 300, top: 200, width: 67, height: 32 };
+    t.PV.__applySkipHole(cover, vr, t.btn);
+    expect(cover.style.clipPath).toBe(second);
+    vi.advanceTimersByTime(1000);                                     // no click came: after 900 ms it follows all the same
+    t.PV.__applySkipHole(cover, vr, t.btn);
+    expect(cover.style.clipPath).not.toBe(second);
+    t.PV.__vidVeilForTest(null);
+  });
 });
 
 // The generic player row derives its container FROM the main video: nothing

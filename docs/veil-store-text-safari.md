@@ -124,7 +124,7 @@ Lines to confirm on TestFlight before this text is final:
 - Ad breaks in video players **[check]**: on an iPhone a video can play in the system's own full-screen player, outside the page. If
   PRISM cannot cover it there, add one line: `On iPhone, a video in full screen is not covered.`
 - `mutes the sound` **[check]**: the tab mute under a video cover is unknown in Safari (roadmap).
-- Popups **[check]**: Safari blocks many popups itself. Keep the line only if PRISM's list of closed popups works in Safari.
+- Popups: settled 2026-11-30. PRISM's list of closed popups is in use in Safari on an iPhone through TestFlight (the reports of B-629 and B-644 came from it). The line stays.
 - A sound during breaks: left out. The Safari background page sleeps, and the sound is not tried there yet **[check]**.
 - The live TV picture detection: left out. Safari gives an extension no way to read a tab's picture (roadmap).
 
@@ -199,10 +199,17 @@ No account and no sign-in are needed. The extension does not block requests and 
 Source: https://github.com/Boil5602/Prism-by-Entangled (GPL-3.0-or-later). Made by Entangled Labs LLC.
 ```
 
+## Decisions for the App Store submission (2026-11-30)
+
+- No version 1.0.0 for now: a 1.0.0 was built and taken back the same day, before any store had it. The versions go on as 0.9.x.
+- Offered on iPhone only. No iPad and no Mac screenshots are owed.
+- The submission waits for the membership to be an organization (item 1 below). All else is made ready meanwhile.
+- The source link in the notes for App Review stays: the repository it names is public.
+
 ## Owed before a submission
 
 1. The membership converted to an organization (Apple case 103019803863).
 2. Done 2026-11-21: Report an ad stays in Safari (privacy label choice A), and the report server admits Safari's
-   `safari-web-extension://` origin (deployed and checked live). A report sent from Safari itself is still **[check]**.
+   `safari-web-extension://` origin (deployed and checked live). A report sent from Safari itself: settled, reports from Safari on an iPhone have come in since 2026-11-22.
 3. iPhone screenshots, and Mac screenshots taken in Safari.
 4. Every **[check]** mark above settled on TestFlight.
