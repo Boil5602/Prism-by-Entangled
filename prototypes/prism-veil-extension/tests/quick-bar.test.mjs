@@ -52,6 +52,18 @@ describe("the quick bar and the menu", () => {
   beforeEach(() => { vi.useFakeTimers(); document.body.innerHTML = ""; });
   afterEach(() => { vi.useRealTimers(); Element.prototype.attachShadow = realAttach; document.querySelectorAll("prism-popup-button").forEach((h) => h.remove()); });
 
+  it("gives its rules as a sheet made in script on a page whose policy leaves the style element with no sheet", async () => {
+    const d = Object.getOwnPropertyDescriptor(HTMLStyleElement.prototype, "sheet");
+    Object.defineProperty(HTMLStyleElement.prototype, "sheet", { configurable: true, get: () => null });
+    try {
+      const p = load("news.example"); await p.pass(700);
+      const root = document.querySelector("prism-popup-button").shadowRoot;
+      expect(root.adoptedStyleSheets.length).toBe(1);   // once, not once a check
+      expect(root.adoptedStyleSheets[0].cssRules.length).toBeGreaterThan(20);
+    } finally { if (d) Object.defineProperty(HTMLStyleElement.prototype, "sheet", d); else delete HTMLStyleElement.prototype.sheet; }
+    const q = load("other.example"); await q.pass(700);
+    expect([...document.querySelectorAll("prism-popup-button")].pop().shadowRoot.adoptedStyleSheets.length).toBe(0);   // a page with no such policy: the style element alone
+  });
   it("a mouse moves the button with the press held and no wait; a finger that moves at once does not lift it", async () => {
     const p = load("news.example"); await p.pass(0);
     const pill = p.$(".pill"), ev = (ty, type, x, y) => { const e = new Event(ty, { bubbles: true, cancelable: true, composed: true }); Object.assign(e, { pointerType: type, clientX: x, clientY: y, button: 0 }); return e; };

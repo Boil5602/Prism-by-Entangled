@@ -8,6 +8,21 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  // A PAGE THAT REFUSES INLINE STYLES (2026-12-01, seen on entangled.world in Safari on an iPhone: the button was bare words and
+  // a triangle the size of the page). A page's `style-src 'self'` policy has no word for a <style> element made by a script.
+  // Chrome and Firefox do not hold an extension's elements to it; Safari does, so the style element is there and gives no sheet.
+  // Where it gave none, the same rules are given as a sheet made in script (adoptedStyleSheets), which the policy does not judge.
+  function cssKeep(root, st, css) {
+    var done = false;
+    function chk() {
+      try {
+        if (done || st.sheet || !st.isConnected) return;
+        var sh = new CSSStyleSheet(); sh.replaceSync(css);
+        root.adoptedStyleSheets = Array.prototype.slice.call(root.adoptedStyleSheets || []).concat([sh]); done = true;
+      } catch (e) {}
+    }
+    chk(); setTimeout(chk, 0); setTimeout(chk, 600);
+  }
 
   var veils = new Map();   // ad element -> cover element
   var why = new Map();     // ad element -> the rule that flagged it (report tool)
@@ -334,7 +349,7 @@
     var hs = { position: "fixed", left: "0", top: "0", "z-index": "2147483647", "pointer-events": "auto", display: "block", opacity: "1", visibility: "visible", background: "none" };
     for (var k in hs) host.style.setProperty(k, hs[k], "important");
     var root = host.attachShadow({ mode: "closed" });
-    var st = document.createElement("style"); st.textContent = LOOK_CSS; root.appendChild(st);
+    var st = document.createElement("style"); st.textContent = LOOK_CSS; root.appendChild(st); cssKeep(root, st, LOOK_CSS);
     var w = PV.coverWhy(cover.getAttribute("data-prism-why"), ai);
     var card = mk("div", "card"), t = mk("div", "t");
     var pre = mk("div", "pre"), win = null, frame = null, shade = null;

@@ -20,6 +20,21 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  // A PAGE THAT REFUSES INLINE STYLES (2026-12-01, seen on entangled.world in Safari on an iPhone: the button was bare words and
+  // a triangle the size of the page). A page's `style-src 'self'` policy has no word for a <style> element made by a script.
+  // Chrome and Firefox do not hold an extension's elements to it; Safari does, so the style element is there and gives no sheet.
+  // Where it gave none, the same rules are given as a sheet made in script (adoptedStyleSheets), which the policy does not judge.
+  function cssKeep(root, st, css) {
+    var done = false;
+    function chk() {
+      try {
+        if (done || st.sheet || !st.isConnected) return;
+        var sh = new CSSStyleSheet(); sh.replaceSync(css);
+        root.adoptedStyleSheets = Array.prototype.slice.call(root.adoptedStyleSheets || []).concat([sh]); done = true;
+      } catch (e) {}
+    }
+    chk(); setTimeout(chk, 0); setTimeout(chk, 600);
+  }
   // Chromium 151 stopped exposing a content script's top-level `var` on
   // window (measured 2026-08-28: window.PrismPopups undefined while the bare
   // identifier resolves). Resolve the bare name first, window second.
@@ -250,7 +265,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     host.style.setProperty("display", "inline", "important");
     host.style.setProperty("opacity", "1", "important");
     root = host.attachShadow({ mode: "closed" });
-    var style = document.createElement("style"); style.textContent = CSS + QCSS; root.appendChild(style);
+    var style = document.createElement("style"); style.textContent = CSS + QCSS; root.appendChild(style); cssKeep(root, style, CSS + QCSS);
     pill = document.createElement("div"); pill.className = "pill"; pill.setAttribute("role", "button"); pill.setAttribute("tabindex", "0");
     pill.setAttribute("aria-label", "PRISM popup control center"); pill.setAttribute("aria-live", "polite");
     label = document.createElement("span"); label.className = "lbl"; label.textContent = "PRISM";
@@ -1062,7 +1077,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
       setFrame.setAttribute("allow", "clipboard-write");   // Copy in the settings (the veil log)
       setFrame.src = chrome.runtime.getURL("popup.html") + "?frame=1" + (tabId != null ? "&tab=" + tabId : "") + "&pass=" + encodeURIComponent(pass || "");
       root.appendChild(st); root.appendChild(dim); root.appendChild(setFrame);
-      (document.fullscreenElement || document.documentElement).appendChild(setHost);
+      (document.fullscreenElement || document.documentElement).appendChild(setHost); cssKeep(root, st, st.textContent);
       setKey = function (ev) { if (ev.key === "Escape") { ev.stopPropagation(); settingsClose(); } };
       addEventListener("keydown", setKey, true);
    // the height never came: shown as it is
