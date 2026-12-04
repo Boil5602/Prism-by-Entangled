@@ -244,6 +244,8 @@
   // and covers never shuffle each other into a loop.
   // PV.releaseOnTop(el) stops the watcher so the element can actually be
   // removed (the Report chip toggle); without it, fix() would re-append it.
+  // what the browser gives a popover that PRISM's element must not have: a box, a ground, a place in the middle of the window
+  var LIFT_CSS = [["border", "0"], ["padding", "0"], ["margin", "0"], ["background", "transparent"], ["overflow", "visible"], ["inset", "auto"], ["width", "auto"], ["height", "auto"], ["max-width", "none"], ["max-height", "none"], ["color", "inherit"]];
   PV.keepOnTop = function (el) {
     if (!el) return;
     try { el.setAttribute("data-prism-ui", "1"); } catch (e) {}
@@ -255,15 +257,49 @@
       var n = el.nextElementSibling, need = false;
       while (n) { if (!(n.hasAttribute && (n.hasAttribute("data-prism-ui") || n.hasAttribute("data-prism-veil")))) { need = true; break; } n = n.nextElementSibling; }
       if (need) { try { root.appendChild(el); } catch (e) {} }
+      lift();
     }
+    // THE BROWSER'S TOP LAYER (2026-12-01, a picture from linkedin.com in Safari on an iPhone: the site's sheet for its app lay
+    // over PRISM's open menu). A page's modal <dialog> or open popover is drawn in the browser's top layer, which no z-index
+    // reaches. While the page has one, the PRISM element is shown there too, as a popover of its own, and shown again when the
+    // page opens another one after it (the last one shown is on top). When the page has none, it is as it was. An element that
+    // is a popover by its own doing (the Report catcher) is left alone.
+    function ours(n) { return n === el || (n.hasAttribute && (n.hasAttribute("data-prism-ui") || n.hasAttribute("data-prism-veil"))); }
+    function lift() {
+      var tops = [];
+      try { tops = Array.prototype.filter.call(document.querySelectorAll("dialog:modal, :popover-open"), function (n) { return !ours(n); }); } catch (e) { return; }
+      try {
+        if (tops.length) {
+          if (!keep.lifted && el.hasAttribute("popover")) return;
+          var fresh = !keep.lifted || tops.some(function (n) { return keep.seen.indexOf(n) < 0; });
+          keep.seen = tops;
+          if (!fresh || !el.showPopover) return;
+          if (keep.lifted) { try { el.hidePopover(); } catch (e1) {} }
+          else LIFT_CSS.forEach(function (kv) { el.style.setProperty(kv[0], kv[1], "important"); });
+          el.setAttribute("popover", "manual"); el.showPopover(); keep.lifted = true;
+        } else if (keep.lifted) unlift();
+      } catch (e2) {}
+    }
+    function unlift() {
+      keep.lifted = false; keep.seen = [];
+      try { el.hidePopover(); } catch (e) {}
+      try { el.removeAttribute("popover"); LIFT_CSS.forEach(function (kv) { el.style.removeProperty(kv[0]); }); } catch (e2) {}
+    }
+    keep.seen = []; keep.lifted = false; keep.unlift = unlift; keep.fix = fix;
     fix();
     try { keep.mo = new MutationObserver(fix); keep.mo.observe(root, { childList: true }); } catch (e) {}
+    // a dialog or a popover that opens anywhere in the page: its `open` attribute, or the toggle event where the browser sends it
+    try { keep.mo2 = new MutationObserver(fix); keep.mo2.observe(root, { subtree: true, attributes: true, attributeFilter: ["open", "popover"] }); } catch (e) {}
+    try { document.addEventListener("toggle", fix, true); } catch (e) {}
     keep.timer = setInterval(fix, 2000);
   };
   PV.releaseOnTop = function (el) {
     var keep = el && el.__prismKeep; if (!keep) return;
     keep.released = true;
     try { if (keep.mo) keep.mo.disconnect(); } catch (e) {}
+    try { if (keep.mo2) keep.mo2.disconnect(); } catch (e) {}
+    try { document.removeEventListener("toggle", keep.fix, true); } catch (e) {}
+    try { if (keep.lifted && keep.unlift) keep.unlift(); } catch (e) {}
     if (keep.timer) clearInterval(keep.timer);
     el.__prismKeep = null;
   };

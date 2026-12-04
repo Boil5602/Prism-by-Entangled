@@ -785,6 +785,13 @@ describe("close control through the cover", () => {
     document.elementsFromPoint = (x) => [x > 500 ? c : m];
     expect(PV.closeControls(unit)).toEqual([c]);
   });
+  it("accepts a wide close button whose hidden label says `close dialog` (Wunderkind on apnews.com, 2026-12-03)", () => {
+    const PV = loadCovers(loadVeil());
+    const unit = mount(`<div id="unit" class="bx-slab" ${R(0, 0, 440, 796)}><div class="bx-creative" ${R(50, 50, 340, 697)}><button id="c" class="bx-close bx-close-link bx-close-inside" ${R(282, 70, 88, 54)}><svg></svg><span class="bx-ally-label">close dialog</span></button><div id="ad" ${R(70, 127, 300, 600)}></div></div></div>`);
+    const c = document.getElementById("c");
+    document.elementsFromPoint = () => [c];
+    expect(PV.closeControls(unit)).toEqual([c]);
+  });
   it("accepts a lone x glyph, refuses a control a click-layer sits over, refuses a big 'close' box", () => {
     const PV = loadCovers(loadVeil());
     const unit = mount(`<div id="unit" ${R(0, 0, 300, 250)}><div id="layer" class="clicklayer" ${R(0, 0, 300, 250)}></div><span id="g" ${R(270, 6, 20, 20)}>×</span><div id="big" class="close-panel" ${R(0, 0, 300, 120)}></div></div>`);

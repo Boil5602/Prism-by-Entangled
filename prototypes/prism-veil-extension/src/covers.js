@@ -1232,7 +1232,10 @@
   // than an X, so it may be up to 160px across.
   // A player's own Skip button is a control of the same kind (B-618, 2026-11-27, usatoday.com on an iPhone: the cover on the
   // article's video ad lay over the player's "Skip Ad" and the press did not reach it).
-  var CLOSE_TEXT = /^((close|collapse|dismiss|hide)( (the )?ad)?|skip( (the )?ads?)?)$/i;
+  // A close button may be wide and say what it closes in words no eye sees (2026-12-03, a report from apnews.com in Safari on an
+  // iPhone: Wunderkind's whole-screen unit, covered whole, with no opening over its X. The X is a `bx-close` button of 88 by 54
+  // whose text is the hidden label "close dialog": too wide for an X, and not a word the list knew).
+  var CLOSE_TEXT = /^((close|collapse|dismiss|hide)( (the |this )?(ad|dialog|window|popup|modal))?|skip( (the )?ads?)?)$/i;
   // The control may live INSIDE the unit's creative frame: IMDb's expandable
   // slot is a srcless (same-origin) iframe whose template draws the Collapse
   // button in its own document. Such a frame is searched too; a cross-origin
