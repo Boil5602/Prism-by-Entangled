@@ -91,7 +91,9 @@ describe("popup hook (main world)", () => {
     document.getElementById("dom").dispatchEvent(new Event("pointerdown", { bubbles: true }));
     window.open("https://www.paper.co.uk/a/1");
     expect(opened.map((o) => o.url)).toEqual(["https://www.paper.co.uk/a/1"]);
-    document.getElementById("dom").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    // a link with an address of its own that names the site in its text opens that site, and no other
+    document.body.innerHTML = '<a href="https://social.example/out" id="card2"><span id="dom2">PAPER.CO.UK</span></a>';
+    document.getElementById("dom2").dispatchEvent(new Event("pointerdown", { bubbles: true }));
     window.open("https://ads.example.net/land");
     expect(opened.length).toBe(1);
     expect(reports[0].decision.reason).toBe("unknown destination");
@@ -114,8 +116,22 @@ describe("popup hook (main world)", () => {
     document.getElementById("w").dispatchEvent(new Event("touchstart", { bubbles: true }));
     window.open("https://store.example.com/detail/abc");
     expect(opened.map((o) => o.url)).toEqual(["https://store.example.com/detail/abc"]);
+  });
+
+  it("a link with no address of its own opens the one window its press asks for; a second window, and a link with no text, do not (2026-12-05)", () => {
+    const { opened, reports } = loadHook();
+    document.body.innerHTML = '<div><span role="link" id="o">Read more here</span><span role="link" id="cut"><span>https://www.exam</span><span>ple.org/a-long-add</span></span><span role="link" id="none"><img alt=""></span><a href="https://shop.com/next" role="link" id="has">Next</a></div>';
     document.getElementById("o").dispatchEvent(new Event("touchstart", { bubbles: true }));
     window.open("https://store.example.com/detail/abc");
+    expect(opened.map((o) => o.url)).toEqual(["https://store.example.com/detail/abc"]);
+    window.open("https://ads.example.net/land");   // a second window from the same press
+    expect(opened.length).toBe(1);
+    expect(reports[0].decision.reason).toMatch(/^burst/);
+    document.getElementById("none").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://ads.example.net/land");   // a link that shows no text
+    expect(opened.length).toBe(1);
+    document.getElementById("has").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://ads.example.net/land");   // a link with an address of its own is held to it
     expect(opened.length).toBe(1);
   });
 

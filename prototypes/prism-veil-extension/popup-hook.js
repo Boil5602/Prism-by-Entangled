@@ -44,7 +44,7 @@
     } catch (x) { return false; }
   }
   function namesOf(t) {
-    var out = "";
+    var out = "", whole = "";
     try {
       var link = t && t.closest ? t.closest("a[href], [role=link]") : null;
       if (!link) return "";
@@ -58,7 +58,11 @@
         // B-539 again 2026-11-23): read it once more with the line breaks and the unseen break marks taken out
         var joined = v.replace(/[\r\n\u200B\u00AD]+/g, "");
         if (joined !== v) out += " " + joined;
+        whole += joined;
       }
+      // an address the page cut into pieces of text of their own (a break mark between two parts of a host): the pieces read
+      // once more as one word, as the eye reads them (2026-12-05)
+      if (seen > 1 && out.length < NAMES_MAX) out += " " + whole.slice(0, 300);
     } catch (x) {}
     return out.replace(/\s+/g, " ").slice(0, NAMES_MAX);
   }
@@ -75,7 +79,12 @@
       plain = !(t && t.closest && t.closest("a[href], button, summary, [role=button], [role=link], [role=menuitem], [role=tab], [onclick], input[type=submit], input[type=button], input[type=image], input[type=reset]"));
       if (plain && t && t.nodeType === 1 && getComputedStyle(t).cursor === "pointer") plain = false;
     } catch (x) { plain = false; }
-    gesture = { url: href, names: namesOf(t), at: Date.now(), windows: 0, plain: plain };
+    // a link with no address of its own (role=link and no a[href] around it) that shows text: only the page's script can open it,
+    // so there is nothing to hold its window against, and the person pressed it (decision 2026-12-05, asked again that a link in
+    // a comment on Facebook, pressed by the person, opens)
+    var bare = false, names = namesOf(t);
+    try { bare = !href && !!(t && t.closest && t.closest("[role=link]")) && /\S/.test(names); } catch (x) {}
+    gesture = { url: href, names: names, bare: bare, at: Date.now(), windows: 0, plain: plain };
   }
   ["pointerdown", "mousedown", "keydown", "touchstart"].forEach(function (ev) {
     addEventListener(ev, noteGesture, true);
@@ -88,7 +97,7 @@
     try { held = !!(navigator.userActivation && navigator.userActivation.isActive); } catch (x) {}
     if (age > 1000 && !(held && age <= 5500)) return null;
     gesture.windows += 1;
-    return { url: gesture.url, names: gesture.names, windowsThisGesture: gesture.windows };
+    return { url: gesture.url, names: gesture.names, bare: gesture.bare, windowsThisGesture: gesture.windows };
   }
 
   // (Input isolation for the PRISM button lives in src/popups-guard.js - the
@@ -166,7 +175,7 @@
         try { held = !!(navigator.userActivation && navigator.userActivation.isActive); } catch (x) {}
         // the press, as an open() would see it, but a redirect is not a window and is not counted as one
         var pressed = age <= 1000 || (held && age <= 5500);
-        if (pressed) attempt.gesture = { url: gesture.url, names: gesture.names, windowsThisGesture: 1 };
+        if (pressed) attempt.gesture = { url: gesture.url, names: gesture.names, bare: gesture.bare, windowsThisGesture: 1 };
         var decision = policy.evaluate(attempt);
         if (decision.action !== "intercept") return;
         var now = Date.now();

@@ -186,7 +186,7 @@ var PrismPopups = (() => {
      * and finally the global default (unknowns are intercepted, §30).
      */
     evaluate(a) {
-      var _a;
+      var _a, _b;
       const dest = popupHost(a.url);
       const site = this.state.sites[a.site];
       if (site == null ? void 0 : site.allowed[dest]) return { action: "allow", reason: "allowed by you" };
@@ -201,6 +201,7 @@ var PrismPopups = (() => {
       const list = this.listMatch(dest);
       if (list) return { action: "intercept", reason: `list: ${list}`, list };
       if (a.gesture && pressNames(a.gesture, dest)) return { action: "allow", reason: "the link you pressed names this site" };
+      if ((_b = a.gesture) == null ? void 0 : _b.bare) return { action: "allow", reason: "you pressed a link" };
       if (sameSite(a.site, dest)) return { action: "allow", reason: "same site as this page" };
       if (this.state.global === "allow" && a.gesture) return { action: "allow", reason: "your default: allow" };
       return { action: "intercept", reason: a.gesture ? "unknown destination" : "opened without a click" };

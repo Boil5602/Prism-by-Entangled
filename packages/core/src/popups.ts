@@ -26,6 +26,8 @@ export interface PopupGesture {
   url?: string;
   /** The text of the pressed link that the person can see, bounded by the caller. Read only to find a site's name in it. */
   names?: string;
+  /** The press was on a link with no address of its own (`role=link`, no `a[href]` around it) that shows text: the page's script is the only way it opens. */
+  bare?: boolean;
   /** How many windows this same gesture has tried to open so far (1 = first). */
   windowsThisGesture: number;
 }
@@ -262,6 +264,9 @@ export class PopupPolicy {
     const list = this.listMatch(dest);
     if (list) return { action: "intercept", reason: `list: ${list}`, list };
     if (a.gesture && pressNames(a.gesture, dest)) return { action: "allow", reason: "the link you pressed names this site" };
+    // Decision 2026-12-05: a link with no address of its own opens the one window its press asks for, whatever its text says
+    // (a comment's link on Facebook's phone layout: a name, a shortened or cut address). Lists and the burst rule came first.
+    if (a.gesture?.bare) return { action: "allow", reason: "you pressed a link" };
     // Self-referred: a site opening its OWN registrable domain is almost always
     // a deliberate navigation (MSN opening an MSN article), not the third-party
     // ad-popup pattern. Allow it - but only AFTER the ad-list check above, so a

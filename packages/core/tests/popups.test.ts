@@ -19,6 +19,13 @@ describe("automatic tier", () => {
     const d = p.evaluate({ site: "shop.com", url: "https://tracker.example/land", gesture: { url: "https://shop.com/help", windowsThisGesture: 1 } });
     expect(d).toEqual({ action: "intercept", reason: "unknown destination" });
   });
+  it("opens the one window of a press on a link with no address of its own, after the lists and the burst rule (2026-12-05)", () => {
+    const p = new PopupPolicy(null, { listMatch: (h) => (h === "ads.example.net" ? "a list" : null) });
+    expect(p.evaluate({ site: "social.example", url: "https://short.example/x1", gesture: { names: "see this", bare: true, windowsThisGesture: 1 } })).toEqual({ action: "allow", reason: "you pressed a link" });
+    expect(p.evaluate({ site: "social.example", url: "https://short.example/x1", gesture: { names: "see this", bare: true, windowsThisGesture: 2 } }).action).toBe("intercept");
+    expect(p.evaluate({ site: "social.example", url: "https://ads.example.net/land", gesture: { names: "see this", bare: true, windowsThisGesture: 1 } }).action).toBe("intercept");
+    expect(p.evaluate({ site: "social.example", url: "https://short.example/x1", gesture: { names: "see this", windowsThisGesture: 1 } }).action).toBe("intercept");
+  });
   it("opens the site the pressed link names: its own site, a redirect link's destination, a link card's text (2026-11-23)", () => {
     const p = new PopupPolicy(null);
     const ok = { action: "allow", reason: "the link you pressed names this site" };
