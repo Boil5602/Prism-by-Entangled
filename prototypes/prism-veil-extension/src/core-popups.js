@@ -95,7 +95,7 @@ var PrismPopups = (() => {
     return !!a && a === b;
   }
   function pressNames(g, dest) {
-    var _a;
+    var _a, _b;
     if (!dest) return false;
     const rd = registrableDomain(dest.toLowerCase());
     if (!rd || rd.indexOf(".") < 0) return false;
@@ -109,7 +109,12 @@ var PrismPopups = (() => {
       }
     }
     const esc = rd.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp("(^|[^a-z0-9-])" + esc + "(?![a-z0-9-]|\\.[a-z0-9])").test(((_a = g.names) != null ? _a : "").toLowerCase());
+    const names = ((_a = g.names) != null ? _a : "").toLowerCase();
+    if (new RegExp("(^|[^a-z0-9-])" + esc + "(?![a-z0-9-]|\\.[a-z0-9])").test(names)) return true;
+    const word = (_b = rd.split(".")[0]) != null ? _b : "";
+    const host = dest.toLowerCase();
+    if (host !== rd && host !== "www." + rd && host !== "m." + rd) return false;
+    return word.length >= 4 && /^[a-z0-9-]+$/.test(word) && new RegExp("(^|[^a-z0-9])" + word + "($|[^a-z0-9])").test(names);
   }
   function allowSentence(site, dest) {
     return `Always open ${dest} popups from ${site}`;

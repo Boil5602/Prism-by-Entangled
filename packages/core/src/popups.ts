@@ -186,7 +186,17 @@ export function pressNames(g: PopupGesture, dest: string): boolean {
   }
   // the name as a whole host: not the tail of a longer word (notexample.com) and not the head of a longer host (example.com.evil.io)
   const esc = rd.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp("(^|[^a-z0-9-])" + esc + "(?![a-z0-9-]|\\.[a-z0-9])").test((g.names ?? "").toLowerCase());
+  const names = (g.names ?? "").toLowerCase();
+  if (new RegExp("(^|[^a-z0-9-])" + esc + "(?![a-z0-9-]|\\.[a-z0-9])").test(names)) return true;
+  // Decision 2026-12-05: the site's name as a word is a name too (a control that reads `See on Instagram` opens instagram.com).
+  // The name is the first part of the registrable domain, four letters or more (letters, digits and hyphens only, as a host
+  // has), read as a whole word.
+  const word = rd.split(".")[0] ?? "";
+  // Only for the site's own front host (the name, or www. or m. before it): on a host that lends its subdomains to others
+  // (pages.example.io) the name of the lender says nothing of the page.
+  const host = dest.toLowerCase();
+  if (host !== rd && host !== "www." + rd && host !== "m." + rd) return false;
+  return word.length >= 4 && /^[a-z0-9-]+$/.test(word) && new RegExp("(^|[^a-z0-9])" + word + "($|[^a-z0-9])").test(names);
 }
 
 /** "Always open checkout.example.com popups from shop.com" */

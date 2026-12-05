@@ -36,7 +36,12 @@ describe("automatic tier", () => {
     // a link card with no address of its own that shows the site's name
     expect(p.evaluate({ site: "social.example", url: "https://www.paper.co.uk/a/1", gesture: { url: "", names: " PAPER.CO.UK A headline here", windowsThisGesture: 1 } })).toEqual(ok);
     // a name that is only part of another host proves nothing
-    expect(p.evaluate({ site: "social.example", url: "https://paper.co.uk/x", gesture: { names: "notpaper.co.uk and paper.co.uk.evil.io", windowsThisGesture: 1 } }).action).toBe("intercept");
+    expect(p.evaluate({ site: "social.example", url: "https://paper.co.uk/x", gesture: { names: "notpaper.co.uk and newspaper.co.uk.evil.io", windowsThisGesture: 1 } }).action).toBe("intercept");
+    // the site's name as a word names it too (2026-12-05); a short name, and a name inside another word, do not
+    expect(p.evaluate({ site: "social.example", url: "https://www.instagram.com/reel/1", gesture: { names: " See on Instagram sticker", windowsThisGesture: 1 } })).toEqual(ok);
+    expect(p.evaluate({ site: "social.example", url: "https://www.instagram.com/reel/1", gesture: { names: "an instagrammer said", windowsThisGesture: 1 } }).action).toBe("intercept");
+    expect(p.evaluate({ site: "social.example", url: "https://someone.instagram.com/reel/1", gesture: { names: " See on Instagram sticker", windowsThisGesture: 1 } }).action).toBe("intercept");
+    expect(p.evaluate({ site: "social.example", url: "https://x.com/a", gesture: { names: "see it on x", windowsThisGesture: 1 } }).action).toBe("intercept");
     // a site's name lying in the link's address as text, not as a parameter that is a web address, proves nothing
     expect(p.evaluate({ site: "social.example", url: "https://ads.example.net/land", gesture: { url: "https://social.example/story?ref=ads.example.net&x=//ads.example.net/", windowsThisGesture: 1 } }).action).toBe("intercept");
     // a press that names nothing of the destination is as before, and so is an open with no press

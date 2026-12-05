@@ -43,11 +43,15 @@
       return true;
     } catch (x) { return false; }
   }
-  function namesOf(t) {
+  function namesOf(t, textOnly) {
     var out = "", whole = "";
     try {
-      var link = t && t.closest ? t.closest("a[href], [role=link]") : null;
+      var link = t && t.closest ? t.closest("a[href], [role=link], button, [role=button]") : null;
       if (!link) return "";
+      // the control's own spoken name, where the page gives one: what a screen reader says of it to the person, so a control
+      // drawn as a picture can name where it leads (2026-12-05, a report from a story on facebook.com in Safari on an iPhone:
+      // the sticker `See on Instagram`, a role=button with no text, pressed, and its window to instagram.com stopped)
+      try { var al = link.getAttribute("aria-label"); if (al && !textOnly && seenText(link)) out += " " + String(al).slice(0, 120); } catch (xa) {}
       // each piece of text by itself: two pieces side by side read as one word otherwise, and a name at the end of one is lost
       var tw = document.createTreeWalker(link, 4, null), tn, seen = 0;
       while ((tn = tw.nextNode()) && seen++ < PIECES_MAX && out.length < NAMES_MAX) {
@@ -83,7 +87,8 @@
     // so there is nothing to hold its window against, and the person pressed it (decision 2026-12-05, asked again that a link in
     // a comment on Facebook, pressed by the person, opens)
     var bare = false, names = namesOf(t);
-    try { bare = !href && !!(t && t.closest && t.closest("[role=link]")) && /\S/.test(names); } catch (x) {}
+    // (the text a person can see alone decides this: a spoken name is read for the site's name, never for this)
+    try { bare = !href && !!(t && t.closest && t.closest("[role=link]")) && /\S/.test(namesOf(t, true)); } catch (x) {}
     gesture = { url: href, names: names, bare: bare, at: Date.now(), windows: 0, plain: plain };
   }
   ["pointerdown", "mousedown", "keydown", "touchstart"].forEach(function (ev) {

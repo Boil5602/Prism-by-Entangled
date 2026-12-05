@@ -118,9 +118,23 @@ describe("popup hook (main world)", () => {
     expect(opened.map((o) => o.url)).toEqual(["https://store.example.com/detail/abc"]);
   });
 
+  it("a control whose spoken name says the site opens that site, and no other (2026-12-05)", () => {
+    const { opened, reports } = loadHook();
+    document.body.innerHTML = '<div role="button" aria-label="See on Instagram sticker" id="st"></div><div role="button" aria-label="Play" id="pl"></div>';
+    document.getElementById("st").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://www.instagram.com/reel/abc/");
+    expect(opened.map((o) => o.url)).toEqual(["https://www.instagram.com/reel/abc/"]);
+    document.getElementById("st").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://ads.example.net/land");
+    document.getElementById("pl").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://www.instagram.com/reel/abc/");
+    expect(opened.length).toBe(1);
+    expect(reports.map((r) => r.decision.reason)).toEqual(["unknown destination", "unknown destination"]);
+  });
+
   it("a link with no address of its own opens the one window its press asks for; a second window, and a link with no text, do not (2026-12-05)", () => {
     const { opened, reports } = loadHook();
-    document.body.innerHTML = '<div><span role="link" id="o">Read more here</span><span role="link" id="cut"><span>https://www.exam</span><span>ple.org/a-long-add</span></span><span role="link" id="none"><img alt=""></span><a href="https://shop.com/next" role="link" id="has">Next</a></div>';
+    document.body.innerHTML = '<div><span role="link" id="o">Read more here</span><span role="link" id="cut"><span>https://www.exam</span><span>ple.org/a-long-add</span></span><span role="link" id="none" aria-label="Open the offer"><img alt=""></span><a href="https://shop.com/next" role="link" id="has">Next</a></div>';
     document.getElementById("o").dispatchEvent(new Event("touchstart", { bubbles: true }));
     window.open("https://store.example.com/detail/abc");
     expect(opened.map((o) => o.url)).toEqual(["https://store.example.com/detail/abc"]);
