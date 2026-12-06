@@ -792,6 +792,16 @@ describe("close control through the cover", () => {
     document.elementsFromPoint = () => [c];
     expect(PV.closeControls(unit)).toEqual([c]);
   });
+  it("the ad's own click layer, as big as the window, is no page modal; a sheet of the page over the ad is (vice.com, 2026-12-06)", () => {
+    const PV = loadCovers(loadVeil({ host: "www.vice.com", width: 440, height: 796 }));
+    mount(`<div id="page" ${R(0, 0, 440, 12000)}><div id="slot" ${R(0, 96, 440, 796)}><div id="click" class="bh-click-wrapper" ${R(21, 96, 398, 796)}></div>` +
+      `<div id="wrap" class="bh-div-wrapper" ${R(21, 96, 398, 796)}><iframe id="f" ${R(21, 96, 398, 796)}></iframe></div></div><div id="sheet" ${R(0, 0, 440, 796)}></div></div>`);
+    const f = document.getElementById("f"), cover = { __mode: "parent" };
+    document.elementsFromPoint = () => [document.getElementById("click"), document.getElementById("slot"), document.getElementById("page")];
+    expect(PV.__occludedByPage(cover, f)).toBe(false);
+    document.elementsFromPoint = () => [document.getElementById("sheet"), document.getElementById("click"), document.getElementById("page")];
+    expect(PV.__occludedByPage(cover, f)).toBe(true);
+  });
   it("accepts a lone x glyph, refuses a control a click-layer sits over, refuses a big 'close' box", () => {
     const PV = loadCovers(loadVeil());
     const unit = mount(`<div id="unit" ${R(0, 0, 300, 250)}><div id="layer" class="clicklayer" ${R(0, 0, 300, 250)}></div><span id="g" ${R(270, 6, 20, 20)}>×</span><div id="big" class="close-panel" ${R(0, 0, 300, 120)}></div></div>`);

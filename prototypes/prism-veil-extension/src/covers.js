@@ -1415,12 +1415,32 @@
         var e = els[i];
         if (e === cover || (e.closest && e.closest("[data-prism-why],[data-prism-veil],[data-prism-ui]"))) continue;
         if (e === target || PV.deepContains(target, e) || PV.deepContains(e, target)) return false;
+        // A layer of the ad's own unit is no modal of the page (2026-12-06, two reports from vice.com in Safari on an iPhone,
+        // 0.9.131: the top slot held a unit as tall as the window, a frame of 398 by 796 from bighappy.co in one wrapper and the
+        // unit's click layer `bh-click-wrapper` beside it, the same size; the click layer, being as big as the window, was taken
+        // for a modal, and the cover stood hidden over an ad in full view). The two are told apart by where they meet: a modal
+        // meets the ad only far up the page, in something much bigger than the ad; the ad's own layer meets it in the unit, a
+        // box about the ad's size.
+        if (sharesUnit(e, target, r)) return false;
         var b = e.getBoundingClientRect();
         return b.width >= innerWidth * 0.8 && b.height >= innerHeight * 0.8;
       }
     } catch (e) {}
     return false;
   }
+  function sharesUnit(e, target, r) {
+    try {
+      var p = target.parentElement, k = 0;
+      while (p && k++ < 6 && p !== document.body && p !== document.documentElement) {
+        var pr = p.getBoundingClientRect();
+        if (pr.width > r.width * 1.5 + 40 || pr.height > r.height * 1.5 + 40) return false;
+        if (p.contains(e)) return true;
+        p = p.parentElement;
+      }
+    } catch (x) {}
+    return false;
+  }
+  PV.__occludedByPage = occludedByPage;   // tests
   // The return waits until the page has finished closing its modal and then fades in (2026-11-04: the cover was the first thing back on
   // Reddit, before the lightbox's own close animation had cleared the feed): 150 ms with the ad's centre clear, then the usual fade
   // (400 ms was too slow, the person said; the instant return a little too soon).
