@@ -100,11 +100,21 @@
     addEventListener(ev, function (e) {
       var a = linkOf(e), href = "";
       try { if (a) href = a.href; } catch (x) {}
-      gesture = { url: href, at: Date.now() };
+      // what the press was on, read as the hook reads it (src/press-iso.js, 2026-12-06): the new-tab check below judged a tab
+      // by the pressed link's address alone, so a window the hook had allowed for the link's text, or for a link with no
+      // address of its own, was closed as it opened
+      var r = null;
+      try { var t0 = (e.composedPath && e.composedPath()[0]) || e.target; if (window.__prismPress) r = window.__prismPress.read(t0, href); } catch (x) {}
+      gesture = { url: href, names: r ? r.names : "", bare: !!(r && r.bare), at: Date.now() };
       if (ev !== "auxclick" && e.button !== 2) menuPick = null;   // a new press on the page: the menu is gone and its link with it
     }, true);
   });
-  function recentGesture() { return (Date.now() - gesture.at < 1500) ? { url: gesture.url, windowsThisGesture: 1 } : null; }
+  // current for 1.5 s, and for as long as the browser itself still holds the press as active (5.5 s at most), as in the hook
+  function recentGesture() {
+    var age = Date.now() - gesture.at, held = false;
+    try { held = !!(navigator.userActivation && navigator.userActivation.isActive); } catch (x) {}
+    return (age < 1500 || (held && age <= 5500)) ? { url: gesture.url, names: gesture.names, bare: gesture.bare, windowsThisGesture: 1 } : null;
+  }
   // A link opened from the browser's own menu (right-click, "Open link in new tab" or "in new window") is the person's ask however long
   // they read the menu (2026-11-10: such a window to another site closed as it opened, the press being older than a plain click's
   // 1.5 s). The page hears nothing while the menu is up, so the link under the menu stays the person's pick until their next press
@@ -138,6 +148,11 @@
   // 4, and one row had Open, which did nothing). The number was every stop, the list one row for each address, so an address
   // stopped twice made them differ: the number is now the rows. A unit held in the page that the page has since taken out, or
   // that the person chose to show, has nothing left to look at or to open: its row goes.
+  // for a report (2026-12-06): the windows stopped on this page in this visit, each as its site, its count and why. A report of a
+  // link that would not open could not say what was stopped or for what reason.
+  PV.popupVisitDiag = function () {
+    return visitRows().slice(0, 6).map(function (v) { return String(v.dest).slice(0, 60) + " x" + v.count + " " + String(v.reason || "").slice(0, 70); });
+  };
   function listRows() {
     return visitRows().filter(function (v) { return !(v.page >= v.count && !(PV.inpageHeld && PV.inpageHeld(v.dest))); });
   }

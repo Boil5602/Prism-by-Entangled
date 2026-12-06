@@ -16,7 +16,7 @@ function load() {
   class Clock extends Date { static now() { return now; } }
   const quiet = () => undefined;
   const sandbox = {
-    Date: Clock, Promise, JSON, Object, String, Array, Math, console: { log: quiet, warn: quiet, error: quiet },
+    Date: Clock, Promise, JSON, Object, String, Array, Math, URL, console: { log: quiet, warn: quiet, error: quiet },
     setTimeout: quiet, clearTimeout: quiet, setInterval: quiet, clearInterval: quiet,
     CustomEvent: function (type, init) { this.type = type; this.detail = init && init.detail; },
     location: { hostname: "news.example", href: "https://news.example/" },
@@ -30,13 +30,15 @@ function load() {
   };
   const ctx = vm.createContext(sandbox);
   vm.runInContext("var window = this, top = this;", ctx);
+  const api = { reading: null };
+  sandbox.__prismPress = { read: () => api.reading || { names: "", bare: false, plain: false } };
   vm.runInContext(read("core-popups-iso.js"), ctx);
   vm.runInContext(read("popups-ui.js"), ctx);
   const link = (href) => ({ href, matches: (s) => s === "a[href]", closest: () => null });
   const fire = (type, a, more) => (listeners[type] || []).forEach((fn) => fn(Object.assign({ type, target: a || { closest: () => null }, composedPath: () => (a ? [a] : []), button: 0 }, more || {})));
   const ask = (url) => { let out; onMessage.forEach((fn) => fn({ type: "prism-popup-evaluate", url, tabId: 5 }, {}, (d) => { out = d; })); return out; };
   const rightClick = (a) => { fire("pointerdown", a, { button: 2 }); fire("mousedown", a, { button: 2 }); fire("contextmenu", a, { button: 2 }); };
-  return { link, fire, ask, rightClick, wait: (ms) => { now += ms; } };
+  return Object.assign(api, { link, fire, ask, rightClick, wait: (ms) => { now += ms; } });
 }
 
 describe("a link opened from the browser's own menu", () => {
@@ -73,6 +75,22 @@ describe("a link opened from the browser's own menu", () => {
     p.rightClick(null);
     p.wait(5000);
     expect(p.ask("https://other.example/story").action).toBe("intercept");
+  });
+  it("the new-tab check reads the press as the hook does: the pressed thing's text and a link with no address count (2026-12-06)", () => {
+    const p = load();
+    // a card with no address that shows its site: its tab opens, a tab to another site does not
+    p.reading = { names: " paper.co.uk A headline", bare: false, plain: false };
+    p.fire("pointerdown", null);
+    expect(p.ask("https://www.paper.co.uk/a/1").action).toBe("allow");
+    p.fire("pointerdown", null);
+    expect(p.ask("https://ads.example.net/land").action).toBe("intercept");
+    // a link with no address of its own: its one tab opens
+    p.reading = { names: " Read more here", bare: true, plain: false };
+    p.fire("pointerdown", null);
+    expect(p.ask("https://store.example.com/detail/abc")).toEqual({ action: "allow", reason: "you pressed a link" });
+    // and not once the press is old
+    p.wait(6000);
+    expect(p.ask("https://store.example.com/detail/abc").action).toBe("intercept");
   });
   it("follows a link the page rewrote after the menu opened", () => {
     const p = load();

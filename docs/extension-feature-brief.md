@@ -624,7 +624,7 @@ Nothing is sent without the press on `Send to PRISM`. The box closes by itself a
 The preview does not list the fields one by one. It shows one sentence. For a site `news.example`:
 
 ```
-Sends the site (news.example), the ad's element details (its tags, classes and sizes, and the short labels and domains inside it), what you chose above, your note if you write one, and PRISM's version. No page text, no account, no cookies.
+Sends the site (news.example), the ad's element details (its tags, classes and sizes, and the short labels and domains inside it), what you chose above, your note if you write one, the sites of the windows PRISM stopped on this page, and PRISM's version. No page text, no account, no cookies.
 ```
 
 With the checkbox ticked, `, plus the full page address and the addresses of the video players embedded in the page` is added.

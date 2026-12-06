@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -15,6 +15,7 @@ function loadHook() {
   (0, eval)(read("src/core-popups.js") + ";window.PrismPopups = PrismPopups;");
   const opened = [];
   window.open = function (url, name) { opened.push({ url: String(url), name }); return { real: true }; };
+  (0, eval)(read("src/press.js"));
   (0, eval)(read("popup-hook.js"));
   const reports = [];
   document.addEventListener("prism-popup", (e) => reports.push(e.detail));
@@ -147,6 +148,74 @@ describe("popup hook (main world)", () => {
     document.getElementById("has").dispatchEvent(new Event("touchstart", { bubbles: true }));
     window.open("https://ads.example.net/land");   // a link with an address of its own is held to it
     expect(opened.length).toBe(1);
+  });
+
+  it("a thing with no link mark whose spoken name is an address, or that is marked to be pressed and shows the site, opens that site, and no other (2026-12-06)", () => {
+    const { opened, reports } = loadHook();
+    // the build of a comment's link and its card in Facebook's phone layout, from a report
+    document.body.innerHTML = '<div id="comment"><div aria-label="https://www.paper.co.uk/en/article/this-is-a-long-one" data-focusable="true"><span class="f2 a" data-action-id="32694" id="lk">paper.co/3xYz</span></div>'
+      + '<div data-action-id="32685" id="card"><div><img alt="" id="pic"></div><div><span>paper.co.uk</span></div></div>'
+      + '<div data-action-id="32673" id="like"><span>Like</span></div><div id="plain"><span id="txt">paper.co.uk is a paper</span></div></div>';
+    document.getElementById("lk").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://www.paper.co.uk/en/article/this-is-a-long-one?x=1");
+    document.getElementById("pic").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://www.paper.co.uk/en/article/this-is-a-long-one?x=2");
+    expect(opened.length).toBe(2);
+    // held to the site that is named: another site is stopped from the same things
+    document.getElementById("lk").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://ads.example.net/land");
+    document.getElementById("pic").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://ads.example.net/land");
+    // a pressable thing that names no site, and text that is no control, open nothing
+    document.getElementById("like").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://www.paper.co.uk/a");
+    document.getElementById("txt").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.open("https://www.paper.co.uk/a");
+    expect(opened.length).toBe(2);
+    expect(reports.map((r) => r.decision.reason)).toEqual(["unknown destination", "unknown destination", "unknown destination", "unknown destination"]);
+  });
+
+  it("a blank window a press asked for is judged when the page gives it its address (2026-12-06)", () => {
+    vi.useFakeTimers();
+    try {
+      const { opened, reports } = loadHook();
+      document.body.innerHTML = '<span role="link" id="o">Read more here</span><button id="b">Go</button>';
+      // a link pressed: the blank window is not opened; the address, when it comes, is, and the window is the real one
+      document.getElementById("o").dispatchEvent(new Event("touchstart", { bubbles: true }));
+      const w = window.open("", "_blank");
+      expect(opened).toEqual([]);
+      expect(reports).toEqual([]);
+      w.location.href = "https://store.example.com/detail/abc";
+      expect(opened).toEqual([{ url: "https://store.example.com/detail/abc", name: "_blank" }]);
+      vi.advanceTimersByTime(5000);
+      expect(reports).toEqual([]);
+      // a button that names nothing: the address is stopped, and listed as itself (not as a blank window)
+      document.getElementById("b").dispatchEvent(new Event("touchstart", { bubbles: true }));
+      const w2 = window.open("about:blank");
+      w2.location = "https://ads.example.net/land";
+      expect(opened.length).toBe(1);
+      expect(reports.length).toBe(1);
+      expect(reports[0].attempt.url).toBe("https://ads.example.net/land");
+      expect(reports[0].decision.reason).toBe("unknown destination");
+      // no address in 4 s: counted as the blank window it was, once
+      document.getElementById("o").dispatchEvent(new Event("touchstart", { bubbles: true }));
+      const w3 = window.open("");
+      vi.advanceTimersByTime(4100);
+      expect(reports.length).toBe(2);
+      expect(reports[1].decision.reason).toBe("blank window (bounce)");
+      w3.close();
+      expect(reports.length).toBe(2);
+      // no press: a blank window is stopped at once, as before, and an address given to it opens nothing
+      vi.advanceTimersByTime(6000);
+      const w4 = window.open("");
+      expect(reports.length).toBe(3);
+      w4.location.href = "https://store.example.com/detail/abc";
+      expect(opened.length).toBe(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("the isolated world's copy of the press reading is the same file", () => {
+    expect(read("src/press-iso.js")).toBe(read("src/press.js"));
   });
 
   it("honors a policy snapshot pushed from the UI: allowed destinations open for real", () => {

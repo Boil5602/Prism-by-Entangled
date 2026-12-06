@@ -227,6 +227,7 @@
         try { if (PV.perfDiag) d.perf = PV.perfDiag(); } catch (ePf) {}
         try { if (PV.inpageDiag) { var pops = PV.inpageDiag(); if (pops.length) d.pops = pops; } } catch (ePD) {}
         try { if (PV.scrollDiag) d.scroll = PV.scrollDiag(); } catch (eSD) {}
+        try { var wn = PV.popupVisitDiag && PV.popupVisitDiag(); if (wn && wn.length) d.wins = wn; } catch (eWN) {}   // the windows stopped here: site, count, why
         try { var tp = PV.tapDiag && PV.tapDiag(); if (tp && tp.length) d.taps = tp; } catch (eTP) {}   // the presses at a video ad's Skip opening (B-643)
         try { if (PV.whyNot && !d.inTargets) { d.whyNot = PV.whyNot(el); var er = JSON.parse(d.errors || "[]"); var kept = []; er.forEach(function (x) { var m = /^cover (?:grew|dropped [(]grew[)]) [0-9]+x[0-9]+(?: mode=[a-z]+)?(?: why=[a-z-]+)?/.exec(String(x)); if (m) kept.push(m[0]); }); if (kept.length) d.errs = kept.slice(-4); } } catch (eWN) {}   // why a bare ad is no target (B-642); of the error list (an attribute the page could write) only a dropped cover's size, mode and rule name are sent, never an id, a class or an address
         try { var bd = PV.bannerDiag && PV.bannerDiag(); if (bd) d.banner = bd; } catch (eBD) {}   // the app banner's tag (B-640)   // what bears on the page's scroll (B-636)
@@ -352,7 +353,7 @@
   // The element's own diagnostics that say nothing about the page beyond the ad itself.
   // lastLook and coversOver were built and never sent (found 2026-11-28: the list below is what leaves, and neither was on it, so
   // no report could carry the small view's facts asked for under B-617). Both are tags, classes, sizes and states only.
-  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "perf", "lastLook", "coversOver", "scroll", "banner", "whyNot", "errs", "taps"];
+  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "wins", "perf", "lastLook", "coversOver", "scroll", "banner", "whyNot", "errs", "taps"];
   function sendable(report, opt, version) {
     var d = (report && report.diag) || {}, diag = {};
     DIAG_KEEP.forEach(function (k) { if (d[k] !== undefined) diag[k] = d[k]; });
@@ -383,7 +384,7 @@
   }
   PV.reportSendable = sendable;   // tests
   function whatSent(site, full) {
-    return "Sends the site (" + (site || "this site") + "), the ad's element details (its tags, classes and sizes, and the short labels and domains inside it), what you chose above, your note if you write one, and PRISM's version" +
+    return "Sends the site (" + (site || "this site") + "), the ad's element details (its tags, classes and sizes, and the short labels and domains inside it), what you chose above, your note if you write one, the sites of the windows PRISM stopped on this page, and PRISM's version" +
       (/(^|\.)facebook\.com$/i.test(site || "") ? ", how the post and the two before it are built (counts and Facebook's own button words, no names)" : "") +
       (/(^|\.)instagram\.com$/i.test(site || "") ? ", how the post is built (the first parts of its links to facebook.com, and Instagram's own words in its header, no names)" : "") +
       (full ? ", plus the full page address and the addresses of the video players embedded in the page" : "") + ". No page text, no account, no cookies.";

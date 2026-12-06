@@ -25,71 +25,18 @@
 
   // ---- the human's last gesture: which URL did they visibly activate?
   var gesture = { url: "", at: 0, windows: 0 };
-  // What the pressed link shows (2026-11-23): the text of the link a person can see, so a link card that shows the site it leads to
-  // opens that site. Core reads it only to find the destination's name. The page writes this text, so it is kept to what the person
-  // could read for themselves: a real link (a[href] or role=link), text pieces alone and never an attribute, each piece taken only
-  // when it is drawn (not hidden, not clear, not too small to read), and a bound on the whole.
-  var NAMES_MAX = 600, PIECES_MAX = 40;
-  function seenText(el) {
-    try {
-      if (!el || el.nodeType !== 1) return false;
-      if (typeof el.checkVisibility === "function" && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) return false;
-      var cs = getComputedStyle(el);
-      if (cs.display === "none" || cs.visibility === "hidden" || cs.visibility === "collapse") return false;
-      if (cs.opacity !== "" && parseFloat(cs.opacity) < 0.5) return false;
-      var fs = parseFloat(cs.fontSize);
-      if (fs === fs && fs < 8) return false;
-      if (/rgba\([^)]*,\s*0(\.0+)?\s*\)|^transparent$/.test(cs.color || "")) return false;
-      return true;
-    } catch (x) { return false; }
-  }
-  function namesOf(t, textOnly) {
-    var out = "", whole = "";
-    try {
-      var link = t && t.closest ? t.closest("a[href], [role=link], button, [role=button]") : null;
-      if (!link) return "";
-      // the control's own spoken name, where the page gives one: what a screen reader says of it to the person, so a control
-      // drawn as a picture can name where it leads (2026-12-05, a report from a story on facebook.com in Safari on an iPhone:
-      // the sticker `See on Instagram`, a role=button with no text, pressed, and its window to instagram.com stopped)
-      try { var al = link.getAttribute("aria-label"); if (al && !textOnly && seenText(link)) out += " " + String(al).slice(0, 120); } catch (xa) {}
-      // each piece of text by itself: two pieces side by side read as one word otherwise, and a name at the end of one is lost
-      var tw = document.createTreeWalker(link, 4, null), tn, seen = 0;
-      while ((tn = tw.nextNode()) && seen++ < PIECES_MAX && out.length < NAMES_MAX) {
-        if (!seenText(tn.parentElement)) continue;
-        var v = String(tn.nodeValue || "").slice(0, 200);
-        out += " " + v;
-        // an address the page wrapped onto two lines inside one piece of text (Facebook's phone layout breaks it after a dot,
-        // B-539 again 2026-11-23): read it once more with the line breaks and the unseen break marks taken out
-        var joined = v.replace(/[\r\n\u200B\u00AD]+/g, "");
-        if (joined !== v) out += " " + joined;
-        whole += joined;
-      }
-      // an address the page cut into pieces of text of their own (a break mark between two parts of a host): the pieces read
-      // once more as one word, as the eye reads them (2026-12-05)
-      if (seen > 1 && out.length < NAMES_MAX) out += " " + whole.slice(0, 300);
-    } catch (x) {}
-    return out.replace(/\s+/g, " ").slice(0, NAMES_MAX);
-  }
+  var press = window.__prismPress;
+  try { delete window.__prismPress; } catch (x) {}   // read once: the page cannot swap it after this
   function noteGesture(e) {
     var t = e.target, href = "";
     try {
       var a = t && t.closest ? t.closest("a[href]") : null;
       if (a) href = a.href;
     } catch (x) {}
-    // was the press on a thing a person presses to go somewhere (a link, a button, a thing drawn with the hand pointer)? A press on
-    // plain text, a text box or the page's ground is not, and a page that leaves its site on one has taken the press (below)
-    var plain = false;
-    try {
-      plain = !(t && t.closest && t.closest("a[href], button, summary, [role=button], [role=link], [role=menuitem], [role=tab], [onclick], input[type=submit], input[type=button], input[type=image], input[type=reset]"));
-      if (plain && t && t.nodeType === 1 && getComputedStyle(t).cursor === "pointer") plain = false;
-    } catch (x) { plain = false; }
-    // a link with no address of its own (role=link and no a[href] around it) that shows text: only the page's script can open it,
-    // so there is nothing to hold its window against, and the person pressed it (decision 2026-12-05, asked again that a link in
-    // a comment on Facebook, pressed by the person, opens)
-    var bare = false, names = namesOf(t);
-    // (the text a person can see alone decides this: a spoken name is read for the site's name, never for this)
-    try { bare = !href && !!(t && t.closest && t.closest("[role=link]")) && /\S/.test(namesOf(t, true)); } catch (x) {}
-    gesture = { url: href, names: names, bare: bare, at: Date.now(), windows: 0, plain: plain };
+    // what the press was on (a link's text, a link with no address, plain ground) is read by src/press.js, the same reading the
+    // isolated world makes for the new-tab check (src/popups-ui.js), so the two never judge one press differently
+    var r = press ? press.read(t, href) : { names: "", bare: false, plain: false };
+    gesture = { url: href, names: r.names, bare: r.bare, at: Date.now(), windows: 0, plain: r.plain };
   }
   ["pointerdown", "mousedown", "keydown", "touchstart"].forEach(function (ev) {
     addEventListener(ev, noteGesture, true);
@@ -118,14 +65,21 @@
   try { document.dispatchEvent(new CustomEvent("prism-popup-ready")); } catch (x) {}
 
   // ---- the stub WindowProxy: enough surface for launcher error handling
-  function stubWindow(url) {
+  function stubWindow(url, late) {
+    // an address given to the stub after it was made (location = ..., location.href = ..., assign, replace) is kept and, for a
+    // blank window a press asked for, passed on to be judged (lateWindow below)
+    var href = url || "about:blank";
+    function setHref(u) { href = String(u); if (late) { try { late(href); } catch (x) {} } }
+    var loc = { assign: setHref, replace: setHref, reload: function () {}, toString: function () { return href; } };
+    try { Object.defineProperty(loc, "href", { get: function () { return href; }, set: setHref, enumerable: true }); } catch (x) { loc.href = href; }
     var stub = {
-      closed: false, name: "", opener: window, location: { href: url || "about:blank", assign: function () {}, replace: function () {} },
+      closed: false, name: "", opener: window,
       document: { write: function () {}, writeln: function () {}, close: function () {}, body: null, title: "" },
       focus: function () {}, blur: function () {}, close: function () { stub.closed = true; },
       postMessage: function () {}, addEventListener: function () {}, removeEventListener: function () {},
       moveTo: function () {}, resizeTo: function () {}, alert: function () {}, print: function () {},
     };
+    try { Object.defineProperty(stub, "location", { get: function () { return loc; }, set: setHref, enumerable: true }); } catch (x) { stub.location = loc; }
     return stub;
   }
 
@@ -195,6 +149,39 @@
     });
   } catch (x) {}
 
+  // A blank window that a press asked for (2026-12-06). A page that has to ask its server where a link leads opens a blank
+  // window in the press and gives it the address when the answer comes; stopped as a blank window, the link went nowhere and
+  // the list had nothing to open. The blank window is still not opened. When the page gives it an address, that address is
+  // judged as an open() from the same press would have been (one window for the press, the lists, the names, all as before):
+  // allowed, the window is opened then; stopped, it is listed under its real address, so the person can open it from the list.
+  // A browser that refuses the late window (the press too old for it) leaves it in the list the same way. No address in 4 s,
+  // or the page closes it: it is counted as the blank window it was. After 5.5 s the press no longer counts.
+  function lateWindow(win, native, d, name, features) {
+    var g = d.attempt.gesture, at = Date.now(), real = null, used = false, told = false;
+    function tellBlank() { if (!told && !used) { told = true; report(d.attempt, d.decision); } }
+    var timer = setTimeout(tellBlank, 4000);
+    function go(u) {
+      if (real) { try { real.location.href = u; } catch (x) {} return; }
+      var abs = resolveUrl(u);
+      if (used || !/^https?:/i.test(abs)) return;
+      used = true; clearTimeout(timer);
+      var attempt = { site: site, url: abs };
+      if (Date.now() - at <= 5500) attempt.gesture = { url: g.url, names: g.names, bare: g.bare, windowsThisGesture: 1 };
+      var decision;
+      try { decision = policy.evaluate(attempt); } catch (x) { decision = { action: "intercept", reason: "policy error" }; }
+      if (decision.action === "allow") {
+        try { real = native.call(win, abs, name, features); } catch (x) { real = null; }
+        if (real) return;
+        decision = { action: "intercept", reason: "the browser did not open it" };
+      }
+      try { var sh = hostOf(abs); if (sh) stoppedHosts[sh] = 1; } catch (x) {}
+      report(attempt, decision);
+    }
+    var stub = stubWindow("", go);
+    stub.close = function () { stub.closed = true; if (real) { try { real.close(); } catch (x) {} return; } clearTimeout(timer); tellBlank(); };
+    return stub;
+  }
+
   /** Replace `win.open` with the policy-checked version (top window, or a same-origin frame's). */
   function wrapOpen(win) {
     var native = win.open;
@@ -202,6 +189,7 @@
       var d = decide(url);
       lastOpenAt = Date.now();
       if (d.decision.action === "allow") return native.call(win, url, name, features);
+      if (d.attempt.gesture && d.decision.reason === "blank window (bounce)") return lateWindow(win, native, d, name, features);
       try { var sh = hostOf(d.abs); if (sh) stoppedHosts[sh] = 1; } catch (x) {}
       report(d.attempt, d.decision);
       return stubWindow(d.abs);

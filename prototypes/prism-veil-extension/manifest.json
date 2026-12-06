@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PRISM",
-  "version": "0.9.131",
+  "version": "0.9.132",
   "description": "Ads become art. PRISM covers the ads on a page with pictures you chose. It clicks nothing and blocks nothing from loading.",
   "content_scripts": [
     {
@@ -11,6 +11,7 @@
       "js": [
         "ima-hook.js",
         "src/core-popups.js",
+        "src/press.js",
         "popup-hook.js"
       ],
       "run_at": "document_start",
@@ -61,6 +62,7 @@
         "src/marks.js",
         "src/core-reclaimed.js",
         "src/core-popups-iso.js",
+        "src/press-iso.js",
         "src/popups-ui.js",
         "src/inpage-pops.js",
         "src/reclaimed-ui.js",
@@ -89,6 +91,7 @@
       "js": [
         "ima-hook.js",
         "src/core-popups.js",
+        "src/press.js",
         "popup-hook.js"
       ],
       "run_at": "document_start",
@@ -117,6 +120,7 @@
         "src/marks.js",
         "src/core-reclaimed.js",
         "src/core-popups-iso.js",
+        "src/press-iso.js",
         "src/popups-ui.js",
         "src/inpage-pops.js",
         "src/reclaimed-ui.js",
