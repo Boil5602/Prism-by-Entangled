@@ -2,6 +2,14 @@
 
 Every Windows release, newest first. The same notes travel in the update manifest and on the website.
 
+## 0.45.1 - 2026-12-07 (alpha, a267b367)
+
+This release is signed by Entangled Labs LLC, so Windows shows the publisher's name when you open PRISM. Nothing else in the app changed.
+
+- download: https://prism.entangled.world/windows/Prism-0.45.1-a267b367.zip
+- sha256: 7aa48d3bfcb6e38b312e1618bd96b3df5100216e3b3ac5df0840b86495143cf9
+- release: https://github.com/Boil5602/Prism-by-Entangled/releases/tag/v0.45.1
+
 ## 0.45.0 - 2026-11-18 (alpha, 8fa104d5)
 
 Quick play in the music player is now one music panel. A playlist opens its play choices with a saved place, Up next shows each song's cover, and Add to playlist, Start a station, Scenes and Song history are one press away. Lyrics show on the screen for Apple Music. A right press on the mini player opens the panel. After a start nothing plays by itself and the big window offers one Resume. The video player's bar has a Quality button and a Service page button. A channel's ad covers follow the YouTube TV setting until you choose otherwise. The small view under a cover says why the cover is up and credits the photo. A title that plays with no full-screen player no longer waits behind the curtain. New and off unless you turn it on, the look-ahead plays a YouTube TV live channel about 15 seconds behind live so ad covers start on time. Stadium Wave and Snowfall Village are drawn again, and the tour's Watching, Live TV and Music pages are written again.
