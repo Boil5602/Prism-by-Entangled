@@ -1,7 +1,7 @@
 # PRISM extension in Safari: App Store submission text (DRAFT)
 
 A first draft for App Store Connect (2026-11-21). Nothing here is submitted. No Safari has run the extension yet, so lines that depend on
-a Safari run are marked **[check]**. Remove each mark after a TestFlight walk confirms it, or change the line. The other stores'
+a Safari run were marked for a check; each is settled since 2026-12-07 (see Owed before a submission). The other stores'
 text is in `docs/veil-store-text-0.9.0.md`; this file follows it where the facts are the same.
 
 Apple's rule 2.3.10: the App Store text must not name other platforms. This text does not name another browser. Keep it that way.
@@ -12,8 +12,8 @@ Apple's rule 2.3.10: the App Store text must not name other platforms. This text
 | ----------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------ |
 | Package for the Safari Web Extension Packager | `prototypes\prism-veil-extension\dist\prism-extension-safari-<version>.zip` | `node build-firefox.mjs safari` makes it   |
 | App icon, 1024x1024, opaque               | `assets\store\prism-appstore-icon-1024.png`                                | made by `scripts/brand-icons.py`           |
-| Mac screenshots, 1280x800                 | `assets\store\shot-1-news.png` to `shot-5-report.png`                      | a size Apple takes for the Mac; taken in another browser, so retake in Safari **[check]** |
-| iPhone screenshots, 6.9 inch (1320x2868)  | none yet                                                                   | owed: take them on the iPhone through TestFlight |
+| Mac screenshots, 1280x800                 | `assets\store\shot-1-news.png` to `shot-5-report.png`                      | a size Apple takes for the Mac; not used: the app is offered on iPhone only (decided 2026-11-30) |
+| iPhone screenshots, 6.9 inch (1320x2868)  | `assets\store\iphone\shot-1-cover.png` to `shot-4-all-sites.png`          | taken 2026-12-07 on the iPhone through TestFlight, at Apple's size |
 | iPad screenshots, 13 inch (2064x2752)     | none yet                                                                   | owed only if the app is offered on iPad    |
 
 ## App information
@@ -85,7 +85,7 @@ PRISM covers the ads on a web page with pictures you chose. The ad still loads. 
 
 WHAT IT COVERS
 - Display ads and sponsored posts on ordinary pages.
-- Ad breaks in video players. During a break PRISM shows an intermission card and mutes the sound. When the show returns, the picture and the sound come back.
+- Ad breaks in video players that play in the page. During a break PRISM shows an intermission card. When the show returns, the picture comes back. A video in full screen is not covered.
 - Popups that a page opens on its own. PRISM closes them and lists them, so you can allow one with a tap.
 
 OPTIONS YOU CAN TURN ON
@@ -104,8 +104,7 @@ WHAT IT DOES NOT DO
 - It does not send the pages you visit, their text, or their addresses anywhere, unless you choose to send a report.
 
 TURN IT ON
-On iPhone and iPad: open Settings, then Apps, then Safari, then Extensions. Turn on PRISM by Entangled and allow it on every website.
-On a Mac: open Safari, then Settings, then Extensions. Tick PRISM by Entangled and allow it on every website.
+Open Settings, then Apps, then Safari, then Extensions. Turn on PRISM by Entangled and allow it on every website.
 
 REPORT AN AD
 If PRISM misses an ad, or covers something that is not an ad, you can send a report. You see what the report contains first. Nothing is sent until you press Send.
@@ -121,11 +120,11 @@ Made by Entangled Labs LLC.
 
 Lines to confirm on TestFlight before this text is final:
 
-- Ad breaks in video players **[check]**: on an iPhone a video can play in the system's own full-screen player, outside the page. If
-  PRISM cannot cover it there, add one line: `On iPhone, a video in full screen is not covered.`
-- `mutes the sound` **[check]**: the tab mute under a video cover is unknown in Safari (roadmap).
+- Ad breaks in video players: settled 2026-12-07 with the careful wording. On an iPhone a video can play in the system's own
+  full-screen player, outside the page, so the text says a video in full screen is not covered.
+- The sound under a video cover: left out 2026-12-07. The tab mute is unknown in Safari (roadmap), so the text claims no mute.
 - Popups: settled 2026-11-30. PRISM's list of closed popups is in use in Safari on an iPhone through TestFlight (the reports of B-629 and B-644 came from it). The line stays.
-- A sound during breaks: left out. The Safari background page sleeps, and the sound is not tried there yet **[check]**.
+- A sound during breaks: left out. The Safari background page sleeps, and the sound is not tried there yet.
 - The live TV picture detection: left out. Safari gives an extension no way to read a tab's picture (roadmap).
 
 ### Keywords (100 characters at most, commas, no spaces)
@@ -208,8 +207,18 @@ Source: https://github.com/Boil5602/Prism-by-Entangled (GPL-3.0-or-later). Made 
 
 ## Owed before a submission
 
-1. The membership converted to an organization (Apple case 103019803863).
+1. Done 2026-12-07: the membership is an organization.
 2. Done 2026-11-21: Report an ad stays in Safari (privacy label choice A), and the report server admits Safari's
    `safari-web-extension://` origin (deployed and checked live). A report sent from Safari itself: settled, reports from Safari on an iPhone have come in since 2026-11-22.
-3. iPhone screenshots, and Mac screenshots taken in Safari.
-4. Every **[check]** mark above settled on TestFlight.
+3. Done 2026-12-07: four iPhone screenshots at 1320x2868 in `assets/store/iphone/`. No Mac screenshots: iPhone only.
+4. Done 2026-12-07: every mark is settled, with the careful wording where Safari was not tried.
+
+## State in App Store Connect (2026-12-07)
+
+Entered and saved for the iOS app, version 0.9.133, build 0.9.133 (1): the four screenshots (at 1206x2622, the size the page's
+iPhone slot takes), promotional text, description, keywords, support and marketing addresses, copyright, notes for App Review,
+no sign-in needed, manual release, subtitle, both categories, the privacy policy address.
+
+Left for the account holder, because each is a declaration in the company's name: content rights, age ratings, the privacy
+label (choice A above), price and availability, the review contact, the trader status for the European Union, and the press of
+`Add for Review`. The macOS platform in the app record stays unsubmitted (iPhone only).
