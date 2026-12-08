@@ -1,0 +1,58 @@
+{
+ "made": "2026-12-08",
+ "route": "safaridriver, Remote Automation, pictures of the page",
+ "fps": 30,
+ "viewport": [
+  440,
+  796
+ ],
+ "steps": [
+  {
+   "step": 1,
+   "name": "news: wait 4 s, down 900 px over 6 s, hold 1 s",
+   "start": 0,
+   "end": 11000
+  },
+  {
+   "step": 2,
+   "name": "news: top, hold 2 s, PRISM's button, hold 1.5 s, Reveal 15 s, hold 5 s",
+   "start": 11000,
+   "end": 19500,
+   "coversLeftAfterReveal": 0
+  },
+  {
+   "step": 3,
+   "name": "feed: wait 4 s, down 700 px over 6 s, hold 1 s",
+   "start": 19500,
+   "end": 30500
+  },
+  {
+   "step": 4,
+   "name": "video: wait for the cover, hold 8 s",
+   "start": 30500,
+   "coverAt": 36708,
+   "end": 44750
+  },
+  {
+   "step": 5,
+   "name": "news: top, hold 3 s (the end frame)",
+   "start": 44750,
+   "end": 47750
+  }
+ ],
+ "taps": [
+  {
+   "what": "PRISM button",
+   "x": 408,
+   "y": 468,
+   "at": 13000
+  },
+  {
+   "what": "Reveal 15 s",
+   "x": 66,
+   "y": 750,
+   "at": 14500
+  }
+ ],
+ "length": 47750
+}

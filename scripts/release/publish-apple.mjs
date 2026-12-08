@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+// The PRISM extension's iPhone version in App Store Connect: the build the Mac uploaded is chosen for a new App Store version,
+// the notes are set, and the version is sent for Apple's review.
+//
+//     node scripts/release/publish-apple.mjs [--status] [--dry-run] [--version 0.9.134] [--notes "<what is new>"] [--pictures <folder>] [--daytime]
+//
+// - The owner's access is outside the repository: ~/.prism/AuthKey_<Key ID>.p8 (App Store Connect, Users and Access,
+//   Integrations; downloaded once) and ~/.prism/apple.env with APPLE_ISSUER_ID=... The script signs a twenty-minute token with
+//   the key and never prints the key or the token.
+// - The version is the source manifest's unless --version names one. The notes are the version's entry in
+//   docs/veil-release-notes.md unless --notes gives them (Apple's limit is 4000 characters).
+// - The build is the newest one of that version that Apple has finished processing. The Mac makes and uploads it; with none
+//   there the script stops and says so.
+// - --status reads the versions and the builds and changes nothing. --dry-run does every check and changes nothing.
+// - --pictures replaces the listing's iPhone pictures with the PNG files of that folder, in name order (1320 x 2868, the 6.9 inch
+//   size; assets/store/iphone/made). Apple takes new pictures only with a new version. Pictures of other iPhone sizes are taken
+//   off, so every size shows the new ones scaled. Without --pictures the listing keeps the pictures it has.
+// - A version of this number that is still being prepared is reused. The release setting is "after approval".
+// - A build with no export answer stops the run: that answer is the company's to give, once, in the app's Info.plist
+//   (ITSAppUsesNonExemptEncryption) or in App Store Connect.
+// - On a weekday a submit waits for the evening (the public-after-hours rule; weekends at any hour), --daytime to override.
+//
+// The App Store Connect API, version 1 (developer.apple.com/documentation/appstoreconnectapi).
+import { createSign, createHash } from "node:crypto";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { homedir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const APP = "6837872114";   // PRISM by Entangled in the App Store
+const API = "https://api.appstoreconnect.apple.com";
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const HOME = join(homedir(), ".prism");
+const args = process.argv.slice(2);
+const flag = (n) => args.includes(n);
+const value = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+const stop = (m) => { console.error(m); process.exit(1); };
+
+// ---- the owner's access
+const keyFile = existsSync(HOME) ? readdirSync(HOME).find((n) => /^AuthKey_[A-Z0-9]+\.p8$/.test(n)) : undefined;
+if (!keyFile) stop(`no AuthKey_<Key ID>.p8 in ${HOME}: App Store Connect, Users and Access, Integrations makes it`);
+const keyId = keyFile.slice(8, -3);
+const envPath = join(HOME, "apple.env");
+if (!existsSync(envPath)) stop(`no ${envPath}: one line, APPLE_ISSUER_ID=<the Issuer ID on the same page>`);
+const issuer = (readFileSync(envPath, "utf8").match(/^\s*APPLE_ISSUER_ID\s*=\s*(\S+)/m) || [])[1];
+if (!issuer) stop(`${envPath} has no APPLE_ISSUER_ID`);
+const b64 = (x) => Buffer.from(x).toString("base64url");
+function token() {
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64(JSON.stringify({ alg: "ES256", kid: keyId, typ: "JWT" }));
+  const body = b64(JSON.stringify({ iss: issuer, iat: now, exp: now + 1100, aud: "appstoreconnect-v1" }));
+  const sig = createSign("SHA256").update(`${head}.${body}`).sign({ key: readFileSync(join(HOME, keyFile)), dsaEncoding: "ieee-p1363" });
+  return `${head}.${body}.${b64(sig)}`;
+}
+const bearer = token();
+async function call(method, path, body) {
+  const r = await fetch(API + path, { method, headers: { Authorization: "Bearer " + bearer, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const text = await r.text();
+  let json = {}; try { json = text ? JSON.parse(text) : {}; } catch { json = { raw: text.slice(0, 300) }; }
+  if (!r.ok) {
+    const why = (json.errors || []).map((e) => `${e.code}: ${e.detail || e.title}`).join("; ") || json.raw || "";
+    if (r.status === 401) stop("Apple refused the saved access (HTTP 401): the key, its Key ID or the Issuer ID is wrong, or the key was revoked");
+    stop(`${method} ${path.split("?")[0]}: HTTP ${r.status} ${why}`);
+  }
+  return json;
+}
+
+// ---- what the store has
+const versions = (await call("GET", `/v1/apps/${APP}/appStoreVersions?filter[platform]=IOS&limit=6`)).data || [];
+for (const v of versions) console.log(`store: version ${v.attributes.versionString}, ${v.attributes.appStoreState}, release ${v.attributes.releaseType}`);
+const want = value("--version") || JSON.parse(readFileSync(join(ROOT, "prototypes", "prism-veil-extension", "manifest.json"), "utf8")).version;
+const builds = (await call("GET", `/v1/builds?filter[app]=${APP}&filter[preReleaseVersion.version]=${want}&filter[preReleaseVersion.platform]=IOS&sort=-uploadedDate&limit=5`)).data || [];
+for (const b of builds) console.log(`build: ${want} (${b.attributes.version}), ${b.attributes.processingState}, uploaded ${b.attributes.uploadedDate}, export answer ${b.attributes.usesNonExemptEncryption === null ? "none" : "given"}`);
+if (!builds.length) console.log(`build: none of version ${want} yet`);
+if (flag("--status")) process.exit(0);
+
+// ---- the checks
+const live = versions.find((v) => v.attributes.versionString === want && !/PREPARE_FOR_SUBMISSION|REJECTED|DEVELOPER_REJECTED|METADATA_REJECTED|INVALID_BINARY/.test(v.attributes.appStoreState));
+if (live) stop(`version ${want} is already ${live.attributes.appStoreState} in the store; nothing to send`);
+const busy = versions.find((v) => /WAITING_FOR_REVIEW|IN_REVIEW|PENDING_DEVELOPER_RELEASE|PROCESSING_FOR_APP_STORE/.test(v.attributes.appStoreState));
+if (busy) stop(`version ${busy.attributes.versionString} is ${busy.attributes.appStoreState}; a new version waits until that one is out`);
+const build = builds.find((b) => b.attributes.processingState === "VALID" && !b.attributes.expired);
+if (!build) stop(`no finished build of version ${want} in App Store Connect: the Mac makes and uploads it first`);
+if (build.attributes.usesNonExemptEncryption === null) stop("the build has no export answer: it is given once in the app's Info.plist or in App Store Connect, by the company");
+let notes = (value("--notes") || "").trim();
+if (!notes) {
+  const file = join(ROOT, "docs", "veil-release-notes.md");
+  const m = existsSync(file) && readFileSync(file, "utf8").replace(/\r\n/g, "\n").match(new RegExp(`^## ${want.replace(/\./g, "\\.")}[ \\t]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "m"));
+  notes = m ? m[1].trim() : "";
+}
+if (!notes) stop(`no --notes and no entry for ${want} in docs/veil-release-notes.md`);
+if (notes.length > 4000) stop(`the notes are ${notes.length} characters; Apple's limit is 4000`);
+// the pictures, checked before anything changes: PNG, 1320 x 2868, ten at most
+const picDir = value("--pictures") ? resolve(value("--pictures")) : "";
+const pics = picDir ? readdirSync(picDir).filter((n) => /\.png$/i.test(n)).sort().map((n) => ({ name: n, data: readFileSync(join(picDir, n)) })) : [];
+if (picDir && (!pics.length || pics.length > 10)) stop(`--pictures: ${pics.length} PNG files in ${picDir}; Apple takes one to ten`);
+for (const p of pics) { const w = p.data.readUInt32BE(16), h = p.data.readUInt32BE(20); if (w !== 1320 || h !== 2868) stop(`--pictures: ${p.name} is ${w} x ${h}, not 1320 x 2868`); }
+console.log(`chosen: build ${build.attributes.version} of ${want}; notes ${notes.length} characters; ${pics.length ? pics.length + " new pictures" : "the pictures stay"}`);
+if (flag("--dry-run")) { console.log("dry run: the checks pass; nothing changed"); process.exit(0); }
+const now = new Date(); const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(now);
+const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(now));
+if (!/Sat|Sun/.test(day) && hour >= 8 && hour < 18 && !flag("--daytime") && process.env.PRISM_DAYTIME !== "1") stop("it is a weekday before 6 PM Eastern: a submit waits for the evening (--daytime to override); nothing sent");
+
+// ---- the version, its build and its notes
+const app = { data: { type: "apps", id: APP } };
+let ver = versions.find((v) => v.attributes.versionString === want);
+if (!ver) ver = (await call("POST", "/v1/appStoreVersions", { data: { type: "appStoreVersions", attributes: { platform: "IOS", versionString: want, releaseType: "AFTER_APPROVAL" }, relationships: { app } } })).data;
+await call("PATCH", `/v1/appStoreVersions/${ver.id}/relationships/build`, { data: { type: "builds", id: build.id } });
+const locs = (await call("GET", `/v1/appStoreVersions/${ver.id}/appStoreVersionLocalizations`)).data || [];
+for (const l of locs) await call("PATCH", `/v1/appStoreVersionLocalizations/${l.id}`, { data: { type: "appStoreVersionLocalizations", id: l.id, attributes: { whatsNew: notes } } });
+console.log(`version ${want}: build ${build.attributes.version} chosen, notes set in ${locs.length} language(s)`);
+
+// ---- the pictures
+for (const l of pics.length ? locs : []) {
+  const sets = (await call("GET", `/v1/appStoreVersionLocalizations/${l.id}/appScreenshotSets?limit=50`)).data || [];
+  let set = null;
+  for (const st of sets.filter((x) => /^APP_IPHONE_/.test(x.attributes.screenshotDisplayType))) {
+    for (const old of (await call("GET", `/v1/appScreenshotSets/${st.id}/appScreenshots?limit=50`)).data || []) await call("DELETE", `/v1/appScreenshots/${old.id}`);
+    if (st.attributes.screenshotDisplayType === "APP_IPHONE_67") set = st; else await call("DELETE", `/v1/appScreenshotSets/${st.id}`);
+  }
+  if (!set) set = (await call("POST", "/v1/appScreenshotSets", { data: { type: "appScreenshotSets", attributes: { screenshotDisplayType: "APP_IPHONE_67" }, relationships: { appStoreVersionLocalization: { data: { type: "appStoreVersionLocalizations", id: l.id } } } } })).data;
+  const ids = [];
+  for (const p of pics) {
+    const shot = (await call("POST", "/v1/appScreenshots", { data: { type: "appScreenshots", attributes: { fileName: p.name, fileSize: p.data.length }, relationships: { appScreenshotSet: { data: { type: "appScreenshotSets", id: set.id } } } } })).data;
+    for (const op of shot.attributes.uploadOperations || []) {
+      const headers = {}; for (const h of op.requestHeaders || []) headers[h.name] = h.value;
+      const r = await fetch(op.url, { method: op.method, headers, body: p.data.subarray(op.offset, op.offset + op.length) });
+      if (!r.ok) stop(`the upload of ${p.name} was refused (HTTP ${r.status}); the version is left in preparation, not submitted`);
+    }
+    await call("PATCH", `/v1/appScreenshots/${shot.id}`, { data: { type: "appScreenshots", id: shot.id, attributes: { uploaded: true, sourceFileChecksum: createHash("md5").update(p.data).digest("hex") } } });
+    ids.push(shot.id);
+  }
+  await call("PATCH", `/v1/appScreenshotSets/${set.id}/relationships/appScreenshots`, { data: ids.map((id) => ({ type: "appScreenshots", id })) });
+  // Apple reads each picture after the upload; a submit before that is refused
+  for (let i = 0; i < 60; i++) {
+    const st = ((await call("GET", `/v1/appScreenshotSets/${set.id}/appScreenshots?limit=50`)).data || []).map((x) => (x.attributes.assetDeliveryState || {}).state);
+    if (st.includes("FAILED")) stop("Apple refused a picture after the upload; the version is left in preparation, not submitted");
+    if (st.length === pics.length && st.every((x) => x === "COMPLETE")) break;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  console.log(`pictures: ${pics.length} set for the 6.9 inch iPhone`);
+}
+
+// ---- sent for review
+const open = ((await call("GET", `/v1/reviewSubmissions?filter[app]=${APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW`)).data || [])[0];
+const sub = open || (await call("POST", "/v1/reviewSubmissions", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app } } })).data;
+const items = (await call("GET", `/v1/reviewSubmissions/${sub.id}/items`)).data || [];
+if (!items.length) await call("POST", "/v1/reviewSubmissionItems", { data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: sub.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: ver.id } } } } });
+await call("PATCH", `/v1/reviewSubmissions/${sub.id}`, { data: { type: "reviewSubmissions", id: sub.id, attributes: { submitted: true } } });
+console.log(`submitted for review: version ${want} for iPhone`);

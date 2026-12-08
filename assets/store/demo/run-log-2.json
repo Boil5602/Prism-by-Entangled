@@ -1,0 +1,52 @@
+{
+ "made": "2026-12-08",
+ "route": "safaridriver, Remote Automation, pictures of the page",
+ "fps": 30,
+ "viewport": [
+  440,
+  796
+ ],
+ "steps": [
+  {
+   "step": "A",
+   "name": "the keyhole: hold 1.5 s, the 300x250 cover into view, hold 1 s, its symbol, hold 4 s, Reveal 15 s in the card, hold 3 s",
+   "start": 0,
+   "end": 11000,
+   "coversLeftAfterReveal": 1
+  },
+  {
+   "step": "B",
+   "name": "the report: hold 1 s, PRISM's button, hold 1.5 s, Report on the bar, hold 4 s; nothing is sent",
+   "start": 11000,
+   "end": 17500
+  }
+ ],
+ "taps": [
+  {
+   "what": "the cover's symbol (pointerdown and pointerup dispatched by script)",
+   "x": 96,
+   "y": 224,
+   "at": 4000
+  },
+  {
+   "what": "Reveal 15 s (card)",
+   "x": 135,
+   "y": 663,
+   "at": 8000
+  },
+  {
+   "what": "PRISM button",
+   "x": 408,
+   "y": 468,
+   "at": 12000
+  },
+  {
+   "what": "Report",
+   "x": 168,
+   "y": 750,
+   "at": 13500
+  }
+ ],
+ "partC": "skipped: feed.html has no post with the label AI-generated",
+ "length": 17500
+}

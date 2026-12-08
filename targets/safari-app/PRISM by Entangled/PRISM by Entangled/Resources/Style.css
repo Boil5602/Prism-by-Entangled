@@ -27,3 +27,13 @@ body {
     font: -apple-system-short-body;
     text-align: center;
 }
+
+ol {
+    margin: 0;
+    padding-left: 1.4em;
+    text-align: left;
+}
+
+li {
+    margin: 0.5em 0;
+}

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loopline · Home</title>
 <!-- A stand-in social feed for the PRISM extension's store screenshots. Every name, post and brand here is made up. -->
 <style>
@@ -23,6 +24,8 @@
   .head .meta { color: #7b8696; font-size: 12px; }
   .post p { margin: 0 0 10px; font-size: 15px; }
   .pic { display: block; overflow: hidden; border-radius: 10px; height: 230px; background: #ccd; }
+  .ai-tag { margin-top: 8px; }
+  .ai-tag span { display: inline-block; background: #eef1f5; color: #4a5565; border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 600; }
   .bar { display: flex; gap: 26px; color: #6a7686; font-weight: 600; font-size: 13px; margin-top: 10px; }
   .box { padding: 14px 16px; }
   .box h3 { margin: 0 0 10px; font-size: 15px; }
@@ -34,6 +37,14 @@
   .cta { display: flex; justify-content: space-between; align-items: center; background: #f3f5f8; border-radius: 10px; padding: 10px 14px; margin-top: 10px; font-weight: 600; }
   .cta span { background: #18202b; color: #fff; border-radius: 8px; padding: 6px 14px; }
   .rail-promo .promo-img { height: 130px; font-size: 26px; background: radial-gradient(circle at 70% 30%, #ff3d9a, #7a00ff 75%); }
+  /* a phone: the feed alone */
+  @media (max-width: 600px) {
+    header { padding: 0 14px; }
+    header .find { display: none; }
+    .cols { width: auto; margin: 10px 10px 0; grid-template-columns: 1fr; gap: 0; }
+    .side { display: none; }
+    .promo-img { font-size: 30px; }
+  }
 </style>
 </head>
 <body>
@@ -66,6 +77,15 @@
       <p>The new footbridge is open and the view from the middle is worth the climb.</p>
       <span class="pic" data-pic="hills" data-seed="14"></span>
       <div class="bar"><span>♡ 212</span><span>Reply 31</span><span>Loop 18</span></div>
+    </article>
+
+    <!-- a post that carries the site's own AI label: covered only with the AI-made switch on -->
+    <article class="post">
+      <div class="head"><span class="av" style="background:#6b4fbb">IC</span><div><b>Imre Castellane</b><span class="meta">5 h · Harbour</span></div></div>
+      <p>What the old pier could look like with a glass roof. One of forty tries.</p>
+      <span class="pic" data-pic="hills" data-seed="41"></span>
+      <div class="ai-tag"><span>AI-generated</span></div>
+      <div class="bar"><span>♡ 96</span><span>Reply 12</span><span>Loop 4</span></div>
     </article>
   </div>
 

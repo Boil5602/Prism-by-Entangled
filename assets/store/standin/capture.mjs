@@ -25,12 +25,14 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const OUT = path.resolve(HERE, "..");
+const OUT = process.argv.includes("--phone") ? path.resolve(HERE, "..", "iphone", "raw") : path.resolve(HERE, "..");
 const REPO = path.resolve(HERE, "..", "..", "..");
 const EXT = path.join(REPO, "prototypes", "prism-veil-extension", "dist", "chromium");
 const CHROME = process.env.CHROME || path.join(os.homedir(), "AppData", "Local", "ms-playwright", "chromium-1248", "chrome-win64", "chrome.exe");
-const W = 1280, H = 800;
-const WITH_OCR = !process.argv.includes("--no-ocr");
+// --phone: the same pages as a phone draws them (440x956 at three device pixels a point, a finger for a pointer), into iphone/raw
+const PHONE = process.argv.includes("--phone");
+const W = PHONE ? 440 : 1280, H = PHONE ? 956 : 800, DPR = PHONE ? 3 : 1;
+const WITH_OCR = !process.argv.includes("--no-ocr") && !PHONE;
 const PLAIN = process.argv.includes("--plain");
 // Three of the package's pictures are scanned slides with a black edge. A shot that drew one, or the same picture twice in view, is taken again.
 const EDGED = /mt_rainier_liberty_ridge|snow_covered_trees|upper_tipsoo_lake/;
@@ -194,7 +196,8 @@ async function main() {
       const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
       sessions.set(sessionId, { url, type: "page", targetId });
       const s = (method, params) => cdp.send(method, params, sessionId);
-      await s("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+      await s("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: DPR, mobile: PHONE });
+      if (PHONE) await s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
       await s("Page.enable"); await s("Runtime.enable"); await s("Log.enable"); await s("Network.enable");
       await s("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
       await s("Page.navigate", { url });
@@ -233,7 +236,7 @@ async function main() {
       const file = path.join(OUT, name);
       fs.writeFileSync(file, toRgbPng(Buffer.from(data, "base64")));
       const h = pngHeader(fs.readFileSync(file));
-      const ok = h.width === W && h.height === H && h.bitDepth === 8 && h.colorType === 2;
+      const ok = h.width === W * DPR && h.height === H * DPR && h.bitDepth === 8 && h.colorType === 2;
       report.shots.push(Object.assign({ file, png: h, pngOk: ok, shows, how }, extra || {}));
       if (!ok) throw new Error(name + " is not " + W + "x" + H + " RGB: " + JSON.stringify(h));
     }
@@ -306,7 +309,9 @@ async function main() {
 
     // 4 - the popup list: a page that opens windows by itself, the PRISM button's panel listing them
     phase = "shot 4";
-    let page = await open(site("brindlemoor-games") + "popups.html");
+    let page;
+    if (!PHONE) {
+    page = await open(site("brindlemoor-games") + "popups.html");
     await sleep(4500);   // the page's four opens, 0.9 s to 2.7 s after load
     const pill4 = await findInShadow(page, (n, at) => n.localName === "div" && /(^| )pill( |$)/.test(at.class || ""));
     if (!pill4) throw new Error("no PRISM button on the popups page");
@@ -326,21 +331,44 @@ async function main() {
     await save(page, "shot-4-popups.png", "a stand-in games page that opened four windows by itself, the PRISM button's panel listing them with Open and Always allow", "the page calls window.open with no click behind it (popup-hook.js, src/popups-ui.js)",
       { pill: pill4, panel: panel4, rows: rows4, pagesOpen: after4.filter((t) => t.type === "page").map((t) => t.url) });
     await page.close();
+    }
+
+    // a phone: the quick bar on the feed, and the menu on the news page (the same button, a finger's tap, then More)
+    if (PHONE) {
+      const isPill = (n, at) => n.localName === "div" && /(^| )pill( |$)/.test(at.class || "");
+      const isPanel = (n, at) => n.localName === "div" && /(^| )panel( |$)/.test(at.class || "");
+      for (const [name, url, menu, shows] of [["shot-4-quickbar.png", site("loopline") + "feed.html", false, "a stand-in social feed on a phone, the quick bar open"], ["shot-6-menu.png", site("quillhaven-courier") + "news.html", true, "a stand-in news page on a phone, the menu open at This site"]]) {
+        phase = name;
+        sc = await scene(url, display);
+        const pl = await findInShadow(sc.page, isPill);
+        if (!pl) throw new Error("no PRISM button on " + url);
+        let pn0 = null;
+        for (let t = 0; t < 3 && !pn0; t++) { const at = await findInShadow(sc.page, isPill); await click(sc.page, at.x, at.y); await sleep(1300); pn0 = await findInShadow(sc.page, isPanel); if (!pn0) report.errors.push({ where: name, kind: "tap " + (t + 1) + " opened no panel", text: JSON.stringify(at) }); }
+        if (menu) { const more = await findInShadow(sc.page, (n, at) => at["data-q"] === "more"); if (!more) throw new Error("no More in the quick bar"); await click(sc.page, more.x, more.y); await sleep(1200); }
+        const pn = await findInShadow(sc.page, isPanel);
+        if (!pn) throw new Error("the panel did not open on " + url);
+        await save(sc.page, name, shows, "a tap on the on-page PRISM button (src/popups-ui.js)", { covers: sc.covers, tries: sc.tries, panel: pn });
+        await sc.page.close();
+      }
+    }
 
     // 5 - the PRISM button's panel, with Report an ad
+    if (!PHONE) {
     phase = "shot 5";
     sc = await scene(site("saltmarsh-kitchen") + "recipes.html", display);
     page = sc.page;
     const pill = await findInShadow(page, (n, at) => n.localName === "div" && /(^| )pill( |$)/.test(at.class || ""));
     if (!pill) throw new Error("no PRISM button on the page");
     await click(page, pill.x - 12, pill.y);
-    await sleep(900);
+    await sleep(1500);
     const panel = await findInShadow(page, (n, at) => n.localName === "div" && at.class === "panel");
-    if (!panel) throw new Error("the PRISM button's panel did not open");
+    if (!panel && !PHONE) throw new Error("the PRISM button's panel did not open");
     await page.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 400, y: 300 });
     await sleep(400);
     await save(page, "shot-5-report.png", "a stand-in recipe page, the PRISM button's panel open with Report an ad", "a real click on the on-page PRISM button (src/popups-ui.js)", { covers: sc.covers, tries: sc.tries, pill, panel });
     await page.close();
+
+    }
 
     // The smoke test: text reading as offscreen.js ocrWorker() does it.
     if (WITH_OCR) {

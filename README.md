@@ -15,8 +15,10 @@ sales. It is in alpha.
 [Changelog](CHANGELOG.md)
 
 The ad covering is also a browser extension, the PRISM extension:
-[Chrome and Edge](https://chromewebstore.google.com/detail/prism-by-entangled/dhdlohmmnplaadhpafnbmamjciapcnfj) ·
-[Firefox](https://addons.mozilla.org/firefox/addon/prism-by-entangled/). A Safari version is in testing.
+[Chrome](https://chromewebstore.google.com/detail/prism-by-entangled/dhdlohmmnplaadhpafnbmamjciapcnfj) ·
+[Edge](https://microsoftedge.microsoft.com/addons/detail/gknihggmfffmpocbfakckhkdlnhlegcb) ·
+[Firefox](https://addons.mozilla.org/firefox/addon/prism-by-entangled/) ·
+[Safari on iPhone](https://apps.apple.com/us/app/prism-by-entangled/id6837872114). A Safari version for the Mac is in testing.
 
 ## Install
 

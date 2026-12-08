@@ -279,7 +279,17 @@ and the dry run passes for 0.9.41. 0.9.41 was sent for Google's review the same 
 
 ## 7b · A release to both stores by one command (2026-11-18)
 
-`python scripts/release/publish-extension.py --notes "<what is new>"` does a release: the tree clean and pushed, the packages built,
+`python scripts/release/prepare-extension.py --notes "<what is new>"` does the steps before the stores (2026-12-08): the Mac branch
+merged, the version raised, the ledger rows and the notes entry (`docs/veil-release-notes.md`, the one text every store reads), the
+builds, the tests, the brand audit, one commit pushed. Its `--dry-run` changes nothing.
+
+`node scripts/release/publish-apple.mjs` (2026-12-08) is the iPhone version: once the Mac has uploaded the build, it chooses the
+build for a new App Store version, sets the notes from the same entry and sends it for review (`--status`, `--dry-run`; the key is
+`~/.prism/AuthKey_<Key ID>.p8` with the Issuer ID in `~/.prism/apple.env`). `python scripts/release/store-status.py` reads what all
+four stores list, and changes nothing.
+
+`python scripts/release/publish-extension.py` (the notes read from that entry, or `--notes`; Microsoft Edge Add-ons is its third
+store since 2026-12-08, `publish-edge.py`) does a release: the tree clean and pushed, the packages built,
 the tests, each store asked what it has, the public snapshot pushed (the source Mozilla builds from), then the Chrome Web Store
 (`publish-chrome.py`) and addons.mozilla.org (`publish-firefox.py`, a listed version with the source archive and the notes in
 `docs/veil-amo-reviewer-notes.md`). `--dry-run` runs the checks and sends nothing; `--only chrome` or `--only firefox` sends one.

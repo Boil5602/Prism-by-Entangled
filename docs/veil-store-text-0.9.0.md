@@ -211,9 +211,11 @@ Tick all three certifications (no sale of data, no use for unrelated purposes, n
 
 ## Edge Add-ons
 
+State (2026-12-07): the first submission, 0.9.133, is in review at Microsoft. Product ID `d020900f-5af4-4852-8a88-8db6c1f4ce6a`, Store ID `0RDCKDZVCZGQ`, CRX ID `gknihggmfffmpocbfakckhkdlnhlegcb`. It was released on 2026-12-08 at https://microsoftedge.microsoft.com/addons/detail/gknihggmfffmpocbfakckhkdlnhlegcb . Availability is Public in all markets. A later version is sent by `scripts/release/publish-edge.py` (since 2026-12-08, with the key in `~/.prism/edge.env` and the notes in `docs/veil-edge-certification-notes.md`), or by hand with `Update` on the Extension overview page.
+
 ### Package
 
-Upload `prism-veil-chromium-0.9.0.zip` (the same file as Chrome).
+Upload `prism-extension-edge-<version>.zip`, made by `node build-firefox.mjs edge` (2026-12-07). It is the Chrome package with the reader's English data unpacked: Microsoft's upload check refuses a package that holds a compressed file.
 
 ### Properties
 
@@ -489,6 +491,12 @@ An option, off by default. The background page plays one of three packaged recor
 ```
 
 ---
+
+## Apple App Store (iPhone)
+
+State: first public version 0.9.133 (build 2), approved and released 2026-12-08, app id 6837872114, at
+https://apps.apple.com/us/app/prism-by-entangled/id6837872114. The Mac session builds and uploads each version; the
+release setting is automatic since 2026-12-08. The Mac version is not in the store yet.
 
 ## Privacy policy changes
 

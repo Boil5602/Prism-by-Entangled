@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lanternreel · Tidepool Detectives</title>
 <!--
   A stand-in streaming page for the PRISM extension's store screenshots. Every name, show and brand here is made up.
@@ -33,6 +34,15 @@
   .pic { flex: none; width: 116px; height: 66px; border-radius: 6px; overflow: hidden; background: #222; }
   .next b { display: block; font-size: 13px; line-height: 1.25; }
   .next span { color: #8f9aaa; font-size: 12px; }
+  /* a phone: the player the width of the screen, the list under it */
+  @media (max-width: 600px) {
+    header { padding: 0 14px; gap: 16px; height: 52px; }
+    header a:nth-of-type(n+3) { display: none; }
+    .cols { grid-template-columns: 1fr; gap: 18px; padding: 0 0 20px; }
+    .video-js { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 0; }
+    h1, .sub, .desc, .next { margin-left: 14px; margin-right: 14px; }
+    h1 { font-size: 21px; }
+  }
 </style>
 </head>
 <body>
@@ -91,9 +101,11 @@
       draw(g, 0);
       var iv = setInterval(function () { draw(g, (performance.now() - t0) / 1000); }, 40);
       var rec, parts = [];
-      try { rec = new MediaRecorder(c.captureStream(25), { mimeType: "video/webm;codecs=vp8" }); } catch (e) { clearInterval(iv); no(e); return; }
+      // Safari records MP4 and no WebM; each browser gets the first kind it can record and play
+      var kind = ["video/webm;codecs=vp8", "video/mp4;codecs=avc1", "video/mp4"].filter(function (k) { try { return MediaRecorder.isTypeSupported(k); } catch (e) { return false; } })[0];
+      try { rec = new MediaRecorder(c.captureStream(25), kind ? { mimeType: kind } : {}); } catch (e) { clearInterval(iv); no(e); return; }
       rec.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
-      rec.onstop = function () { clearInterval(iv); ok(URL.createObjectURL(new Blob(parts, { type: "video/webm" }))); };
+      rec.onstop = function () { clearInterval(iv); ok(URL.createObjectURL(new Blob(parts, { type: (kind || rec.mimeType || "video/webm").split(";")[0] }))); };
       rec.start(); setTimeout(function () { rec.stop(); }, ms);
     });
   }

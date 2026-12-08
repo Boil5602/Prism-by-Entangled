@@ -1,0 +1,79 @@
+{
+ "made": "2026-12-08",
+ "route": "safaridriver, Remote Automation, pictures of the page",
+ "fps": 30,
+ "viewport": [
+  440,
+  796
+ ],
+ "steps": [
+  {
+   "step": "C",
+   "name": "AI-made and Suggested: hold 5 s, PRISM's button, hold 1 s, More, hold 1.5 s, All sites, Feeds, AI-made on, hold 1 s, Suggested on, hold 2 s, close, hold 1 s, the AI post to the middle over 3 s, hold 4 s",
+   "start": 0,
+   "end": 20500,
+   "cover": {
+    "box": [
+     11,
+     187,
+     428,
+     422
+    ],
+    "why": "ai-label: AI-generated"
+   }
+  }
+ ],
+ "taps": [
+  {
+   "what": "PRISM button",
+   "x": 408,
+   "y": 468,
+   "at": 5000
+  },
+  {
+   "what": "More",
+   "x": 373,
+   "y": 750,
+   "at": 6000
+  },
+  {
+   "what": "All sites (the menu's tab)",
+   "x": 320,
+   "y": 310,
+   "at": 7500
+  },
+  {
+   "what": "Feeds (the menu's row)",
+   "x": 200,
+   "y": 540,
+   "at": 8500
+  },
+  {
+   "what": "AI-made",
+   "x": 377,
+   "y": 381,
+   "at": 9500
+  },
+  {
+   "what": "Suggested",
+   "x": 377,
+   "y": 431,
+   "at": 10500
+  },
+  {
+   "what": "outside the menu (closes it)",
+   "x": 220,
+   "y": 150,
+   "at": 12500
+  }
+ ],
+ "settingsAfter": {
+  "aiMade": "on",
+  "suggested": "off",
+  "asked": {
+   "ai": "on",
+   "sug": "off"
+  }
+ },
+ "length": 20500
+}

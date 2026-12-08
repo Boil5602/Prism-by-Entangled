@@ -14,6 +14,7 @@ Apple's rule 2.3.10: the App Store text must not name other platforms. This text
 | App icon, 1024x1024, opaque               | `assets\store\prism-appstore-icon-1024.png`                                | made by `scripts/brand-icons.py`           |
 | Mac screenshots, 1280x800                 | `assets\store\shot-1-news.png` to `shot-5-report.png`                      | a size Apple takes for the Mac; not used: the app is offered on iPhone only (decided 2026-11-30) |
 | iPhone screenshots, 6.9 inch (1320x2868)  | `assets\store\iphone\shot-1-cover.png` to `shot-4-all-sites.png`          | taken 2026-12-07 on the iPhone through TestFlight, at Apple's size |
+| iPhone pictures with captions (1320x2868)  | `assets\store\iphone\made\shot-1-…png` to `shot-5-…png`                  | made 2026-12-08 by `capture.mjs --phone` and `compose-iphone.py` (the real extension on the stand-in pages); chosen for the listing, set at the next version by `publish-apple.mjs --pictures` |
 | iPad screenshots, 13 inch (2064x2752)     | none yet                                                                   | owed only if the app is offered on iPad    |
 
 ## App information

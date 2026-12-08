@@ -32,6 +32,7 @@ import { readFileSync, writeFileSync, rmSync, mkdirSync, cpSync, existsSync, rea
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { gunzipSync } from "node:zlib";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const DIST = join(ROOT, "dist");
@@ -68,6 +69,10 @@ const VARIANTS = [
   // Safari (2026-11-19, a first cut that no Safari has run yet; docs/roadmap.md): built only when named, `node build-firefox.mjs safari`,
   // so a release of the other two never makes or changes it. The zip is what App Store Connect's Safari Web Extension Packager takes.
   { name: "safari", browser: "safari", named: true },
+  // Edge Add-ons (2026-12-07): the Chromium package with one difference. Microsoft's upload check refuses a package that holds a
+  // compressed file, and the reader's English data ships gzipped (vendor/tesseract/lang/eng.traineddata.gz). This package carries
+  // the same data unpacked and tells the reader so. Built only when named, `node build-firefox.mjs edge`.
+  { name: "edge", browser: "chromium", edge: true, named: true },
 ];
 const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
 const wanted = only.length ? VARIANTS.filter((v) => only.includes(v.name)) : VARIANTS.filter((v) => !v.named);
@@ -220,6 +225,14 @@ for (const v of wanted) {
   // Safari reads no picture: the reader and what only it uses stay out of that package
   if (v.browser === "safari") for (const rel of ["offscreen.js", "vendor/tesseract"]) rmSync(join(out, rel), { recursive: true, force: true });
   storeBuild(out);   // both packages
+  if (v.edge) {
+    const gz = join(out, "vendor/tesseract/lang/eng.traineddata.gz");
+    writeFileSync(join(out, "vendor/tesseract/lang/eng.traineddata"), gunzipSync(readFileSync(gz)));
+    rmSync(gz);
+    const off = join(out, "offscreen.js"), src = readFileSync(off, "utf8");
+    if (src.split("gzip: true").length !== 2) throw new Error("edge: offscreen.js no longer names `gzip: true` exactly once");
+    writeFileSync(off, src.replace("gzip: true", "gzip: false"));
+  }
   writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   let zipped = "";
   if (zip && process.platform === "win32") {

@@ -38,3 +38,7 @@ scripts/release/out/
 # App Store Connect API keys (Safari app upload, 2026-11-21): never in the tree
 *.p8
 AuthKey_*
+
+# raw phone shots, made again by assets/store/standin/capture.mjs --phone
+/assets/store/iphone/raw/
+/assets/store/demo/*.mp4
