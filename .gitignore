@@ -42,3 +42,6 @@ AuthKey_*
 # raw phone shots, made again by assets/store/standin/capture.mjs --phone
 /assets/store/iphone/raw/
 /assets/store/demo/*.mp4
+/assets/store/demo/prism-demo-thumbnail.*
+/assets/store/demo/voice/
+/assets/store/demo/setup/

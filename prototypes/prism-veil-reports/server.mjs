@@ -55,7 +55,7 @@ function cleanReport(r) {
     ua: STR(r.ua, 24),            // "chromium" | "firefox" + major version, nothing finer
     veil: STR(r.veil, 16),        // extension version
     note: STR(r.note, 280),       // optional free text the user typed
-    kind: ["video", "display", "sponsored", "popup", "sound", "other", "not-an-ad", "is-an-ad", "cover-stayed", "small-view", "sound-wrong", "player"].includes(r.kind) ? r.kind : undefined,   // what the person chose (2026-09-26); not-an-ad: the break watch covered a show (2026-10-06); a fault of a cover (2026-11-12)
+    kind: ["video", "display", "sponsored", "popup", "sound", "other", "not-an-ad", "is-an-ad", "cover-stayed", "small-view", "sound-wrong", "player", "ai-post", "suggested", "paid-promotion", "app-banner", "partial-cover", "page-broke"].includes(r.kind) ? r.kind : undefined,   // what the person chose (2026-09-26); not-an-ad: the break watch covered a show (2026-10-06); a fault of a cover (2026-11-12)
     fb: (r.fb && typeof r.fb === "object" && JSON.stringify(r.fb).length <= 20000) ? r.fb : undefined,   // site diagnostics block (see report.js), capped
     fbErr: STR(r.fbErr, 120),
     fbDropped: (r.fb && typeof r.fb === "object" && JSON.stringify(r.fb).length > 20000) ? JSON.stringify(r.fb).length : undefined,   // the block was over the cap: its size, so a missing block is explained (2026-11-16: no report since August kept one)

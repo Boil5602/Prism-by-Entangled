@@ -17,5 +17,6 @@ describe("the report panel's categories", () => {
     expect(new Set(sent).size).toBe(sent.length);
     for (const k of sent) expect(kept).toContain(k);
     expect(sent).toContain("small-view");
+    for (const k of ["ai-post", "suggested", "paid-promotion", "app-banner", "partial-cover", "page-broke"]) expect(sent).toContain(k);
   });
 });

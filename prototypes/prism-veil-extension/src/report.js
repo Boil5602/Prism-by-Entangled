@@ -333,9 +333,13 @@
   // it never leaves the machine unless the person pastes it somewhere.
   // What the report is about (2026-11-12, asked for categories that also take a fault of PRISM's own, such as a missing small view):
   // an ad PRISM missed, by its kind, or a problem with a cover PRISM made. The values are the server's list (prism-veil-reports).
+  // 2026-12-09: a choice for each of the Feeds switches made since (AI-made, Suggested, Paid promotions, App banners), for a cover
+  // over part of an ad and for a page that stopped working; the small view is named the peek, as the store pictures name it.
   var AD_KINDS = [
-    ["An ad PRISM missed", [["video", "Video ad"], ["display", "Banner or display ad"], ["sponsored", "Sponsored post or result"], ["popup", "Pop-up"], ["sound", "Sound ad"]]],
-    ["A problem with a cover", [["not-an-ad", "This is not an ad"], ["cover-stayed", "The cover stayed after the ad"], ["small-view", "The small view of the ad is missing or wrong"],
+    ["An ad PRISM missed", [["video", "Video ad"], ["display", "Banner or display ad"], ["sponsored", "Sponsored post or result"], ["popup", "Pop-up"], ["sound", "Sound ad"],
+      ["ai-post", "AI-made post"], ["suggested", "Suggested post"], ["paid-promotion", "Paid promotion in a video"], ["app-banner", "App banner"]]],
+    ["A problem with a cover", [["not-an-ad", "This is not an ad"], ["partial-cover", "The cover hides only part of the ad"], ["cover-stayed", "The cover stayed after the ad"],
+      ["small-view", "The peek at the ad is missing or wrong"], ["page-broke", "The page stopped working"],
       ["sound-wrong", "The sound is wrong"], ["player", "The video stopped or did not come back"]]],
     ["", [["other", "Something else"]]]
   ];
@@ -595,7 +599,9 @@
     if (PV.keepOnTop) { try { PV.keepOnTop(c); } catch (e3) {} }
     pick = c;
     if (PV.onReportPick) { try { PV.onReportPick(true); } catch (e1) {} }
-    toast("Click the ad to report it · Esc to cancel", "#F0A83C");
+    // a touch screen has no click and no Esc key (2026-12-09): there the words are a tap, and the way out is PRISM's own button
+    var touch = false; try { touch = matchMedia("(hover: none)").matches; } catch (e4) {}
+    toast(touch ? "Tap the ad to report it · Tap PRISM to cancel" : "Click the ad to report it · Esc to cancel", "#F0A83C");
   }
   // The PRISM button's panel starts a report; the button itself (reading meanwhile), Esc or a right-click ends it.
   PV.enterReportPick = enterPick;

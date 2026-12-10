@@ -494,7 +494,19 @@
           var e = all[i]; if (e === cover || cover.contains(e)) continue;
           var q = e.getBoundingClientRect();
           if (q.width < 20 || q.height < 20 || q.bottom <= tr.top || q.top >= tr.bottom) continue;
-          if (q.left < lo) lo = q.left; if (q.right > hi) hi = q.right;
+          if (q.left >= lo && q.right <= hi) continue;
+          // only what is seen past the box counts (2026-12-09, a report from Facebook on a computer, 0.9.134: a sponsored post's
+          // cover lay 48 px over the next column). A row of cards inside the post ran wider than the post and was cut off by a
+          // block of its own that clips, so nothing showed past the post, and the cover was let out over cards nobody saw. A
+          // part's reach is cut to every clipping block between it and the element; a part not drawn at all has no reach.
+          var ql = q.left, qr = q.right, a = e.parentElement, seen = true;
+          try { var es = getComputedStyle(e); if (es.visibility === "hidden" || es.opacity === "0") seen = false; } catch (eS) {}
+          while (seen && a && a !== target) {
+            if (/hidden|clip|auto|scroll/.test(getComputedStyle(a).overflowX || "")) { var ar = a.getBoundingClientRect(); if (ar.left > ql) ql = ar.left; if (ar.right < qr) qr = ar.right; }
+            a = a.parentElement;
+          }
+          if (!seen || qr - ql < 2) continue;
+          if (ql < lo) lo = ql; if (qr > hi) hi = qr;
         }
         l = Math.max(0, Math.min(48, tr.left - Math.max(lo, 0)));
         r = Math.max(0, Math.min(48, Math.min(hi, innerWidth) - tr.right));

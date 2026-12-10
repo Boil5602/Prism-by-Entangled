@@ -630,6 +630,22 @@
     return r.height >= innerHeight * 0.6 && r.height <= innerHeight * 1.1 && r.width >= innerWidth * 0.8 ? n : null;
   }
 
+  // Facebook's mobile layout, the story viewer (2026-12-09, a report from Safari on an iPhone, 0.9.133: a story labelled Sponsored
+  // was covered in part, by the general label rule, whose unit stops at a third of the screen). The viewer shows one story as
+  // tall and as wide as the screen at an address under /stories/; the unit is the nearest block around the label that fills the
+  // screen. null at any other address, and null when no block around the label is that size.
+  function fbmStory(el) {
+    if (!/^\/stories\//.test(location.pathname)) return null;
+    var root = document.getElementById("screen-root"), n = el.parentElement;
+    if (!root || !root.contains(el)) return null;
+    while (n && n !== root) {
+      var r = n.getBoundingClientRect();
+      if (r.width >= innerWidth * 0.8 && r.height >= innerHeight * 0.6) return r.height <= innerHeight * 1.1 ? n : null;
+      n = n.parentElement;
+    }
+    return null;
+  }
+
   // Facebook's mobile layout: inside a row that scrolls sideways (the story bar, a row of reels), the tile an element is in, the
   // child of the row; the post itself when the element is in no such row; null when the row holds it some other way.
   function fbmTile(el, post) {
@@ -847,6 +863,18 @@
   function inSearchUi(el) { try { return !!(el && el.closest && el.closest(SEARCH_UI)); } catch (e) { return false; } }
   PV.inSearchUi = inSearchUi;
 
+  // Amazon's search: the result the Sponsored label is in (2026-12-10, a report from a computer, 0.9.134: a featured sponsored
+  // result ran 1497 px wide, the picture on the left and the words on the right; the label's unit stops at 1100 px, so only the
+  // words were covered). The result is Amazon's own list item (.s-result-item, the same element B-612 covers on a phone): it is
+  // the unit whatever its width, up to the window's, and no taller than the window.
+  function amazonItem(label) {
+    var it = null;
+    try { it = label.closest(".s-result-item"); } catch (e) {}
+    if (!it) return null;
+    var r = it.getBoundingClientRect();
+    if (r.width < 100 || r.height < 60 || r.width > innerWidth || r.height > innerHeight * 0.92 || PV.pageSized(r)) return null;
+    return it;
+  }
   function badgeUnit(badge, strong, section) {
     var el = badge, depth = 0;
     var vpA = innerWidth * innerHeight;
@@ -1229,6 +1257,11 @@
           var t = (el.textContent || "").replace(FB_INVIS, "").replace(/[\u200E\u200F\u202A-\u202E]/g, "").trim();   // direction marks off too: this layout wraps some labels in U+200E
           var ad = t === "Ad" || t === "Sponsored", fol = t === "Follow" || t === "Join";
           if (!ad && !(fol && sug)) continue;
+          var story = ad ? fbmStory(el) : null;
+          if (story) {
+            if (!done.has(story) && fbVisible(el)) { done.add(story); ctx.add(story, "facebook-sponsored: " + t + " label on a story (mobile layout)", true); }
+            continue;
+          }
           var post = fbmPost(el);
           if (!post) {
             // 2026-11-22, two reports from the Reels pages (0.9.61): an ad among the reels stood bare, because a reel is in no
@@ -2187,7 +2220,8 @@
         var hr = host.getBoundingClientRect();
         if (hr.width <= 0 || hr.height <= 0) continue;
         if (huluHousePromo(host)) continue;
-        var unit = badgeUnit(host, false, isSection);
+        var unit = sponsoredOnly ? amazonItem(host) : null;
+        unit = unit || badgeUnit(host, false, isSection);
         if (unit) ctx.add(unit, (isSection ? "section-label: " : "badge-label: ") + t, isSection);
       }
     }

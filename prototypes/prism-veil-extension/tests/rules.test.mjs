@@ -429,6 +429,18 @@ describe("Facebook", () => {
     PV.uiPrefs = { aiVeil: true };
     expect(detect(PV, page).map((o) => [o.id, o.why])).toEqual([["r1", "ai-label: AI content"]]);
   });
+  // a report on 0.9.133: in the story viewer a story labelled Sponsored was covered in part
+  it("mobile layout, the story viewer: covers the whole story labelled Sponsored, and no story without the label", () => {
+    const PV = loadVeil({ host: "www.facebook.com", width: 440, height: 796 });
+    const viewer = (inner) => `<div id="screen-root" ${R(0, 0, 440, 796)}><div class="m bg-s5" ${R(0, 0, 440, 796)}><div class="m" ${R(0, 0, 440, 796)}>` +
+      `<div class="m bg-s38 displayed" id="story" ${R(0, 0, 440, 796)}><div class="m" ${R(0, 0, 440, 796)}><div class="m dtf" ${R(0, 0, 264, 796)}></div></div>` +
+      `<div class="m" ${R(12, 40, 300, 40)}><span class="f2" ${R(60, 44, 90, 18)}>Some Brand</span>${inner}</div></div></div></div></div>`;
+    const paid = viewer(`<span class="f5" ${R(60, 64, 70, 16)}>Sponsored</span>`);
+    window.happyDOM.setURL("https://www.facebook.com/stories/123/abc/");
+    expect(detect(PV, paid).map((o) => [o.id, o.why])).toEqual([["story", "facebook-sponsored: Sponsored label on a story (mobile layout)"]]);
+    expect(detect(PV, viewer(`<span class="f5" ${R(60, 64, 30, 16)}>2h</span>`))).toEqual([]);
+    window.happyDOM.setURL("https://www.facebook.com/");
+  });
   // a report on 0.9.61: one story carried the ad's tracking element and the whole story bar was covered
   it("mobile layout: in the story bar covers the one story labelled Sponsored, never the bar", () => {
     const PV = loadVeil({ host: "www.facebook.com", width: 440, height: 830 });
@@ -1285,6 +1297,15 @@ describe("a Sponsored label deep in an item of a list on a phone (B-612, Amazon'
     const PV = loadVeil({ host: "www.amazon.com", width: 440, height: 750 });
     expect(detect(PV, list)).toEqual([{ tag: "div", id: "a1", why: "badge-label: Sponsored" }]);
   });
+  // a report from a computer (0.9.134): a featured sponsored result 1497 px wide had only its words covered
+  it("covers the whole result on a wide window, the picture with the words", () => {
+    const PV = loadVeil({ host: "www.amazon.com", width: 1600, height: 1266 });
+    const row = `<div id="wide" role="listitem" class="s-result-item s-asin sg-col AdHolder" ${R(40, 200, 1497, 319)}>` +
+      wrap(4, R(44, 204, 1489, 311), `<div class="puisg-row" ${R(44, 204, 1489, 309)}><div class="puisg-col" ${R(44, 204, 299, 309)}><img class="s-image" ${R(56, 220, 275, 218)}></div>` +
+        `<div class="puisg-col" ${R(343, 204, 1190, 309)}>` + wrap(8, R(343, 210, 1000, 24), `<span class="a-color-secondary" ${R(343, 210, 60, 14)}>Sponsored</span>`) + `</div></div>`) + `</div>`;
+    const page = `<div class="s-main-slot s-result-list sg-row" ${R(40, 0, 1497, 8000)}>` + row + item("n1", 540, 319, false) + `</div>`;
+    expect(detect(PV, page)).toEqual([{ tag: "div", id: "wide", why: "badge-label: Sponsored" }]);
+  });
 });
 
 describe("generic 'Promoted' label grows to a role=listitem feed card", () => {
@@ -1959,7 +1980,10 @@ describe("a cover whose element holds wider content", () => {
     (0, eval)(require("node:fs").readFileSync(require("node:path").join(require("node:path").dirname(require("node:url").fileURLToPath(import.meta.url)), "..", "src", "covers.js"), "utf8"));
     PV.pickArt = () => ""; PV.videoAdBreak = () => {}; PV.vidVeil = () => null;
     document.body.innerHTML = `<div class="ad-unit" id="wide" data-rect="16,100,408,300"><div data-rect="4,110,441,115"></div></div>` +
-      `<div class="ad-unit" id="snug" data-rect="16,500,408,250"><div data-rect="16,500,408,250"></div></div>`;
+      `<div class="ad-unit" id="snug" data-rect="16,500,408,250"><div data-rect="16,500,408,250"></div></div>` +
+      // a report from Facebook on a computer (0.9.134): a row of cards wider than the post, cut off by a block of its own
+      `<div class="ad-unit" id="cut" data-rect="100,900,300,250"><div style="overflow-x:hidden" data-rect="100,900,300,250"><div data-rect="100,900,430,200"></div></div>` +
+      `<div style="visibility:hidden" data-rect="60,900,300,100"></div></div>`;
     const real = Element.prototype.getBoundingClientRect;   // the test DOM lays nothing out: a cover takes its element's box
     Element.prototype.getBoundingClientRect = function () { const u = this.hasAttribute && this.hasAttribute("data-prism-veil") && this.parentNode; return u && u.getAttribute ? real.call(u) : real.call(this); };
     try {
@@ -1967,6 +1991,7 @@ describe("a cover whose element holds wider content", () => {
       const c = (id) => document.querySelector("#" + id + " > [data-prism-why]");
       expect([c("wide").style.left, c("wide").style.right]).toEqual(["-12px", "-16px"]);   // 441 wide from 4 ends at 445: cut at the screen's 440
       expect([c("snug").style.left, c("snug").style.right]).toEqual(["0px", "0px"]);
+      expect([c("cut").style.left, c("cut").style.right]).toEqual(["0px", "0px"]);   // nothing shows past the post: the cover stays the post's size
     } finally { Element.prototype.getBoundingClientRect = real; }
   });
 });

@@ -2,7 +2,7 @@
 // The PRISM extension's iPhone version in App Store Connect: the build the Mac uploaded is chosen for a new App Store version,
 // the notes are set, and the version is sent for Apple's review.
 //
-//     node scripts/release/publish-apple.mjs [--status] [--dry-run] [--version 0.9.134] [--notes "<what is new>"] [--pictures <folder>] [--daytime]
+//     node scripts/release/publish-apple.mjs [--status] [--dry-run] [--version 0.9.134] [--notes "<what is new>"] [--pictures <folder>] [--preview <film.mp4>] [--daytime]
 //
 // - The owner's access is outside the repository: ~/.prism/AuthKey_<Key ID>.p8 (App Store Connect, Users and Access,
 //   Integrations; downloaded once) and ~/.prism/apple.env with APPLE_ISSUER_ID=... The script signs a twenty-minute token with
@@ -15,6 +15,9 @@
 // - --pictures replaces the listing's iPhone pictures with the PNG files of that folder, in name order (1320 x 2868, the 6.9 inch
 //   size; assets/store/iphone/made). Apple takes new pictures only with a new version. Pictures of other iPhone sizes are taken
 //   off, so every size shows the new ones scaled. Without --pictures the listing keeps the pictures it has.
+// - --preview sets the listing's one app preview, a film of 15 to 30 seconds, 886 x 1920 (assets/store/standin/cut-demo.py
+//   --preview makes it). Like the pictures it goes in only with a new version, and the film it replaces is taken off. The still
+//   Apple shows before the film plays is its picture at five seconds. Not yet run against Apple (written 2026-12-08).
 // - A version of this number that is still being prepared is reused. The release setting is "after approval".
 // - A build with no export answer stops the run: that answer is the company's to give, once, in the app's Info.plist
 //   (ITSAppUsesNonExemptEncryption) or in App Store Connect.
@@ -23,7 +26,7 @@
 // The App Store Connect API, version 1 (developer.apple.com/documentation/appstoreconnectapi).
 import { createSign, createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -96,7 +99,10 @@ const picDir = value("--pictures") ? resolve(value("--pictures")) : "";
 const pics = picDir ? readdirSync(picDir).filter((n) => /\.png$/i.test(n)).sort().map((n) => ({ name: n, data: readFileSync(join(picDir, n)) })) : [];
 if (picDir && (!pics.length || pics.length > 10)) stop(`--pictures: ${pics.length} PNG files in ${picDir}; Apple takes one to ten`);
 for (const p of pics) { const w = p.data.readUInt32BE(16), h = p.data.readUInt32BE(20); if (w !== 1320 || h !== 2868) stop(`--pictures: ${p.name} is ${w} x ${h}, not 1320 x 2868`); }
-console.log(`chosen: build ${build.attributes.version} of ${want}; notes ${notes.length} characters; ${pics.length ? pics.length + " new pictures" : "the pictures stay"}`);
+const filmPath = value("--preview") ? resolve(value("--preview")) : "";
+const film = filmPath ? { name: filmPath.split(sep).pop(), data: readFileSync(filmPath) } : null;
+if (film && (!/\.mp4$/i.test(film.name) || film.data.length > 500e6)) stop(`--preview: ${film.name} must be an .mp4 file of 500 MB at most`);
+console.log(`chosen: build ${build.attributes.version} of ${want}; notes ${notes.length} characters; ${pics.length ? pics.length + " new pictures" : "the pictures stay"}; ${film ? "a new preview film" : "the preview stays"}`);
 if (flag("--dry-run")) { console.log("dry run: the checks pass; nothing changed"); process.exit(0); }
 const now = new Date(); const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(now);
 const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(now));
@@ -140,6 +146,33 @@ for (const l of pics.length ? locs : []) {
     await new Promise((r) => setTimeout(r, 5000));
   }
   console.log(`pictures: ${pics.length} set for the 6.9 inch iPhone`);
+}
+
+// ---- the preview film
+for (const l of film ? locs : []) {
+  const sets = (await call("GET", `/v1/appStoreVersionLocalizations/${l.id}/appPreviewSets?limit=50`)).data || [];
+  let set = null;
+  for (const st of sets.filter((x) => /^IPHONE_/.test(x.attributes.previewType))) {
+    for (const old of (await call("GET", `/v1/appPreviewSets/${st.id}/appPreviews?limit=50`)).data || []) await call("DELETE", `/v1/appPreviews/${old.id}`);
+    if (st.attributes.previewType === "IPHONE_67") set = st; else await call("DELETE", `/v1/appPreviewSets/${st.id}`);
+  }
+  if (!set) set = (await call("POST", "/v1/appPreviewSets", { data: { type: "appPreviewSets", attributes: { previewType: "IPHONE_67" }, relationships: { appStoreVersionLocalization: { data: { type: "appStoreVersionLocalizations", id: l.id } } } } })).data;
+  const pv = (await call("POST", "/v1/appPreviews", { data: { type: "appPreviews", attributes: { fileName: film.name, fileSize: film.data.length, mimeType: "video/mp4", previewFrameTimeCode: "00:00:05:00" }, relationships: { appPreviewSet: { data: { type: "appPreviewSets", id: set.id } } } } })).data;
+  for (const op of pv.attributes.uploadOperations || []) {
+    const headers = {}; for (const h of op.requestHeaders || []) headers[h.name] = h.value;
+    const r = await fetch(op.url, { method: op.method, headers, body: film.data.subarray(op.offset, op.offset + op.length) });
+    if (!r.ok) stop(`the upload of ${film.name} was refused (HTTP ${r.status}); the version is left in preparation, not submitted`);
+  }
+  await call("PATCH", `/v1/appPreviews/${pv.id}`, { data: { type: "appPreviews", id: pv.id, attributes: { uploaded: true, sourceFileChecksum: createHash("md5").update(film.data).digest("hex") } } });
+  // Apple reads the film after the upload, which takes minutes; a submit before that is refused
+  let state = "";
+  for (let i = 0; i < 180 && state !== "COMPLETE"; i++) {
+    state = (((await call("GET", `/v1/appPreviews/${pv.id}`)).data.attributes.assetDeliveryState) || {}).state || "";
+    if (state === "FAILED") stop("Apple refused the preview film after the upload; the version is left in preparation, not submitted");
+    if (state !== "COMPLETE") await new Promise((r) => setTimeout(r, 5000));
+  }
+  if (state !== "COMPLETE") stop("Apple had not finished reading the preview film after 15 minutes; the version is left in preparation, not submitted");
+  console.log("preview: the film is set for the 6.9 inch iPhone");
 }
 
 // ---- sent for review

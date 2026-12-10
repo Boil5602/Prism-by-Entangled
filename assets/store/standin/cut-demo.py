@@ -25,17 +25,23 @@ FONT = os.path.join(HERE, "..", "..", "..", "scripts", "standin", "fonts", "Jose
 ICON = os.path.join(HERE, "..", "prism-appstore-icon-1024.png")
 W, H = 1080, 1920
 GROUND_TOP, GROUND_FOOT, INK, DIM, AMBER = (20, 24, 31), (10, 12, 16), (242, 244, 247), (170, 180, 194), (240, 168, 60)
-VH = 1560; VW = round(VH * 1320 / 2868 / 2) * 2; X0 = (W - VW) // 2; Y0 = 300; R = 50; EDGE = 8
+# The top 220 of the picture is left clear (2026-12-08: on a phone the caption sat under the camera and the status bar).
+VH = 1340; VW = round(VH * 1320 / 2868 / 2) * 2; X0 = (W - VW) // 2; Y0 = 470; R = 50; EDGE = 8
 PAGE_W = 440; BAND = 62   # the film is 440 page pixels wide; the page starts 62 under the film's top (the log's y is the page's)
 FADE = 0.4; LEAD = 0.35; TAIL = 0.75   # a line starts LEAD after its part is whole, and the part stays TAIL after the line
 SEEN = [{"PRISM button": 13.0, "Reveal 15 s": 15.07}, {"the cover's symbol": 4.0, "PRISM button": 12.0, "Report": 14.07},
         {"AI-made": 9.5, "Suggested": 11.47}]   # when the film shows each press's effect (the log has when it was sent)
+# The voice read the phone's name as two stressed words; it is one word with the weight on its start (2026-12-08).
+SOUNDS = [("\u02c8a\u026a f\u02c8o\u028an", "\u02c8a\u026afo\u028an"),
+          ("\u02cca\u028a\u027e\u0259v k", "\u02c8a\u028at \u02cc\u028cv k")]   # the two words before the last one of the maker's line ran into one; each is now said whole
+# Music under the voice: the app's own Star Walk soundscape (CC0, docs/soundscape-credits.md), quiet, and quieter while the voice speaks.
+MUSIC = os.path.join(HERE, "..", "..", "..", "prototypes", "prism-veil-extension", "sounds", "star-walk.mp3"); MUSIC_LEVEL = 0.35; MUSIC_FIRST = 5.0
 KOKORO = os.path.expanduser("~/.prism/kokoro")   # kokoro-v1.0.onnx and voices-v1.0.bin (the kokoro-onnx project's release files)
 OPEN = ("PRISM by Entangled", "For Safari on iPhone", 2.6, "Meet PRISM, for Safari on your iPhone.")
 CLOSE = ("PRISM by Entangled", "Free on the App Store", 2.6, "PRISM is free, on the App Store.")
 # How a new person turns it on: a card after the store's, read out in one sentence.
 SETUP = ("Start in three steps", ["Get PRISM from the App Store", "In Safari, open Manage Extensions", "Turn on PRISM, and choose Always Allow"], 5.0,
-         "Getting started is quick. Get PRISM from the App Store. Then, in Safari, open Manage Extensions, and turn PRISM on. When Safari asks, choose Always Allow.")
+         "To start, get PRISM from the App Store. Then, in Safari, open Manage Extensions, and turn PRISM on. When Safari asks, choose Always Allow.")
 # The maker, last: the website's weave (weave-frames.mjs draws it from the website's own script), its name and its line.
 WEAVE = os.path.join(DEMO, "entangled-weave.mp4"); WEAVE_FROM = 0.5; WEAVE_Y = 470; MAKER_GROUND = (13, 13, 24)
 MAKER = ("ENTANGLED", "Making sense out of chaos.", "entangled.world", 8.6, "PRISM is the first app by Entangled... Making sense out of chaos... Visit us at entangled dot world, to see what's next.")
@@ -43,9 +49,9 @@ MAKER = ("ENTANGLED", "Making sense out of chaos.", "entangled.world", 8.6, "PRI
 # and (if given) how many times faster the film runs
 PARTS = [
     (0, 3.6, 9.6, 10.9, "Ads become art", "Nature, the cosmos, and classic art",
-     "PRISM takes the ads on the sites you read, and covers them with nature, the cosmos, or classic art. Every picture is in the public domain.", 0),
+     "PRISM takes the ads on the sites you read, and covers them with public domain images of nature, the cosmos, or classic art.", 0),
     (1, 0.4, 7.0, 7.9, "Peek under any cover", "Tap the symbol in its corner",
-     "Curious what's under a cover? Tap its symbol for a peek through the keyhole.", 0),
+     "To see what's under a cover, tap its symbol for a peek through the keyhole.", 0),
     (0, 11.1, 17.6, 19.4, "Reveal them all", "One tap on the PRISM button",
      "Or tap the PRISM button, to reveal every ad on the page.", 0),
     (1, 11.1, 16.6, 17.4, "Report a missed ad", "Tap Report, then tap the ad",
@@ -57,6 +63,17 @@ PARTS = [
     (0, 35.4, 42.0, 44.6, "Calm through video ads", "A cover and a countdown until your show is back",
      "And when your show cuts to an ad break, you get a calm view and a countdown until it's back.", 0),
 ]
+
+
+# The App Store's app preview (--preview): the opening card, three parts, the closing card.
+PREVIEW = (("PRISM by Entangled", "For Safari on iPhone", 2.0, "Meet PRISM, for Safari on your iPhone."),
+           [(0, 3.6, 8.6, 10.9, "Ads become art", "Nature, the cosmos, and classic art",
+             "PRISM covers the ads on the sites you read with public domain images of nature, the cosmos, or classic art.", 0),
+            (1, 2.4, 6.6, 7.9, "Peek under any cover", "Tap the symbol in its corner",
+             "Tap a cover's symbol for a peek through the keyhole.", 0),
+            (0, 35.4, 41.5, 44.6, "Calm through video ads", "A countdown until your show is back",
+             "And when your show cuts to an ad break, you get a calm view and a countdown until it's back.", 0)],
+           ("PRISM by Entangled", "Ads become art", 2.4, "PRISM. Ads become art."))
 
 
 def face(size, weight):
@@ -81,9 +98,9 @@ def fit(d, text, size, weight, floor):
 def plate(line, under, path):
     """The ground and the caption, with a clear round-cornered window where the film shows through."""
     im = ground(); d = ImageDraw.Draw(im)
-    d.text((W / 2, 112), line, font=fit(d, line, 80, 700, 40), fill=INK, anchor="mm")
-    d.rectangle([W / 2 - 48, 172, W / 2 + 48, 177], fill=AMBER)
-    d.text((W / 2, 226), under, font=fit(d, under, 40, 400, 24), fill=DIM, anchor="mm")
+    d.text((W / 2, 280), line, font=fit(d, line, 80, 700, 40), fill=INK, anchor="mm")
+    d.rectangle([W / 2 - 48, 340, W / 2 + 48, 345], fill=AMBER)
+    d.text((W / 2, 394), under, font=fit(d, under, 40, 400, 24), fill=DIM, anchor="mm")
     d.rounded_rectangle([X0 - EDGE, Y0 - EDGE, X0 + VW + EDGE, Y0 + VH + EDGE], radius=R + EDGE, fill=(46, 52, 62, 255))
     d.rounded_rectangle([X0, Y0, X0 + VW - 1, Y0 + VH - 1], radius=R, fill=(0, 0, 0, 0))
     im.save(path)
@@ -101,15 +118,33 @@ def card(line, under, path):
 
 
 def setup_card(path):
+    """The setup steps. With the two cut-outs of Safari's own address bar and menu in ../demo/setup (bar.png, menu.png: made from
+    a phone's pictures, the site's name blurred, kept out of the tree), step 2 shows where its button and its row are."""
     im = ground(); d = ImageDraw.Draw(im)
-    d.text((W / 2, 700), SETUP[0], font=face(84, 700), fill=INK, anchor="mm")
-    d.rectangle([W / 2 - 48, 766, W / 2 + 48, 771], fill=AMBER)
-    f = face(46, 400); num = face(46, 700); y = 900
+    bar_png = os.path.join(DEMO, "setup", "bar.png"); menu_png = os.path.join(DEMO, "setup", "menu.png")
+    shown = os.path.exists(bar_png) and os.path.exists(menu_png)
+    f = face(46, 400); num = face(46, 700)
     left = (W - max(d.textlength(t, font=f) for t in SETUP[1]) - 90) / 2
-    for i, t in enumerate(SETUP[1]):
+    y = 430 if shown else 700
+    d.text((W / 2, y), SETUP[0], font=face(84, 700), fill=INK, anchor="mm")
+    d.rectangle([W / 2 - 48, y + 66, W / 2 + 48, y + 71], fill=AMBER); y += 200
+
+    def step(i, y):
         d.ellipse([left, y - 34, left + 68, y + 34], outline=AMBER, width=4)
         d.text((left + 34, y + 2), str(i + 1), font=num, fill=AMBER, anchor="mm")
-        d.text((left + 90, y + 2), t, font=f, fill=INK, anchor="lm"); y += 130
+        d.text((left + 90, y + 2), SETUP[1][i], font=f, fill=INK, anchor="lm")
+    step(0, y); y += 130; step(1, y); y += 130
+    if shown:
+        bar = Image.open(bar_png).convert("RGBA"); bar = bar.resize((round(bar.width * 0.9), round(bar.height * 0.9)), Image.LANCZOS)
+        menu = Image.open(menu_png).convert("RGBA"); menu = menu.resize((round(menu.width * 0.9), round(menu.height * 0.9)), Image.LANCZOS)
+        bx = (W - bar.width) // 2; im.paste(bar, (bx, y - 50), bar)
+        d.ellipse([bx + 14, y - 50 + 6, bx + 14 + 116, y - 50 + bar.height - 6], outline=AMBER, width=7)   # the menu button, at the bar's left
+        y += bar.height - 10
+        mx = (W - menu.width) // 2; im.paste(menu, (mx, y), menu)
+        row = round(menu.height * 0.62)   # the last row of the cut-out is Manage Extensions
+        d.rounded_rectangle([mx + 40, y + row, mx + menu.width - 40, y + menu.height - 30], radius=30, outline=AMBER, width=7)
+        y += menu.height + 110
+    step(2, y)
     im.convert("RGB").save(path)
 
 
@@ -132,13 +167,35 @@ def ring(path):
 
 
 def speak(voice, speed, texts, tmp):
-    """Each line as a sound file in the voice; returns (path, seconds) for each. The voice runs on this PC."""
+    """Each line as a sound file in the voice; returns (path, seconds) for each. The voice runs on this PC. A line is said one
+    sentence at a time with a set pause between (longer where the text has three dots), so sentences never run together."""
+    import re
+    import numpy
     import soundfile
     from kokoro_onnx import Kokoro
     k = Kokoro(os.path.join(KOKORO, "kokoro-v1.0.onnx"), os.path.join(KOKORO, "voices-v1.0.bin")); out = []
     for i, text in enumerate(texts):
-        a, sr = k.create(text.replace("PRISM", "PRISM".capitalize()), voice=voice, speed=speed, lang="en-gb" if voice[0] == "b" else "en-us")
+        pace = speed
+        parts = []; sr = 24000
+        for sentence, stop in re.findall(r"(.+?)(\.\.\.|[.?!])(?:\s+|$)", text.replace("PRISM", "PRISM".capitalize())):
+            lang = "en-gb" if voice[0] == "b" else "en-us"
+            sounds = k.tokenizer.phonemize(sentence + ("." if stop == "..." else stop), lang)
+            for was, now in SOUNDS: sounds = sounds.replace(was, now)
+            a, sr = k.create(sounds, voice=voice, speed=pace, lang=lang, is_phonemes=True)
+            loud = numpy.flatnonzero(numpy.abs(a) > 0.01)   # the voice's own silence at the ends is cut, the pause is ours
+            if len(loud): a = a[max(0, loud[0] - int(0.03 * sr)): loud[-1] + int(0.08 * sr)]
+            parts += [a, numpy.zeros(int((0.75 if stop == "..." else 0.5) * sr), dtype=a.dtype)]
+        a = numpy.concatenate(parts[:-1])
         p = os.path.join(tmp, "say%d.wav" % i); soundfile.write(p, a, sr); out.append((p, len(a) / sr))
+    return out
+
+
+def own(folder, count):
+    """A person's own lines, already cut and cleaned: (path, seconds) for each."""
+    import soundfile
+    out = []
+    for i in range(count):
+        p = os.path.join(folder, "line%02d.wav" % i); out.append((p, soundfile.info(p).duration))
     return out
 
 
@@ -146,26 +203,34 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--voice", help="a Kokoro voice (af_heart, am_michael, bf_emma ...): the film is narrated; without it, silent")
     ap.add_argument("--speed", type=float, default=1.0)
+    ap.add_argument("--no-music", action="store_true", help="the voice alone, without the music under it")
+    ap.add_argument("--own", help="a folder of a person's own lines, line00.wav onward, in the film's order: used in place of a voice")
     ap.add_argument("--out", help="the file to write (in ../demo by default)")
+    ap.add_argument("--preview", action="store_true", help="the short cut for the App Store's app preview")
     ap.add_argument("--read-along", action="store_true", help="also write a copy to read the lines from: each line on the screen a second early, its words filling at the pace to say them, the voice quiet")
     o = ap.parse_args()
-    out = o.out or (OUT if not o.voice else OUT.replace(".mp4", "-%s.mp4" % o.voice))
+    global W, X0, OPEN, PARTS, CLOSE, MUSIC_FIRST
+    if o.preview:   # Apple's app preview: 886 x 1920, 30 seconds at most, the product in use and nothing about the store or the maker
+        W = 886; X0 = (W - VW) // 2; OPEN, PARTS, CLOSE = PREVIEW; MUSIC_FIRST = 0.6
+    rest = [] if o.preview else [SETUP[3], MAKER[4]]
+    out = o.out or (OUT.replace(".mp4", "-own.mp4") if o.own else OUT if not o.voice else OUT.replace(".mp4", "-%s.mp4" % o.voice))
     taps = []   # for each film, its presses: when the film shows the effect, and where
     for k, name in enumerate(["run-log.json", "run-log-2.json", "run-log-3.json"]):
         log = json.load(open(os.path.join(DEMO, name), encoding="utf-8"))
         seen = lambda what: next((v for key, v in SEEN[k].items() if what.startswith(key)), None)
         taps.append([(seen(t["what"]), t["x"], t["y"]) for t in log["taps"] if seen(t["what"]) is not None])
     tmp = tempfile.mkdtemp(prefix="prism-cut-")
-    said = speak(o.voice, o.speed, [OPEN[3]] + [p[6] for p in PARTS] + [CLOSE[3], SETUP[3], MAKER[4]], tmp) if o.voice else None
+    said = speak(o.voice, o.speed, [OPEN[3]] + [p[6] for p in PARTS] + [CLOSE[3]] + rest, tmp) if o.voice else own(o.own, len(PARTS) + 2 + len(rest)) if o.own else None
     need = lambda i: (FADE + LEAD + said[i][1] + TAIL + FADE) if said else 0   # a part is whole between its two fades
     # The film has a picture only where the page changed, so a seek lands on the wrong one: it is read whole, made 30 a second, then cut.
     inputs = ["-i", SRC, "-i", SRC2, "-i", SRC3]; scale = VW / PAGE_W; lengths = []; graph = []
     for k in (0, 1, 2):
         mine = [i for i, p in enumerate(PARTS) if p[0] == k]
-        graph.append("[%d:v]fps=30,split=%d%s" % (k, len(mine), "".join("[s%d]" % i for i in mine)))
+        if mine: graph.append("[%d:v]fps=30,split=%d%s" % (k, len(mine), "".join("[s%d]" % i for i in mine)))
     ring_png = os.path.join(tmp, "ring.png"); rs = ring(ring_png)
     first = os.path.join(tmp, "open.png"); card(OPEN[0], OPEN[1], first)
-    lengths.append(max(OPEN[2], need(0) - FADE))
+    lead = 0.5 if (o.no_music or not said) else MUSIC_FIRST   # the music alone first, on the opening card
+    lengths.append(max(OPEN[2], need(0) - FADE) + lead - 0.5)
     inputs += ["-loop", "1", "-t", "%.3f" % lengths[0], "-r", "30", "-i", first]
     graph.append("[3:v]fps=30,format=yuv420p,settb=1/30,setsar=1[p0]")
     n = 4   # the next input's number
@@ -192,14 +257,15 @@ def main():
     lengths.append(max(CLOSE[2], need(len(PARTS) + 1)))
     inputs += ["-loop", "1", "-t", "%.3f" % lengths[-1], "-r", "30", "-i", end]
     graph.append("[%d:v]fps=30,format=yuv420p,settb=1/30,setsar=1[p%d]" % (n, len(PARTS) + 1)); n += 1
-    su = os.path.join(tmp, "setup.png"); setup_card(su); lengths.append(max(SETUP[2], need(len(PARTS) + 2)))
-    inputs += ["-loop", "1", "-t", "%.3f" % lengths[-1], "-r", "30", "-i", su]
-    graph.append("[%d:v]fps=30,format=yuv420p,settb=1/30,setsar=1[p%d]" % (n, len(PARTS) + 2)); n += 1
-    mk = os.path.join(tmp, "maker.png"); maker_plate(mk); ml = max(MAKER[3], need(len(PARTS) + 3) + 0.6); lengths.append(ml)
-    inputs += ["-ss", str(WEAVE_FROM), "-i", WEAVE, "-loop", "1", "-t", "%.3f" % ml, "-i", mk]
-    graph.append("color=c=0x%02X%02X%02X:s=%dx%d:r=30:d=%.3f[mg]" % (MAKER_GROUND + (W, H, ml)))
-    graph.append("[%d:v]fps=30,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=%.3f[mw]" % (n, ml))
-    graph.append("[mg][mw]overlay=0:%d:shortest=1[mb];[mb][%d:v]overlay=0:0,format=yuv420p,settb=1/30,setsar=1[p%d]" % (WEAVE_Y, n + 1, len(PARTS) + 3)); n += 2
+    if not o.preview:
+        su = os.path.join(tmp, "setup.png"); setup_card(su); lengths.append(max(SETUP[2], need(len(PARTS) + 2)))
+        inputs += ["-loop", "1", "-t", "%.3f" % lengths[-1], "-r", "30", "-i", su]
+        graph.append("[%d:v]fps=30,format=yuv420p,settb=1/30,setsar=1[p%d]" % (n, len(PARTS) + 2)); n += 1
+        mk = os.path.join(tmp, "maker.png"); maker_plate(mk); ml = max(MAKER[3], need(len(PARTS) + 3) + 0.6); lengths.append(ml)
+        inputs += ["-ss", str(WEAVE_FROM), "-i", WEAVE, "-loop", "1", "-t", "%.3f" % ml, "-i", mk]
+        graph.append("color=c=0x%02X%02X%02X:s=%dx%d:r=30:d=%.3f[mg]" % (MAKER_GROUND + (W, H, ml)))
+        graph.append("[%d:v]fps=30,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=%.3f[mw]" % (n, ml))
+        graph.append("[mg][mw]overlay=0:%d:shortest=1[mb];[mb][%d:v]overlay=0:0,format=yuv420p,settb=1/30,setsar=1[p%d]" % (WEAVE_Y, n + 1, len(PARTS) + 3)); n += 2
     cur = "p0"; at = 0.0; starts = [0.0]
     for i in range(1, len(lengths)):   # each part fades into the next
         at += lengths[i - 1] - FADE; starts.append(at)
@@ -209,16 +275,23 @@ def main():
     if said:
         for i, (p, secs) in enumerate(said):
             inputs += ["-i", p]
-            t0 = starts[i] + (FADE + LEAD if i else 0.5) + (0.9 if i == len(said) - 1 else 0)
+            t0 = starts[i] + (FADE + LEAD if i else lead) + (0.9 if rest and i == len(said) - 1 else 0)
             graph.append("[%d:a]adelay=%d:all=1[a%d]" % (n + i, t0 * 1000, i))
             print("  %5.1f to %5.1f" % (t0, t0 + secs)); spoken.append((t0, secs))
-        graph.append("".join("[a%d]" % i for i in range(len(said))) + "amix=inputs=%d:normalize=0,loudnorm=I=-16:TP=-1.5,apad=whole_dur=%.3f[a]" % (len(said), total))
-        maps = ["-map", "[%s]" % cur, "-map", "[a]", "-c:a", "aac", "-b:a", "160k", "-ar", "48000"]
+        graph.append("".join("[a%d]" % i for i in range(len(said))) + "amix=inputs=%d:normalize=0,loudnorm=I=-16:TP=-1.5,apad=whole_dur=%.3f[%s]" % (len(said), total, "a" if o.no_music else "say"))
+        if not o.no_music:
+            inputs += ["-stream_loop", "-1", "-i", MUSIC]; m = n + len(said)
+            graph.append("[say]asplit[say1][say2]")
+            graph.append("[%d:a]aresample=48000,volume=%s,atrim=0:%.3f,afade=t=in:d=1.5,afade=t=out:st=%.3f:d=3[mu]" % (m, MUSIC_LEVEL, total, total - 3))
+            graph.append("[mu][say2]sidechaincompress=threshold=0.03:ratio=5:attack=120:release=900[duck]")
+            graph.append("[say1]aresample=48000[say3];[say3][duck]amix=inputs=2:normalize=0,alimiter=limit=0.9[a]")
+        maps = ["-map", "[%s]" % cur, "-map", "[a]", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "2"]
     cmd = ["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", ";".join(graph)] + maps + ["-t", "%.3f" % total,
            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart", out]
     subprocess.run(cmd, check=True)
     print(os.path.basename(out), "%.1f s" % total, "%.1f MB" % (os.path.getsize(out) / 1e6))
-    if o.read_along and said: read_along(out, [OPEN[3]] + [p[6] for p in PARTS] + [CLOSE[3], SETUP[3], MAKER[4]], spoken, tmp)
+    if o.read_along and said: read_along(out, [OPEN[3]] + [p[6] for p in PARTS] + [CLOSE[3]] + rest, spoken, tmp)
+    if o.preview and total > 30: print("too long for an app preview: %.1f s (30 at most)" % total)
 
 
 def read_along(film, texts, spoken, tmp):
