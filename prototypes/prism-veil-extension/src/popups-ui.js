@@ -224,7 +224,7 @@ h3+.srcrow{border-top:0}\
 .pill.marked{opacity:.8}\
 .pill.collapsed .mk{display:none}\
 @media (pointer:coarse){.pill{height:44px;padding:0 16px;border-radius:22px;font-size:15px;opacity:.9;background:rgba(20,23,28,.82);border-color:rgba(255,255,255,.3);box-shadow:0 2px 8px rgba(0,0,0,.45)}.pill.off{opacity:.8}.pill .x{width:46px;margin:0 -16px 0 -6px;border-radius:0 22px 22px 0}.pill.collapsed{width:44px;height:44px;border-radius:50%;opacity:.75}.pill .tri svg{width:26px;height:26px}.panel{bottom:66px}}\
-.scrim{position:fixed;inset:0;z-index:2147483646;background:transparent}.pvbar{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483647;width:min(360px,92vw);box-sizing:border-box;padding:10px 12px;border-radius:14px;background:#14171C;border:1px solid #2C333E;box-shadow:0 12px 40px rgba(0,0,0,.7)}.pvname{font:600 13px/1.3 'Segoe UI',-apple-system,Roboto,sans-serif;color:#E8ECF2;margin:0 0 8px;text-align:center}.pvacts{display:flex;gap:8px}.pvacts .btn{flex:1;padding:0 6px;height:34px}.panel{position:fixed;right:14px;bottom:52px;z-index:2147483647;width:min(400px,92vw);max-height:70vh;overflow:auto;padding:0;border-radius:14px;\
+.scrim{position:fixed;inset:0;z-index:2147483646;background:transparent}.panel,.qover{overscroll-behavior:contain}.pvbar{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483647;width:min(360px,92vw);box-sizing:border-box;padding:10px 12px;border-radius:14px;background:#14171C;border:1px solid #2C333E;box-shadow:0 12px 40px rgba(0,0,0,.7)}.pvname{font:600 13px/1.3 'Segoe UI',-apple-system,Roboto,sans-serif;color:#E8ECF2;margin:0 0 8px;text-align:center}.pvacts{display:flex;gap:8px}.pvacts .btn{flex:1;padding:0 6px;height:34px}.panel{position:fixed;right:14px;bottom:52px;z-index:2147483647;width:min(400px,92vw);max-height:70vh;overflow:auto;padding:0;border-radius:14px;\
 background:#14171C;color:#F2F4F7;border:1px solid #2C333E;box-shadow:0 18px 60px rgba(0,0,0,.5);font:13px/1.45 'Segoe UI Variable Text','Segoe UI',-apple-system,Roboto,sans-serif}\
 .panel h2{display:flex;align-items:center;gap:8px;margin:16px 0 4px;font-size:18px;line-height:1.2;font-weight:600}\
 .panel h2 span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\
@@ -542,6 +542,9 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     if (!panel) {
       panel = document.createElement("div"); panel.className = "panel"; panel.setAttribute("role", "dialog");
       panel.addEventListener("click", function (e) { e.stopPropagation(); });
+      panel.addEventListener("pointerdown", function () { panelPress(true); }, { passive: true });
+      ["pointerup", "pointercancel"].forEach(function (ty) { panel.addEventListener(ty, function () { panelPress(false); }, { passive: true }); });
+      panel.addEventListener("touchmove", function () { touchedAt = Date.now(); }, { passive: true });
       // A press off the open panel closes it and goes no further (2026-11-22, on an iPhone: the tap that closed the panel also
       // opened the link under it; the cover's panel had the same fault, B-498). A clear layer under the panel, over the whole
       // page and its frames, takes that press; the guard (popups-guard.js) takes it too where a page has put a layer of its own
@@ -572,6 +575,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
   function closePanel() {
     if (!panelOpen) return;
     panelOpen = false; if (pill) pill.classList.remove("on"); armSmall();
+    pressOn = false; drawLater = false;
     if (pvBar) { previewBarOff(); try { PV.inpagePreviewEnd(); } catch (e) {} } if (panel) panel.remove(); panel = null;
     // the clear layer stays to the end of a press that is still going on (B-626): the finger that closed the panel lifts on it
     if (scrim) { if (PV.pressShield) PV.pressShield(scrim); else scrim.remove(); } scrim = null;
@@ -612,6 +616,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
   var scrollFrom = { x: 0, y: 0 };
   function scrollAway(e) {
     if (e.target !== document && e.target !== document.documentElement && e.target !== document.body) return;
+    if (pressOn || Date.now() - touchedAt < 1000) { scrollFrom = { x: scrollX, y: scrollY }; return; }   // a finger on the panel moved it
     if (Math.abs(scrollY - scrollFrom.y) > 40 || Math.abs(scrollX - scrollFrom.x) > 40) closePanel();
   }
 
@@ -794,13 +799,30 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
       return r;
     });
   }
+  // A menu item that closed the panel or missed (2026-12-09, seen on an iPhone: a tap on a row low in the All sites list closed the
+  // panel, and the same tap worked a moment later). Three things moved the menu under a finger, each fixed here:
+  // - the panel is drawn again whenever the page reports something (a popup stopped, a cover's picture, a setting), and drawing it
+  //   again emptied it first, so its scroll went back to the top: the row under the finger changed. The scroll is kept now, and a
+  //   drawing the page asks for while a finger is on the panel waits until the finger is up;
+  // - the panel's own scroll ran on into the page's at its end (iOS), and a page moved 40 px closes the panel: overscroll stays in
+  //   the panel now, and a page scroll in the second after a touch on the panel closes nothing.
+  var pressOn = false, drawLater = false, touchedAt = 0;
+  function panelPress(on) {
+    pressOn = on; touchedAt = Date.now();
+    if (!on && drawLater) { drawLater = false; setTimeout(function () { if (panelOpen && !pressOn) renderPanel(); }, 350); }
+  }
   function renderPanel() {
     if (!panel) return;
+    if (pressOn) { drawLater = true; return; }
+    drawLater = false;
+    var at = view + "/" + tab + "/" + sub, keep = panel.__drawnAs === at ? panel.scrollTop : 0;
+    panel.__drawnAs = at;
     panel.textContent = "";
     panel.className = "panel " + (view === "menu" ? "qsheet" : "qbarwrap");
     panel.setAttribute("aria-label", view === "menu" ? "PRISM menu" : "PRISM quick bar");
     if (view === "menu") renderMenu(); else renderBar();
     placePanel();
+    if (keep) panel.scrollTop = keep;
   }
   // ---- the bar
   function renderBar() {

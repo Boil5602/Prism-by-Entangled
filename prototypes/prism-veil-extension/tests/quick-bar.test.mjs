@@ -129,6 +129,28 @@ describe("the quick bar and the menu", () => {
     expect(p.PV.veilOff()).toBe(false);
   });
 
+  // 2026-12-09, an iPhone: a tap on a row low in the All sites list closed the menu, and the same tap worked a moment later
+  it("keeps the menu still under a finger: its scroll survives a redraw, a redraw waits for the finger, the page's scroll then closes nothing", async () => {
+    const p = load("news.example"); await p.pass(0);
+    p.press(".pill"); await p.pass(0);
+    p.press('[data-q="more"]');
+    p.press(p.all(".qtabs button")[1]);
+    const panel = p.$(".panel");
+    panel.scrollTop = 120;
+    let set = 120; Object.defineProperty(panel, "scrollTop", { configurable: true, get: () => set, set: (v) => { set = v; } });
+    p.block("https://ads.example/pop");                                    // the page reports something: the panel is drawn again
+    expect(set).toBe(120);                                                 // its scroll is kept
+    const before = p.$(".qrow");
+    panel.dispatchEvent(new Event("pointerdown"));
+    p.block("https://ads.example/pop2");
+    expect(p.$(".qrow")).toBe(before);                                     // not drawn while the finger is down
+    window.scrollY = 300; document.dispatchEvent(new Event("scroll"));       // the panel's scroll ran on into the page's
+    panel.dispatchEvent(new Event("pointerup"));
+    expect(p.$(".panel")).toBe(panel);                                     // still open
+    await p.pass(400);
+    expect(p.$(".qrow")).not.toBe(before);                                 // drawn once the finger is up
+    window.scrollY = 0;
+  });
   it("opens the menu from More: two tabs, the site's rows, the seven groups for all sites, and a page a tap in that writes its setting", async () => {
     const p = load("news.example"); await p.pass(0);
     p.press(".pill"); await p.pass(0);

@@ -115,6 +115,9 @@ app record exists: **PRISM by Entangled**, bundle ID `world.entangled.prism.exte
 5. Say when the build shows in TestFlight. The owner adds testers and installs on the iPhone.
 6. The Mac session publishes the Safari app on its own, start to end (2026-11-22): merge, version, build, archive, upload,
    and the TestFlight steps it can reach. The Windows session does not upload Safari builds.
+   Since 2026-12-09 the Windows session reaches this Mac by SSH and may build and upload too (0.9.135 (1) was): it works in
+   `~/prism-pc`, never in `~/prism`, archives unsigned and exports with the key as in step 4. Before either session uploads, it
+   reads App Store Connect's builds for the version, so the two never send the same build number.
 
 How the first upload went (0.9.48 (1), 2026-11-21):
 
