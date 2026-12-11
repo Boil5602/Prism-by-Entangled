@@ -134,6 +134,35 @@ describe("player families", () => {
     expect(PV.playerFamily()).toBe("THEOplayer");
     expect(PV.__adSourceNow() && PV.__adSourceNow().family).toBe("THEOplayer");
   });
+  it("MSN: the Video.js player three shadow roots down is found, and ad-shown on its wrapper is the ad (B-676)", () => {
+    const PV = loadVeil({ host: "www.msn.com" }); PV.pickArt = () => ""; PV.noMemo = true;
+    document.body.innerHTML = `<cp-article></cp-article>`;
+    const box = () => ({ left: 0, top: 200, width: 688, height: 387, right: 688, bottom: 587 });
+    const a = document.querySelector("cp-article").attachShadow({ mode: "open" });
+    a.innerHTML = `<div class="article-video-slot"><video-card></video-card></div>`;
+    const b = a.querySelector("video-card").attachShadow({ mode: "open" });
+    b.innerHTML = `<div class="video-wrapper"><content-video-player></content-video-player></div>`;
+    const c = b.querySelector("content-video-player").attachShadow({ mode: "open" });
+    c.innerHTML = `<div class="content-video-container"><div id="vjs_video_3" class="video-js vjs-msn"><video></video><div id="ad_iframe_container"><iframe id="ad_iframe"></iframe></div></div></div>`;
+    const root = c.querySelector(".video-js"), v = c.querySelector("video"), wrap = c.querySelector(".content-video-container");
+    for (const el of [root, v, wrap]) el.getBoundingClientRect = box;
+    expect(PV.playerFamily()).toBe(null);   // the page-wide look does not reach it
+    const row = PV.SSAI_AD_SOURCES.find((r) => r.source === "MSN video player");
+    expect(PV.__rowContainer(row)).toBe(root);
+    expect(PV.mainVideo()).toBe(v);
+    expect(PV.__adSourceNow()).toBe(null);   // the show plays: no cover
+    wrap.classList.add("ad-shown");
+    expect(PV.__adSourceNow()).toBe(row);
+    expect(PV.__veilBox(row, v)).toBe(root);
+    wrap.classList.remove("ad-shown");
+    expect(PV.__adSourceNow()).toBe(null);
+    // the ad's first seconds: the ad frame's box takes the player's size before ad-shown is set
+    const adBox = c.querySelector("#ad_iframe_container");
+    adBox.getBoundingClientRect = box;
+    expect(PV.__adSourceNow()).toBe(row);
+    adBox.getBoundingClientRect = () => ({ left: 0, top: 200, width: 0, height: 0, right: 0, bottom: 200 });
+    expect(PV.__adSourceNow()).toBe(null);
+  });
   it("no fingerprint: no family, generic row owns the player", () => {
     const PV = loadVeil({ host: "aether.ist" }); PV.pickArt = () => "";
     document.body.innerHTML = `<div><video style="width:1881px;height:859px"></video></div>`;

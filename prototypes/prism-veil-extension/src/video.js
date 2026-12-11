@@ -490,8 +490,50 @@
         if (!count) { var cp = cont.querySelector(".ad-info-manager-copy"); var m = cp && (cp.textContent || "").match(/(\d+)\s*of\s*(\d+)/i); if (m) count = m[1] + " of " + m[2]; }
         return { count: count, remaining: rem >= 0 ? rem : null };
       }
+    },
+    {
+      // MSN's article video (B-676, 2026-12-10, a report from an MSN article in Edge on a PC: a video ad played bare, with its
+      // Skip button). The player is Video.js (.video-js.vjs-msn) but it sits three shadow roots down (cp-article > video-card >
+      // content-video-player), where the page-wide look for a player family never reaches. The ad plays in the player's own
+      // #ad_iframe (Bing's ad SDK, adsdk.bing.net, which no hook reads); while it plays, the player's wrapper
+      // .content-video-container has the class ad-shown. Read on the live page (2026-12-10, Edge, sound off): the ad frame's box
+      // #ad_iframe_container is in the player all the time, with no size while the show plays; it takes the player's size when the
+      // ad comes, about 4 s before the show pauses and ad-shown is set, and has no size again when the ad ends and the show plays
+      // on. The signal is that box at a size, the class ad-shown, or Video.js's own vjs-ad-playing on the root.
+      source: "MSN video player",
+      host: /(^|\.)msn\.com$/i,
+      container: "(the .video-js inside MSN's shadow roots)",
+      find: function () { return msnPlayer(); },
+      adNow: function () {
+        var c = msnPlayer(); if (!c) return false;
+        var w = c.closest(".content-video-container"), f = c.querySelector("#ad_iframe_container");
+        return !!((w && w.classList.contains("ad-shown")) || (f && adElVisible(f)) || /(^|\s)vjs-ad-(playing|loading)(\s|$)/.test(c.className + ""));
+      },
+      authoritative: true,
+      displayWins: true,
+      resumeVia: "control",
+      adInfo: function (cont) {
+        var rem = regionClock(cont, { top: 0, left: 0, width: 1, height: 1 });
+        return { count: adCountText(cont), remaining: rem >= 0 ? rem : null };
+      }
     }
   ];
+  // The MSN player: looked for through the open shadow roots at most every 1.5 s, and kept while it is in the page.
+  var msnAt = 0, msnEl = null;
+  function msnPlayer() {
+    if (!PV.noMemo) {
+      if (msnEl && msnEl.isConnected) return msnEl;
+      if (Date.now() - msnAt < 1500) return null;
+    }
+    msnAt = Date.now(); msnEl = null;
+    var roots; try { roots = PV.collectRoots(); } catch (e) { return null; }
+    var best = null, ba = 0;
+    for (var i = 0; i < roots.length; i++) {
+      var all; try { all = roots[i].querySelectorAll(".video-js"); } catch (e2) { continue; }
+      for (var j = 0; j < all.length; j++) { var r = all[j].getBoundingClientRect(), a = r.width * r.height; if (a > ba) { ba = a; best = all[j]; } }
+    }
+    msnEl = best; return best;
+  }
 
   // GENERIC PLAYER - the last row, for every video service not listed above.
   // Its container is the main video's player root (resolved on the fly). Ad
@@ -654,10 +696,11 @@
   function rowContainer(s) {
     if (!s) return null;
     if (s.family) return familyContainer(s);
+    if (s.find) { var fc = null; try { fc = s.find(); } catch (eF) {} return fc; }
     if (!s.generic) return document.querySelector(s.container);
     var v = PV.mainVideo(); if (!v || !genericPlayer(v)) return null;
     // a listed row already owns this player? then the generic row stays out
-    for (var i = 0; i < SSAI_AD_SOURCES.length; i++) { var r = SSAI_AD_SOURCES[i]; if (r.generic || !srcHere(r)) continue; var c = r.family ? familyContainer(r) : document.querySelector(r.container); if (c && (c === v || c.contains(v))) return null; }
+    for (var i = 0; i < SSAI_AD_SOURCES.length; i++) { var r = SSAI_AD_SOURCES[i]; if (r.generic || !srcHere(r)) continue; var c = rowContainer(r); if (c && (c === v || c.contains(v))) return null; }
     return controlRoot(v);
   }
   // A family's container: pages embed several players (a hero plus thumbnails)
@@ -712,7 +755,7 @@
     PV.mainVideo = function () {
       for (var i = 0; i < SSAI_AD_SOURCES.length; i++) {
         var s = SSAI_AD_SOURCES[i]; if (s.generic || !srcHere(s)) continue;   // listed rows only: the generic row derives FROM the main video
-        var cont = document.querySelector(s.container); if (!cont) continue;
+        var cont = s.find ? rowContainer(s) : document.querySelector(s.container); if (!cont) continue;
         var vs = cont.querySelectorAll("video"), best = null, bestA = -1;
         for (var j = 0; j < vs.length; j++) { var r = vs[j].getBoundingClientRect(), a = r.width * r.height; if (a > bestA) { bestA = a; best = vs[j]; } }
         if (best) return best;
@@ -1794,7 +1837,7 @@
     if (!box) return document.body;
     try {
       // listed rows only here - the generic row's container is derived FROM controlRoot (no recursion)
-      var cont = null; for (var ri = 0; ri < SSAI_AD_SOURCES.length && !cont; ri++) { var rr = SSAI_AD_SOURCES[ri]; if (!rr.generic && srcHere(rr)) cont = document.querySelector(rr.container); }
+      var cont = null; for (var ri = 0; ri < SSAI_AD_SOURCES.length && !cont; ri++) { var rr = SSAI_AD_SOURCES[ri]; if (!rr.generic && srcHere(rr)) cont = rr.find ? rowContainer(rr) : document.querySelector(rr.container); }
       if (cont && (cont === box || cont.contains(box))) return cont;
     } catch (e) {}
     var n = box, best = null, d = 0;
@@ -1963,6 +2006,8 @@
     // sliver at the top of the viewport (screenshot 2026-08-29).
     if (!src) src = activeAdSource();
     if (src && src.veilTarget) { var t = document.querySelector(src.veilTarget); if (t) return t; }
+    // a row whose player is found in shadow roots (MSN): the cover is sized to that player, not to the video, which an ad hides
+    if (src && src.find) { var ft = rowContainer(src); if (ft) return ft; }
     return v;
   }
   // The rect to paint the cover at. The registry veilTarget (e.g. Hulu's
@@ -2002,6 +2047,7 @@
     return { left: 0, top: 0, width: innerWidth, height: innerHeight };
   }
   PV.__coverRect = coverRect;   // for the tests
+  PV.__veilBox = veilBox;   // tests: what the cover is sized to
   /** Size the cover to the player. withSkip cuts the Skip hole (ad mode only). */
   // The FULLSCREEN top layer paints only the fullscreen element's subtree
   // (Hulu fullscreen: veil missing, 2026-08-29). While an element is
@@ -2995,7 +3041,7 @@
   var contObs = new MutationObserver(function () { evalNow("class"); }), observed = null;
   function attachContainer() {
     var cont = null;
-    for (var i = 0; i < SSAI_AD_SOURCES.length && !cont; i++) { var s = SSAI_AD_SOURCES[i]; if (!s.generic && srcHere(s)) cont = document.querySelector(s.container); }   // listed rows only: the generic row derives from THIS
+    for (var i = 0; i < SSAI_AD_SOURCES.length && !cont; i++) { var s = SSAI_AD_SOURCES[i]; if (!s.generic && srcHere(s)) cont = s.find ? rowContainer(s) : document.querySelector(s.container); }   // listed rows only: the generic row derives from THIS
     if (cont === observed) return;
     try { contObs.disconnect(); } catch (e) {}
     observed = cont;

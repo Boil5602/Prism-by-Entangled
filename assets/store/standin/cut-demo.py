@@ -73,7 +73,7 @@ PREVIEW = (("PRISM by Entangled", "For Safari on iPhone", 2.0, "Meet PRISM, for 
              "Tap a cover's symbol for a peek through the keyhole.", 0),
             (0, 35.4, 41.5, 44.6, "Calm through video ads", "A countdown until your show is back",
              "And when your show cuts to an ad break, you get a calm view and a countdown until it's back.", 0)],
-           ("PRISM by Entangled", "Ads become art", 2.4, "PRISM. Ads become art."))
+           ("PRISM by Entangled", "Ads become art", 2.4, "PRISM by Entangled, where ads become art."))   # one sentence, at the opening line's pace: PRISM said alone was drawn out, two short sentences sounded stiff; the maker named (2026-12-10)
 
 
 def face(size, weight):
@@ -211,7 +211,7 @@ def main():
     o = ap.parse_args()
     global W, X0, OPEN, PARTS, CLOSE, MUSIC_FIRST
     if o.preview:   # Apple's app preview: 886 x 1920, 30 seconds at most, the product in use and nothing about the store or the maker
-        W = 886; X0 = (W - VW) // 2; OPEN, PARTS, CLOSE = PREVIEW; MUSIC_FIRST = 0.6
+        W = 886; X0 = (W - VW) // 2; OPEN, PARTS, CLOSE = PREVIEW; MUSIC_FIRST = 3.2   # the time left under 30 s is music before the voice (2026-12-10)
     rest = [] if o.preview else [SETUP[3], MAKER[4]]
     out = o.out or (OUT.replace(".mp4", "-own.mp4") if o.own else OUT if not o.voice else OUT.replace(".mp4", "-%s.mp4" % o.voice))
     taps = []   # for each film, its presses: when the film shows the effect, and where
