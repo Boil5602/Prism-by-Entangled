@@ -77,6 +77,8 @@ const builds = (await call("GET", `/v1/builds?filter[app]=${APP}&filter[preRelea
 for (const b of builds) console.log(`build: ${want} (${b.attributes.version}), ${b.attributes.processingState}, uploaded ${b.attributes.uploadedDate}, export answer ${b.attributes.usesNonExemptEncryption === null ? "none" : "given"}`);
 if (!builds.length) console.log(`build: none of version ${want} yet`);
 if (flag("--status")) process.exit(0);
+// --next-build: the build number the next upload of this version takes (the nightly TestFlight build asks, 2026-12-10)
+if (flag("--next-build")) { const top = Math.max(0, ...builds.map((b) => parseInt(b.attributes.version, 10) || 0)); console.log(`next-build: ${top + 1}`); process.exit(0); }
 
 // ---- the checks
 const live = versions.find((v) => v.attributes.versionString === want && !/PREPARE_FOR_SUBMISSION|REJECTED|DEVELOPER_REJECTED|METADATA_REJECTED|INVALID_BINARY/.test(v.attributes.appStoreState));

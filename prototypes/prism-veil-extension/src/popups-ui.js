@@ -106,7 +106,7 @@
       var r = null;
       try { var t0 = (e.composedPath && e.composedPath()[0]) || e.target; if (window.__prismPress) r = window.__prismPress.read(t0, href); } catch (x) {}
       gesture = { url: href, names: r ? r.names : "", bare: !!(r && r.bare), at: Date.now() };
-      if (ev !== "auxclick" && e.button !== 2) menuPick = null;   // a new press on the page: the menu is gone and its link with it
+      if (ev !== "auxclick" && e.button !== 2) { menuPick = null; menuWords = null; }   // a new press on the page: the menu is gone, its link and its words with it
     }, true);
   });
   // current for 1.5 s, and for as long as the browser itself still holds the press as active (5.5 s at most), as in the hook
@@ -131,6 +131,35 @@
     var now = ""; try { now = m.a.href; } catch (x) {}   // a page may rewrite the link after the menu opened (a click tracker)
     if (!sameAddress(url, m.url) && !sameAddress(url, now)) return false;
     menuPick = null; return true;
+  }
+  // Words searched for from the browser's own menu (select text, right-click, "Search Google for ..."; B-678, 2026-12-21, a report
+  // from Safari and Firefox: the search tab closed as it opened). The browser opens that tab with this page as its opener, and the
+  // page saw no press on a link. The words selected when the person's own right-click opened the menu are kept as the link is: until
+  // their next press on the page, for two minutes at most, for one open. A tab whose address has those words as one whole value of
+  // its query is the person's search, with any search engine. A browser may cut a long selection short, so a value of 32 characters
+  // or more that starts the selection counts too. A menu event a script made is not the person's, and a selection a script sets
+  // after the menu opened is not read.
+  var menuWords = null;
+  function wordsNow() {
+    var s = "";
+    try { s = String(getSelection() || ""); } catch (x) {}
+    if (!s) { try { var el = document.activeElement; if (el && typeof el.selectionStart === "number" && el.selectionEnd > el.selectionStart) s = String(el.value || "").slice(el.selectionStart, el.selectionEnd); } catch (x) {} }
+    return s;
+  }
+  function plainWords(s) { return String(s || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+  addEventListener("contextmenu", function (e) {
+    var w = e.isTrusted === true ? plainWords(wordsNow()) : "";
+    menuWords = w ? { text: w, at: Date.now() } : null;
+  }, true);
+  function searchAsk(url) {
+    var m = menuWords; if (!m || Date.now() - m.at > MENU_MS) { menuWords = null; return false; }
+    var vals = [];
+    try { new URL(url).searchParams.forEach(function (v) { vals.push(v); }); } catch (x) { return false; }
+    for (var i = 0; i < vals.length; i++) {
+      var v = plainWords(vals[i]);
+      if (v && (v === m.text || (v.length >= 32 && m.text.indexOf(v) === 0))) { menuWords = null; return true; }
+    }
+    return false;
   }
 
   // ---- events from the hook -------------------------------------------------
@@ -648,7 +677,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     ".panel.qbarwrap{background:none;border:0;box-shadow:none;overflow:visible;max-height:none;width:auto;max-width:calc(100vw - 28px);border-radius:0}",
     // one height for every page of the menu (2026-11-25, asked for: the sheet changed its height with each page). It is the
     // height of the All sites tab; a longer page scrolls inside it.
-    ".panel.qsheet{width:min(390px,calc(100vw - 28px));height:510px;max-height:80vh;border-radius:16px}",
+    ".panel.qsheet{width:min(390px,calc(100vw - 28px));height:560px;max-height:80vh;border-radius:16px}",
     ".qbody{padding:14px 14px 4px}",
     "button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:left}",
     "button:focus-visible{outline:2px solid #F0A83C;outline-offset:2px}",
@@ -697,7 +726,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     ".qnote{color:#8F99A6;font-size:13px;margin:-4px 6px 10px}",
     ".qrow.tall{min-height:76px}.qglow{flex:none;display:flex;align-items:center;gap:22px;padding:14px 16px 14px 8px;color:#8F99A6;font-size:14px}",
     ".qring{display:block;width:54px;height:26px;border-radius:8px;border:2px solid #F0A83C;box-sizing:content-box}",
-    "@media (pointer:coarse){.pill.on{visibility:hidden}.panel.qbarwrap{left:14px;right:14px;width:auto;max-width:none}.panel.qsheet{left:0;right:0;width:auto;height:calc(524px + env(safe-area-inset-bottom,0px));max-height:82vh;border-radius:22px 22px 0 0;border-bottom:0}.qbody{padding:16px 16px calc(14px + env(safe-area-inset-bottom,0px))}}"
+    "@media (pointer:coarse){.pill.on{visibility:hidden}.panel.qbarwrap{left:14px;right:14px;width:auto;max-width:none}.panel.qsheet{left:0;right:0;width:auto;height:calc(574px + env(safe-area-inset-bottom,0px));max-height:82vh;border-radius:22px 22px 0 0;border-bottom:0}.qbody{padding:16px 16px calc(14px + env(safe-area-inset-bottom,0px))}}"
   ].join("");
   var IC = {
     eye: "p:M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z|c:12,12,3",
@@ -716,6 +745,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     sync: "p:M20 12a8 8 0 01-14 5.3M4 12a8 8 0 0114-5.3|p:M18 3v4h-4M6 21v-4h4",
     sun: "c:12,12,4|p:M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7",
     zoom: "r:3,5,18,14,2|r:12,11,7,6,1", clock: "c:12,12,8.5|p:M12 7.5V12l3 2", doc: "p:M7 3h7l4 4v14H7z|p:M10 12h5M10 16h5",
+    share: "p:M12 3v12M8 7l4-4 4 4|p:M8 10H5v11h14V10h-3",
     x: "p:M6 6l12 12M18 6L6 18", scan: "p:M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3|c:12,12,3", undo: "p:M4 9h10a5 5 0 010 10H9|p:M8 5L4 9l4 4"
   };
   function ico(name) {
@@ -909,7 +939,19 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     add(b, add(el("div", "qstat"), el("b", null, covered()), " of ads covered"));
     var go = function (icon, label, name) { return qrow(icon, label, [], function () { goTo(name); }); };
     add(b, qlist([go("video", "Video ads", "video"), go("tv", "Live TV", "livetv"), go("feed", "Feeds", "feeds"), go("shield", "Source ratings", "ratings"),
-      go("pic", "Pictures", "pics"), go("win", "Popups", "popsall"), go("more", "More", "more")]));
+      go("pic", "Pictures", "pics"), go("win", "Popups", "popsall"), go("more", "More", "more"),
+      qrow("share", "Share PRISM", [shareNote, qmini("Share", sharePrism)])]));
+  }
+  // Share PRISM (2026-12-11, asked for a way to pass PRISM on): the page that links every store, so the friend picks their own
+  // browser. A phone or tablet opens its share sheet; a PC copies the link (the Windows share box is no help there).
+  var SHARE_URL = "https://entangled.world/prism/extensions", shareNote = "";
+  function sharePrism() {
+    var said = function (t) { shareNote = t; if (panelOpen && !sub && tab === "all") renderPanel(); };
+    var copy = function () { try { navigator.clipboard.writeText(SHARE_URL).then(function () { said("Link copied"); }, function () { said("Could not copy"); }); } catch (e) { said("Could not copy"); } };
+    if (touchy && navigator.share) {
+      try { navigator.share({ title: "PRISM by Entangled", url: SHARE_URL }).then(function () { said(""); }, function (e) { if (!e || e.name !== "AbortError") copy(); }); return; } catch (e) {}
+    }
+    copy();
   }
   // Button glow: the ring itself as the sample, and a press on it changes it (2026-11-25, asked for in place of two buttons)
   function glowRow() {
@@ -1159,6 +1201,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
         // (Laundering via window.open is still caught by the in-page hook.)
         if (g && g.url) { sendResponse({ action: "allow", reason: "you clicked a link" }); return true; }
         if (menuAsk(String(msg.url || ""))) { sendResponse({ action: "allow", reason: "you opened the link from its menu" }); return true; }
+        if (searchAsk(String(msg.url || ""))) { sendResponse({ action: "allow", reason: "you searched for the selected words" }); return true; }
         var attempt = { site: site, url: String(msg.url || "") };
         if (g) attempt.gesture = g;
         var decision; try { decision = policy.evaluate(attempt); } catch (e) { decision = { action: "intercept", reason: "policy error" }; }

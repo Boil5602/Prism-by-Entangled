@@ -3,6 +3,10 @@
 One entry a version, the newest first. `scripts/release/prepare-extension.py` writes an entry and every store's step reads it
 (`scripts/release/release_notes.py`). The text is public: the Firefox listing and the App Store show it.
 
+## 0.9.138
+
+A search for selected text from the right-click menu no longer closes as a popup. The menu's All sites tab has a new Share PRISM row.
+
 ## 0.9.137
 
 On MSN, the video ad before an article's video is now covered, its Skip button too.

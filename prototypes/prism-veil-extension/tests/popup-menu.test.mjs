@@ -30,14 +30,15 @@ function load() {
   };
   const ctx = vm.createContext(sandbox);
   vm.runInContext("var window = this, top = this;", ctx);
-  const api = { reading: null };
+  const api = { reading: null, selected: "" };
+  sandbox.getSelection = () => api.selected || "";
   sandbox.__prismPress = { read: () => api.reading || { names: "", bare: false, plain: false } };
   vm.runInContext(read("core-popups-iso.js"), ctx);
   vm.runInContext(read("popups-ui.js"), ctx);
   const link = (href) => ({ href, matches: (s) => s === "a[href]", closest: () => null });
   const fire = (type, a, more) => (listeners[type] || []).forEach((fn) => fn(Object.assign({ type, target: a || { closest: () => null }, composedPath: () => (a ? [a] : []), button: 0 }, more || {})));
   const ask = (url) => { let out; onMessage.forEach((fn) => fn({ type: "prism-popup-evaluate", url, tabId: 5 }, {}, (d) => { out = d; })); return out; };
-  const rightClick = (a) => { fire("pointerdown", a, { button: 2 }); fire("mousedown", a, { button: 2 }); fire("contextmenu", a, { button: 2 }); };
+  const rightClick = (a) => { fire("pointerdown", a, { button: 2 }); fire("mousedown", a, { button: 2 }); fire("contextmenu", a, { button: 2, isTrusted: true }); };
   return Object.assign(api, { link, fire, ask, rightClick, wait: (ms) => { now += ms; } });
 }
 
@@ -99,5 +100,36 @@ describe("a link opened from the browser's own menu", () => {
     a.href = "https://news.example/out?to=other.example%2Fstory";
     p.wait(5000);
     expect(p.ask("https://news.example/out?to=other.example%2Fstory").action).toBe("allow");
+  });
+  it("a search for the words selected at the right-click opens, with any search engine, once, and nothing else does (B-678)", () => {
+    const p = load();
+    const pick = (words) => { p.selected = words; p.rightClick(null); p.wait(20000); };
+    pick("  Quillhaven  Courier ");
+    expect(p.ask("https://ads.example/pop?id=77").action).toBe("intercept");
+    expect(p.ask("https://ads.example/pop?q=Quillhaven+Courier+deals").action).toBe("intercept");
+    expect(p.ask("https://www.google.com/search?q=Quillhaven+Courier&client=firefox")).toEqual({ action: "allow", reason: "you searched for the selected words" });
+    expect(p.ask("https://www.google.com/search?q=Quillhaven+Courier").action).toBe("intercept");   // one open
+    pick("Quillhaven Courier");
+    expect(p.ask("https://duckduckgo.com/?q=quillhaven%20courier").action).toBe("allow");
+    // a long selection the browser cut short
+    pick("the quick brown fox jumps over the lazy dog and runs on");
+    expect(p.ask("https://www.google.com/search?q=the+quick").action).toBe("intercept");
+    expect(p.ask("https://www.google.com/search?q=the+quick+brown+fox+jumps+over+the+lazy").action).toBe("allow");
+  });
+  it("needs the person's own menu: a selection alone, a menu event a script made, a later press and two minutes all end it (B-678)", () => {
+    const p = load();
+    const url = "https://www.google.com/search?q=Quillhaven+Courier";
+    p.selected = "Quillhaven Courier";
+    p.wait(20000);
+    expect(p.ask(url).action).toBe("intercept");
+    p.fire("contextmenu", null, { button: 2, isTrusted: false });
+    expect(p.ask(url).action).toBe("intercept");
+    p.rightClick(null); p.wait(5000); p.fire("pointerdown", null); p.wait(5000);
+    expect(p.ask(url).action).toBe("intercept");
+    p.rightClick(null); p.wait(121000);
+    expect(p.ask(url).action).toBe("intercept");
+    // words a script selects after the menu opened are not the search
+    p.selected = "first words"; p.rightClick(null); p.selected = "Quillhaven Courier"; p.wait(5000);
+    expect(p.ask(url).action).toBe("intercept");
   });
 });

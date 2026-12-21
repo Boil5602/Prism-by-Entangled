@@ -151,7 +151,7 @@ describe("the quick bar and the menu", () => {
     expect(p.$(".qrow")).not.toBe(before);                                 // drawn once the finger is up
     window.scrollY = 0;
   });
-  it("opens the menu from More: two tabs, the site's rows, the seven groups for all sites, and a page a tap in that writes its setting", async () => {
+  it("opens the menu from More: two tabs, the site's rows, the seven groups and Share PRISM for all sites, and a page a tap in that writes its setting", async () => {
     const p = load("news.example"); await p.pass(0);
     p.press(".pill"); await p.pass(0);
     p.press('[data-q="more"]');
@@ -159,13 +159,13 @@ describe("the quick bar and the menu", () => {
     expect(p.$(".qhead b").textContent).toBe("news.example");
     expect(p.rows()).toEqual(["Popups", "PRISM button"]);
     p.press(p.all(".qtabs button")[1]);
-    expect(p.rows()).toEqual(["Video ads", "Live TV", "Feeds", "Source ratings", "Pictures", "Popups", "More"]);
+    expect(p.rows()).toEqual(["Video ads", "Live TV", "Feeds", "Source ratings", "Pictures", "Popups", "More", "Share PRISM"]);
     p.press(p.all(".qrow.go")[0]);
     expect(p.$(".qhead b").textContent).toBe("Video ads");
     p.press(p.all(".qseg")[0].querySelectorAll("button")[1]);
     expect(p.PV.uiPrefs.breakLook).toBe("mute");
     p.press(".qback");
-    expect(p.rows().length).toBe(7);
+    expect(p.rows().length).toBe(8);
     p.press(p.all(".qrow.go")[6]);
     expect(p.rows()).toEqual(["Small view", "Button glow", "Rule updates", "Ads covered", "Log"]);
     // the glow's sample is the control: a press changes it in place
