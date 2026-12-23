@@ -490,6 +490,28 @@ describe("in-page pops", () => {
     expect(d.style.cssText).not.toMatch(/transform/);
     expect(p.PV.popupPolicy.ledger("watch.example").length).toBe(1);
   });
+  // B-680: the player is a component. The strip docked at the top of the window and the close control are inside the
+  // component's own tree; the ad's video is a child of the component, drawn through a slot, beside the title.
+  it("tucks away a strip docked by a component, its video drawn through a slot", async () => {
+    const p = load(); await p.pass(0);
+    p.PV.collectRoots = () => { const out = [document]; document.querySelectorAll("*").forEach((n) => { if (n.shadowRoot) out.push(n.shadowRoot); }); return out; };
+    p.PV.parentAcross = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;
+    const host = document.createElement("top-videos"); host.setAttribute("data-box", "10,-500,370,208"); document.body.appendChild(host);
+    const sr = host.attachShadow({ mode: "open" });
+    const strip = document.createElement("div"); strip.setAttribute("data-box", "0,0,390,116"); strip.style.cssText = "position:fixed;top:0;left:0;z-index:9000";
+    const b = document.createElement("button"); b.setAttribute("aria-label", "Close"); strip.appendChild(b);
+    const slot = document.createElement("slot"); strip.appendChild(slot);
+    const title = document.createElement("span"); title.textContent = "Top Videos"; strip.appendChild(title);
+    sr.appendChild(strip);
+    const w = document.createElement("div"); host.appendChild(w);
+    const v = document.createElement("video"); v.setAttribute("data-box", "0,3,196,110"); w.appendChild(v);
+    Object.defineProperty(w, "assignedSlot", { get: () => slot, configurable: true });
+    Object.defineProperty(v, "muted", { get: () => true, configurable: true });
+    Object.defineProperty(v, "paused", { get: () => false, configurable: true });
+    await p.pass(1100);
+    expect(strip.getAttribute("data-prism-held")).toBe("clear");
+    expect(p.PV.popupPolicy.ledger("watch.example")[0].dest).toBe("floating-video.invalid");
+  });
   it("leaves a docked video that sounds, and a fixed video with no close control", async () => {
     const p = load(); await p.pass(0);
     const a = player(); a.state.muted = false;

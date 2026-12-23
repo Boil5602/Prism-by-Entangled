@@ -1792,6 +1792,11 @@
       picOn(v); held.delete(v);
     }); } catch (e) {}
   }
+  // The look under a cover shows the ad's picture, never its sound (B-681, 2026-12-22, a Shorts ad on the phone site in Safari: with
+  // the look open the ad's sound began). While the look was open nothing kept the video muted: a video the page started again,
+  // gave a new source or unmuted was left as the page set it. Now the mute holds through the look and only the picture is let out.
+  function quiet(v) { try { if (v.__prismMuted === undefined) v.__prismMuted = v.muted; if (!v.muted) v.muted = true; held.add(v); } catch (e) {} }
+  function quietUnder(t) { try { t.querySelectorAll("video,audio").forEach(quiet); } catch (e) {} }
   function picsUnder(t, on) { try { t.querySelectorAll("video").forEach(on ? picOn : picOff); } catch (e) {} }
   // A video that starts under a cover is dealt with at that moment, not at the next pass: the page may have put it in since.
   // emptied and loadstart are the first events of a video the page has just moved and given a new source: under a cover it is a
@@ -1801,7 +1806,7 @@
       var v = e.target; if (!v || v.tagName !== "VIDEO") return;
       var cv = veils.size ? coverOver(v) : null;
       if (!cv) { if (held.has(v)) freeVideo(v); return; }
-      if (!cv.__lookOn) { if (v.__prismMuted === undefined) v.__prismMuted = v.muted; if (!v.muted) v.muted = true; held.add(v); picOff(v); }
+      quiet(v); if (!cv.__lookOn) picOff(v);
     }, true);
   });
 
@@ -1905,7 +1910,7 @@
       } catch (eB) {}
     });
     veils.forEach(function (cover, t) {
-      if (cover.__lookOn && t.isConnected) return;   // its look is open: the element is scaled into the cover's hole for now (lookOpen), nothing here is to be judged by its box
+      if (cover.__lookOn && t.isConnected) { quietUnder(t); return; }   // its look is open: the element is scaled into the cover's hole for now (lookOpen), nothing here is to be judged by its box
       if (!targets.has(t) || !t.isConnected || !PV.isVisible(t)) {
         logCover("gone", t, !t.isConnected ? "element-out" : (byVideo.has(t) ? "video-cover" : (!targets.has(t) ? "not-target" : "hidden")));
         lowerPager(cover); cover.remove(); veils.delete(t); unmuteUnder(t); freeHeight(t); return;

@@ -245,6 +245,14 @@ describe("generic Ad / Sponsored labels", () => {
       </section>`);
     expect(out).toEqual([{ tag: "section", id: "ppc", why: "section-label: Paid Partner Content" }]);
   });
+  it("leaves a menu link that names a paid section: the site's header is no section (B-680)", () => {
+    const PV = loadVeil();
+    const out = detect(PV, `
+      <header id="hd" ${R(0, 0, 440, 65)}>
+        <nav ${R(0, 0, 440, 65)}><ul ${R(0, 0, 440, 65)}><li ${R(0, 0, 200, 30)}><a href="/paid-partner-content/" ${R(0, 0, 200, 30)}>Paid Partner Content</a></li></ul></nav>
+      </header>`);
+    expect(out).toEqual([]);
+  });
 });
 
 describe("Reddit", () => {

@@ -29,3 +29,4 @@ try:
 except Exception as e:
     print("%-8s the public page gave no version (%s); Partner Center shows it" % ("edge", str(e)[:80]))
 say("iphone", ["node", os.path.join(HERE, "publish-apple.mjs"), "--status"])
+say("mac", ["node", os.path.join(HERE, "publish-apple.mjs"), "--mac", "--status"])

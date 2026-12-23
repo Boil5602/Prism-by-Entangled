@@ -83,6 +83,30 @@ describe("automatic tier", () => {
     // across subdomains too
     expect(p.evaluate({ site: "www.msn.com", url: "https://assets.msn.com/x" }).action).toBe("allow");
   });
+  it("a press on one owner's page opens a window on another of that owner's sites (B-679)", () => {
+    const p = new PopupPolicy(null, { listMatch: (h) => (h === "ads.microsoft.com" ? "EasyList" : null) });
+    const g = { url: "", names: "Word will be opened in new tab Word", windowsThisGesture: 1 };
+    const ok = { action: "allow", reason: "same owner as this page: Microsoft 365" };
+    expect(p.evaluate({ site: "contoso.sharepoint.com", url: "https://www.office.com/launch/word?auth=2", gesture: g })).toEqual(ok);
+    expect(p.evaluate({ site: "contoso.sharepoint.com", url: "https://outlook.office365.com/mail/", gesture: g })).toEqual(ok);
+    expect(p.evaluate({ site: "outlook.office.com", url: "https://word.cloud.microsoft/", gesture: g })).toEqual(ok);
+    // not without a press, not to a site outside the family, not from a page outside it, and a list still comes first
+    expect(p.evaluate({ site: "contoso.sharepoint.com", url: "https://www.office.com/launch/word" }).action).toBe("intercept");
+    expect(p.evaluate({ site: "contoso.sharepoint.com", url: "https://example.net/", gesture: g }).action).toBe("intercept");
+    expect(p.evaluate({ site: "example.net", url: "https://www.office.com/", gesture: g }).action).toBe("intercept");
+    expect(p.evaluate({ site: "contoso.sharepoint.com", url: "https://ads.microsoft.com/x", gesture: g }).reason).toBe("list: EasyList");
+  });
+  it("a press on any page opens a file in a file store (B-682)", () => {
+    const p = new PopupPolicy(null, { listMatch: (h) => (h === "ads.box.com" ? "EasyList" : null) });
+    const g = { url: "", names: "", windowsThisGesture: 1 };
+    expect(p.evaluate({ site: "app.example.net", url: "https://contoso.sharepoint.com/sites/a/_layouts/15/Doc.aspx?file=List.xlsx", gesture: g })).toEqual({ action: "allow", reason: "a file you opened: Microsoft 365" });
+    expect(p.evaluate({ site: "app.example.net", url: "https://docs.google.com/spreadsheets/d/x", gesture: g }).reason).toBe("a file you opened: Google Drive");
+    // not without a press, not a second window from one press, not a look-alike name, and a list still comes first
+    expect(p.evaluate({ site: "app.example.net", url: "https://contoso.sharepoint.com/x" }).action).toBe("intercept");
+    expect(p.evaluate({ site: "app.example.net", url: "https://contoso.sharepoint.com/x", gesture: { ...g, windowsThisGesture: 2 } }).action).toBe("intercept");
+    expect(p.evaluate({ site: "app.example.net", url: "https://sharepoint.com.example.org/x", gesture: g }).action).toBe("intercept");
+    expect(p.evaluate({ site: "app.example.net", url: "https://ads.box.com/x", gesture: g }).reason).toBe("list: EasyList");
+  });
   it("still intercepts a same-site popup that is on an ad list (list beats same-site)", () => {
     const p = new PopupPolicy(null, { listMatch: (h) => (h === "ad.msn.com" ? "EasyList" : null) });
     const d = p.evaluate({ site: "www.msn.com", url: "https://ad.msn.com/pop" });

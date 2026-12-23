@@ -1,4 +1,4 @@
-"""The nightly TestFlight build of the PRISM app for iPhone (2026-12-10: test builds each night when there are changes; the stores
+"""The nightly TestFlight build of the PRISM app for iPhone, and since 2026-12-21 for the Mac after it (step 6 below) (2026-12-10: test builds each night when there are changes; the stores
 take one update a week, on the weekend, of the build that was tested).
 
 Each run:
@@ -30,7 +30,8 @@ MAC = "entangled.world@192.168.33.128"
 KEY = os.path.join(os.path.expanduser("~"), ".ssh", "merge_mac")
 SSH_OPTS = ["-i", KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20"]
 PBX = "targets/safari-app/PRISM by Entangled/PRISM by Entangled.xcodeproj/project.pbxproj"
-WATCH = ["prototypes/prism-veil-extension", "targets/safari-app"]
+PBX_MAC = "targets/safari-app-mac/PRISM by Entangled/PRISM by Entangled.xcodeproj/project.pbxproj"
+WATCH = ["prototypes/prism-veil-extension", "targets/safari-app", "targets/safari-app-mac"]
 
 
 def log(line):
@@ -50,6 +51,10 @@ def tool(name, windows_path):
 
 
 def main():
+    # any other word (--help was tried once, 2026-12-21, and started a real build) prints the text above and builds nothing
+    if [a for a in sys.argv[1:] if a not in ("--now", "--dry-run")]:
+        print(__doc__)
+        return 0
     now, dry = "--now" in sys.argv, "--dry-run" in sys.argv
     os.makedirs(HOME, exist_ok=True)
     state = json.load(open(STATE, encoding="utf-8")) if os.path.exists(STATE) else {}
@@ -106,7 +111,7 @@ def main():
     m3 = json.load(open(mp, encoding="utf-8")); m3["version"] = version
     f = open(mp, "w", encoding="utf-8"); json.dump(m3, f, indent=2); f.write("\n"); f.close()
     tgz = os.path.join(tempfile.gettempdir(), "prism-nightly-src.tgz")
-    code, out = run([tool("tar", r"C:\Windows\System32\tar.exe"), "-czf", tgz, "targets/safari-app", "prototypes/prism-veil-extension/dist/safari"])
+    code, out = run([tool("tar", r"C:\Windows\System32\tar.exe"), "-czf", tgz, "targets/safari-app", "targets/safari-app-mac", "prototypes/prism-veil-extension/dist/safari"])
     if code != 0:
         log("packing the source failed: no build")
         return 1
@@ -145,6 +150,37 @@ def main():
     with open(STATE, "w", encoding="utf-8") as f:
         json.dump({"key": key, "version": version, "build": build, "commit": head, "at": time.strftime("%Y-%m-%d %H:%M")}, f, indent=2)
     log("uploaded %s (%d) from %s to TestFlight (%s tests passed)" % (version, build, head, m.group(1) if m else "all"))
+
+    # 6. the Mac app (2026-12-21), from the same copy on the Mac. Its build numbers are a line of their own. The archive is
+    # signed locally, not left unsigned: an unsigned Mac archive carries no sandbox setting and Apple refuses the upload.
+    code, nb = run(["node", "scripts/release/publish-apple.mjs", "--mac", "--version", version, "--next-build"])
+    m4 = re.search(r"^next-build: (\d+)", nb, re.M)
+    if code != 0 or not m4:
+        log("no next Mac build number from App Store Connect: no Mac build")
+        return 1
+    mbuild = int(m4.group(1))
+    if state.get("version") == version: mbuild = max(mbuild, int(state.get("mac_build", 0)) + 1)
+    remote = (
+        "export DEVELOPER_DIR=$HOME/Downloads/Xcode.app/Contents/Developer; read ISS; set -e; cd ~/prism-pc; "
+        "rm -rf out/PRISM-mac.xcarchive out/export-mac; "
+        "sed -i '' -e 's/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = %s;/' -e 's/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = %d;/' '%s'; "
+        "cd 'targets/safari-app-mac/PRISM by Entangled'; "
+        "xcodebuild -scheme 'PRISM by Entangled' -configuration Release -destination 'generic/platform=macOS' "
+        "-archivePath ~/prism-pc/out/PRISM-mac.xcarchive CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= archive > ~/prism-pc/out/nightly-archive-mac.log 2>&1; "
+        "K=$(/bin/ls ~/.appstoreconnect/private_keys/AuthKey_*.p8 | head -1); KID=$(basename $K .p8 | sed 's/AuthKey_//'); "
+        "xcodebuild -exportArchive -archivePath ~/prism-pc/out/PRISM-mac.xcarchive -exportPath ~/prism-pc/out/export-mac "
+        "-exportOptionsPlist ~/prism-mac-tools/export.plist -allowProvisioningUpdates -authenticationKeyPath $K "
+        "-authenticationKeyID $KID -authenticationKeyIssuerID $ISS 2>&1 | tail -25"
+    ) % (version, mbuild, PBX_MAC)
+    r = subprocess.run([ssh] + SSH_OPTS + [MAC, remote], input=(issuer + "\n").encode("ascii"), capture_output=True)
+    out = (r.stdout + r.stderr).decode("utf-8", "replace").replace(issuer, "<issuer>")
+    if r.returncode != 0 or "EXPORT SUCCEEDED" not in out:
+        why = [l.strip() for l in out.splitlines() if re.search(r"error|failed|redundant|already", l, re.I)][-3:]
+        log("the Mac app's build or upload failed (see ~/prism-pc/out/nightly-archive-mac.log on the Mac): %s" % " | ".join(why)[:600])
+        return 1
+    with open(STATE, "w", encoding="utf-8") as f:
+        json.dump({"key": key, "version": version, "build": build, "mac_build": mbuild, "commit": head, "at": time.strftime("%Y-%m-%d %H:%M")}, f, indent=2)
+    log("uploaded the Mac app %s (%d) from %s" % (version, mbuild, head))
     return 0
 
 

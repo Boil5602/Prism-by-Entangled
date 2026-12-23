@@ -200,6 +200,34 @@ export function pressNames(g: PopupGesture, dest: string): boolean {
 }
 
 /** "Always open checkout.example.com popups from shop.com" */
+/**
+ * One owner, many sites (B-679, 2026-12-22, a report from a company SharePoint page: the Microsoft 365 app launcher opens each
+ * app in a new tab on another of Microsoft's sites, from a button with no address of its own, and every one was stopped as an
+ * unknown destination). A press on a page of a family opens a window on a site of the same family. PRISM's own list, as the
+ * functional one is; the reason names the family. Registrable domains only.
+ */
+export const OWNER_FAMILIES: { name: string; sites: string[] }[] = [
+  { name: "Microsoft 365", sites: ["sharepoint.com", "office.com", "office365.com", "office.net", "microsoft365.com", "cloud.microsoft", "microsoft.com", "live.com", "outlook.com", "onedrive.com", "onenote.com", "yammer.com", "powerbi.com", "powerapps.com", "powerautomate.com", "dynamics.com", "microsoftstream.com", "clipchamp.com", "sway.com"] },
+];
+/**
+ * Places where people keep their files (B-682, decision 2026-12-23). A press on any page may open a window there: a page's own
+ * list of files opens each one from a script, on a row that is no link, and an ad's window does not go to a file store.
+ * Judged after the lists and only with a press; a page that opens one by itself is stopped as any other.
+ */
+export const DOCUMENT_POPUPS: Array<{ name: string; test: RegExp }> = [
+  { name: "Microsoft 365", test: /(^|\.)(sharepoint\.com|onedrive\.com|onedrive\.live\.com|1drv\.ms)$/i },
+  { name: "Google Drive", test: /^(docs|drive)\.google\.com$/i },
+  { name: "Dropbox", test: /(^|\.)dropbox\.com$/i },
+  { name: "Box", test: /(^|\.)box\.com$/i },
+];
+
+export function ownerFamily(site: string, dest: string): string | null {
+  if (!site || !dest) return null;
+  const a = registrableDomain(site.toLowerCase()), b = registrableDomain(dest.toLowerCase());
+  const f = OWNER_FAMILIES.find((x) => x.sites.indexOf(a) >= 0 && x.sites.indexOf(b) >= 0);
+  return f ? f.name : null;
+}
+
 export function allowSentence(site: string, dest: string): string {
   return `Always open ${dest} popups from ${site}`;
 }
@@ -282,6 +310,11 @@ export class PopupPolicy {
     // ad-popup pattern. Allow it - but only AFTER the ad-list check above, so a
     // same-site URL that IS on a filter list still gets intercepted.
     if (sameSite(a.site, dest)) return { action: "allow", reason: "same site as this page" };
+    // after the lists, and only with a press: a family's page that opens a window by itself is judged as any other
+    const fam = a.gesture ? ownerFamily(a.site, dest) : null;
+    if (fam) return { action: "allow", reason: `same owner as this page: ${fam}` };
+    const doc = a.gesture ? DOCUMENT_POPUPS.find((f) => f.test.test(dest)) : undefined;
+    if (doc) return { action: "allow", reason: `a file you opened: ${doc.name}` };
     if (this.state.global === "allow" && a.gesture) return { action: "allow", reason: "your default: allow" };
     return { action: "intercept", reason: a.gesture ? "unknown destination" : "opened without a click" };
   }

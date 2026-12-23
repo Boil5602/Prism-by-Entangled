@@ -222,4 +222,4 @@ no sign-in needed, manual release, subtitle, both categories, the privacy policy
 
 Left for the account holder, because each is a declaration in the company's name: content rights, age ratings, the privacy
 label (choice A above), price and availability, the review contact, the trader status for the European Union, and the press of
-`Add for Review`. The macOS platform in the app record stays unsubmitted (iPhone only).
+`Add for Review`. The macOS platform in the app record stays unsubmitted (iPhone only). Changed 2026-12-21: the Mac version 0.9.138 was sent for review with this text and the five 1280x800 pictures (`docs/safari-mac-session.md`, the Mac app).

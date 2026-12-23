@@ -24,12 +24,15 @@ var PrismPopups = (() => {
   // packages/core/src/popups.ts
   var popups_exports = {};
   __export(popups_exports, {
+    DOCUMENT_POPUPS: () => DOCUMENT_POPUPS,
     FUNCTIONAL_POPUPS: () => FUNCTIONAL_POPUPS,
     MorphCoalescer: () => MorphCoalescer,
+    OWNER_FAMILIES: () => OWNER_FAMILIES,
     PopupPolicy: () => PopupPolicy,
     aggregateLedger: () => aggregateLedger,
     allowSentence: () => allowSentence,
     allowedSentence: () => allowedSentence,
+    ownerFamily: () => ownerFamily,
     popupHost: () => popupHost,
     pressNames: () => pressNames
   });
@@ -115,6 +118,21 @@ var PrismPopups = (() => {
     const host = dest.toLowerCase();
     if (host !== rd && host !== "www." + rd && host !== "m." + rd) return false;
     return word.length >= 4 && /^[a-z0-9-]+$/.test(word) && new RegExp("(^|[^a-z0-9])" + word + "($|[^a-z0-9])").test(names);
+  }
+  var OWNER_FAMILIES = [
+    { name: "Microsoft 365", sites: ["sharepoint.com", "office.com", "office365.com", "office.net", "microsoft365.com", "cloud.microsoft", "microsoft.com", "live.com", "outlook.com", "onedrive.com", "onenote.com", "yammer.com", "powerbi.com", "powerapps.com", "powerautomate.com", "dynamics.com", "microsoftstream.com", "clipchamp.com", "sway.com"] }
+  ];
+  var DOCUMENT_POPUPS = [
+    { name: "Microsoft 365", test: /(^|\.)(sharepoint\.com|onedrive\.com|onedrive\.live\.com|1drv\.ms)$/i },
+    { name: "Google Drive", test: /^(docs|drive)\.google\.com$/i },
+    { name: "Dropbox", test: /(^|\.)dropbox\.com$/i },
+    { name: "Box", test: /(^|\.)box\.com$/i }
+  ];
+  function ownerFamily(site, dest) {
+    if (!site || !dest) return null;
+    const a = registrableDomain(site.toLowerCase()), b = registrableDomain(dest.toLowerCase());
+    const f = OWNER_FAMILIES.find((x) => x.sites.indexOf(a) >= 0 && x.sites.indexOf(b) >= 0);
+    return f ? f.name : null;
   }
   function allowSentence(site, dest) {
     return `Always open ${dest} popups from ${site}`;
@@ -208,6 +226,10 @@ var PrismPopups = (() => {
       if (a.gesture && pressNames(a.gesture, dest)) return { action: "allow", reason: "the link you pressed names this site" };
       if ((_b = a.gesture) == null ? void 0 : _b.bare) return { action: "allow", reason: "you pressed a link" };
       if (sameSite(a.site, dest)) return { action: "allow", reason: "same site as this page" };
+      const fam = a.gesture ? ownerFamily(a.site, dest) : null;
+      if (fam) return { action: "allow", reason: `same owner as this page: ${fam}` };
+      const doc = a.gesture ? DOCUMENT_POPUPS.find((f) => f.test.test(dest)) : void 0;
+      if (doc) return { action: "allow", reason: `a file you opened: ${doc.name}` };
       if (this.state.global === "allow" && a.gesture) return { action: "allow", reason: "your default: allow" };
       return { action: "intercept", reason: a.gesture ? "unknown destination" : "opened without a click" };
     }

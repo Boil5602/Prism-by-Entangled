@@ -3,6 +3,10 @@
 One entry a version, the newest first. `scripts/release/prepare-extension.py` writes an entry and every store's step reads it
 (`scripts/release/release_notes.py`). The text is public: the Firefox listing and the App Store show it.
 
+## 0.9.139
+
+Microsoft 365 app buttons and files in SharePoint, OneDrive, Google Drive, Dropbox and Box now open in a new window when you press them. On news pages a docked video strip is tucked away and the site's own header stays. The small view of a covered ad stays silent.
+
 ## 0.9.138
 
 A search for selected text from the right-click menu no longer closes as a popup. The menu's All sites tab has a new Share PRISM row.

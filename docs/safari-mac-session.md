@@ -141,3 +141,22 @@ How the first upload went (0.9.48 (1), 2026-11-21):
 - No household names and no owner's words in a file or a commit (the CLAUDE.md section on the person's words).
 - Commit as `mark@entangled.world`. The brand is written PRISM.
 - Short answers, conclusion first. When the owner has to act, end with only their steps, numbered.
+
+## The Mac app for the App Store (2026-12-21, asked for PRISM in Safari on a Mac from the App Store)
+
+The project is `targets/safari-app-mac/` (macOS only, made by `xcrun safari-web-extension-converter --macos-only` from
+`dist/safari`; the extension's files are referenced from `prototypes/prism-veil-extension/dist/safari`, not copied, as in the
+iPhone project). Same bundle ID as the iPhone app (`world.entangled.prism.extension`), so both are one app record. Set by hand
+after the converter: the app's bundle ID (the converter wrote another), the team, macOS 13.0 as the oldest system, the version,
+the Utilities category, the export answer, the copyright, the icons from `assets/store/prism-appstore-icon-1024.png`, the window's
+text, and the account name taken out of the file headers.
+
+Build and upload, from the PC over SSH, in `~/prism-pc`:
+
+1. `node build-firefox.mjs safari`, then send `targets/safari-app-mac` and `dist/safari` to the Mac.
+2. Archive with a local signature, not unsigned: `xcodebuild -scheme "PRISM by Entangled" -configuration Release -destination
+   generic/platform=macOS -archivePath <archive> CURRENT_PROJECT_VERSION=<n> CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
+   DEVELOPMENT_TEAM= archive`. An unsigned archive carries no sandbox setting and Apple refuses the upload (error 90296).
+3. Export and upload as for the iPhone (`-exportArchive` with `~/prism-mac-tools/export.plist` and the key).
+
+The Mac's build numbers are their own line, apart from the iPhone's. First upload: 0.9.138 (1), 2026-12-21. The Mac listing and its review: `node scripts/release/publish-apple.mjs --mac --pictures <folder>` (the five 1280 x 800 pictures `assets/store/shot-1-news.png` to `shot-5-report.png`; the first version took its text, copyright and notes for the reviewer from the iPhone version). Sent for Apple's review 2026-12-21, version 0.9.138. Tried on the Mac the same day in a development-signed copy: on in Safari with no password asked, covers drawn on msn.com. Since 2026-12-21 `scripts/release/nightly-testflight.py` builds and uploads the Mac app after the iPhone app, each night that something changed and at an Update (`--now`); the Update's Apple step is then `publish-apple.mjs` for the iPhone and `publish-apple.mjs --mac` for the Mac (a later version keeps the listing's pictures). `store-status.py` has a row for the Mac. The nightly Mac step has not yet run for real.

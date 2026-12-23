@@ -862,6 +862,14 @@
   var SEARCH_UI = "[role='search'],[role='searchbox'],[role='combobox'],[role='listbox'],[aria-autocomplete],input,textarea,[contenteditable='true'],ytd-masthead";
   function inSearchUi(el) { try { return !!(el && el.closest && el.closest(SEARCH_UI)); } catch (e) { return false; } }
   PV.inSearchUi = inSearchUi;
+  // A link in the page's own menu (B-680, 2026-12-22, a report from nydailynews.com in Safari on an iPhone, read again in Firefox
+  // as a phone: the site's menu has a link `Paid Partner Content`; its words read as the label of a paid section, the section
+  // found was the site's whole header, and the header, fixed over the page, was tucked away as a pop). A link whose whole text
+  // is the label, inside the page's header, footer or menu, names a place to go to and labels nothing.
+  var MENU = "nav, header, footer, [role='navigation'], [role='menu'], [role='menubar'], [role='banner'], [role='contentinfo']";
+  function menuLink(el, t) {
+    try { var a = el && el.closest ? el.closest("a[href]") : null; return !!a && !!a.closest(MENU) && (a.textContent || "").replace(/\s+/g, " ").trim() === t; } catch (e) { return false; }
+  }
 
   // Amazon's search: the result the Sponsored label is in (2026-12-10, a report from a computer, 0.9.134: a featured sponsored
   // result ran 1497 px wide, the picture on the left and the words on the right; the label's unit stops at 1100 px, so only the
@@ -2209,6 +2217,7 @@
         var host = n.parentElement;
         if (!host) continue;
         if (inSearchUi(host)) continue;
+        if (menuLink(host, t)) continue;
         // YouTube TV's "Sponsored" tray sits outside the player but is the video's ad chrome: the video veil's (2026-11-06, a small
         // second cover at the top left during its ad slots)
         if (host.closest && host.closest("ytu-ads-title-tray")) continue;

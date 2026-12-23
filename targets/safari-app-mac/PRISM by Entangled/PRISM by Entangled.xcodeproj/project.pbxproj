@@ -1,0 +1,641 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AFB319EE30D9BF3C00873CCA /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB319ED30D9BF3C00873CCA /* AppDelegate.swift */; };
+		AFB319F230D9BF3C00873CCA /* Main.html in Resources */ = {isa = PBXBuildFile; fileRef = AFB319F030D9BF3C00873CCA /* Main.html */; };
+		AFB319F430D9BF3C00873CCA /* Icon.png in Resources */ = {isa = PBXBuildFile; fileRef = AFB319F330D9BF3C00873CCA /* Icon.png */; };
+		AFB319F630D9BF3C00873CCA /* Style.css in Resources */ = {isa = PBXBuildFile; fileRef = AFB319F530D9BF3C00873CCA /* Style.css */; };
+		AFB319F830D9BF3C00873CCA /* Script.js in Resources */ = {isa = PBXBuildFile; fileRef = AFB319F730D9BF3C00873CCA /* Script.js */; };
+		AFB319FA30D9BF3C00873CCA /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB319F930D9BF3C00873CCA /* ViewController.swift */; };
+		AFB319FD30D9BF3C00873CCA /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AFB319FB30D9BF3C00873CCA /* Main.storyboard */; };
+		AFB319FF30D9BF3E00873CCA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AFB319FE30D9BF3E00873CCA /* Assets.xcassets */; };
+		AFB31A0630D9BF3E00873CCA /* PRISM by Entangled Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AFB31A0530D9BF3E00873CCA /* PRISM by Entangled Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AFB31A0B30D9BF3E00873CCA /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB31A0A30D9BF3E00873CCA /* SafariWebExtensionHandler.swift */; };
+		AFB31A2330D9BF3E00873CCA /* popup.js in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A1730D9BF3E00873CCA /* popup.js */; };
+		AFB31A2430D9BF3E00873CCA /* report-ad-snippet.js in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A1830D9BF3E00873CCA /* report-ad-snippet.js */; };
+		AFB31A2530D9BF3E00873CCA /* popup.html in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A1930D9BF3E00873CCA /* popup.html */; };
+		AFB31A2630D9BF3E00873CCA /* art in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A1A30D9BF3E00873CCA /* art */; };
+		AFB31A2730D9BF3E00873CCA /* bg.js in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A1B30D9BF3E00873CCA /* bg.js */; };
+		AFB31A2830D9BF3E00873CCA /* popup-hook.js in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A1C30D9BF3E00873CCA /* popup-hook.js */; };
+		AFB31A2930D9BF3E00873CCA /* sounds in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A1D30D9BF3E00873CCA /* sounds */; };
+		AFB31A2A30D9BF3E00873CCA /* ima-hook.js in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A1E30D9BF3E00873CCA /* ima-hook.js */; };
+		AFB31A2B30D9BF3E00873CCA /* icons in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A1F30D9BF3E00873CCA /* icons */; };
+		AFB31A2C30D9BF3E00873CCA /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A2030D9BF3E00873CCA /* manifest.json */; };
+		AFB31A2D30D9BF3E00873CCA /* vendor in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A2130D9BF3E00873CCA /* vendor */; };
+		AFB31A2E30D9BF3E00873CCA /* src in Resources */ = {isa = PBXBuildFile; fileRef = AFB31A2230D9BF3E00873CCA /* src */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AFB31A0730D9BF3E00873CCA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AFB319E230D9BF3C00873CCA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AFB31A0430D9BF3E00873CCA;
+			remoteInfo = "PRISM by Entangled Extension";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AFB31A1230D9BF3E00873CCA /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AFB31A0630D9BF3E00873CCA /* PRISM by Entangled Extension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		AFB319EA30D9BF3C00873CCA /* PRISM by Entangled.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "PRISM by Entangled.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		AFB319ED30D9BF3C00873CCA /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		AFB319F130D9BF3C00873CCA /* Base */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = Base; path = Base.lproj/Main.html; sourceTree = "<group>"; };
+		AFB319F330D9BF3C00873CCA /* Icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Icon.png; sourceTree = "<group>"; };
+		AFB319F530D9BF3C00873CCA /* Style.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = Style.css; sourceTree = "<group>"; };
+		AFB319F730D9BF3C00873CCA /* Script.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = Script.js; sourceTree = "<group>"; };
+		AFB319F930D9BF3C00873CCA /* ViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewController.swift; sourceTree = "<group>"; };
+		AFB319FC30D9BF3C00873CCA /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
+		AFB319FE30D9BF3E00873CCA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AFB31A0030D9BF3E00873CCA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AFB31A0530D9BF3E00873CCA /* PRISM by Entangled Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "PRISM by Entangled Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		AFB31A0A30D9BF3E00873CCA /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
+		AFB31A0C30D9BF3E00873CCA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AFB31A1730D9BF3E00873CCA /* popup.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = popup.js; path = "../../../../prototypes/prism-veil-extension/dist/safari/popup.js"; sourceTree = "<group>"; };
+		AFB31A1830D9BF3E00873CCA /* report-ad-snippet.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "report-ad-snippet.js"; path = "../../../../prototypes/prism-veil-extension/dist/safari/report-ad-snippet.js"; sourceTree = "<group>"; };
+		AFB31A1930D9BF3E00873CCA /* popup.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = popup.html; path = "../../../../prototypes/prism-veil-extension/dist/safari/popup.html"; sourceTree = "<group>"; };
+		AFB31A1A30D9BF3E00873CCA /* art */ = {isa = PBXFileReference; lastKnownFileType = folder; name = art; path = "../../../../prototypes/prism-veil-extension/dist/safari/art"; sourceTree = "<group>"; };
+		AFB31A1B30D9BF3E00873CCA /* bg.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = bg.js; path = "../../../../prototypes/prism-veil-extension/dist/safari/bg.js"; sourceTree = "<group>"; };
+		AFB31A1C30D9BF3E00873CCA /* popup-hook.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "popup-hook.js"; path = "../../../../prototypes/prism-veil-extension/dist/safari/popup-hook.js"; sourceTree = "<group>"; };
+		AFB31A1D30D9BF3E00873CCA /* sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; name = sounds; path = "../../../../prototypes/prism-veil-extension/dist/safari/sounds"; sourceTree = "<group>"; };
+		AFB31A1E30D9BF3E00873CCA /* ima-hook.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "ima-hook.js"; path = "../../../../prototypes/prism-veil-extension/dist/safari/ima-hook.js"; sourceTree = "<group>"; };
+		AFB31A1F30D9BF3E00873CCA /* icons */ = {isa = PBXFileReference; lastKnownFileType = folder; name = icons; path = "../../../../prototypes/prism-veil-extension/dist/safari/icons"; sourceTree = "<group>"; };
+		AFB31A2030D9BF3E00873CCA /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = manifest.json; path = "../../../../prototypes/prism-veil-extension/dist/safari/manifest.json"; sourceTree = "<group>"; };
+		AFB31A2130D9BF3E00873CCA /* vendor */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vendor; path = "../../../../prototypes/prism-veil-extension/dist/safari/vendor"; sourceTree = "<group>"; };
+		AFB31A2230D9BF3E00873CCA /* src */ = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = "../../../../prototypes/prism-veil-extension/dist/safari/src"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AFB319E730D9BF3C00873CCA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFB31A0230D9BF3E00873CCA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AFB319E130D9BF3C00873CCA = {
+			isa = PBXGroup;
+			children = (
+				AFB319EC30D9BF3C00873CCA /* PRISM by Entangled */,
+				AFB31A0930D9BF3E00873CCA /* PRISM by Entangled Extension */,
+				AFB319EB30D9BF3C00873CCA /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AFB319EB30D9BF3C00873CCA /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AFB319EA30D9BF3C00873CCA /* PRISM by Entangled.app */,
+				AFB31A0530D9BF3E00873CCA /* PRISM by Entangled Extension.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AFB319EC30D9BF3C00873CCA /* PRISM by Entangled */ = {
+			isa = PBXGroup;
+			children = (
+				AFB319ED30D9BF3C00873CCA /* AppDelegate.swift */,
+				AFB319F930D9BF3C00873CCA /* ViewController.swift */,
+				AFB319FB30D9BF3C00873CCA /* Main.storyboard */,
+				AFB319FE30D9BF3E00873CCA /* Assets.xcassets */,
+				AFB31A0030D9BF3E00873CCA /* Info.plist */,
+				AFB319EF30D9BF3C00873CCA /* Resources */,
+			);
+			path = "PRISM by Entangled";
+			sourceTree = "<group>";
+		};
+		AFB319EF30D9BF3C00873CCA /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				AFB319F030D9BF3C00873CCA /* Main.html */,
+				AFB319F330D9BF3C00873CCA /* Icon.png */,
+				AFB319F530D9BF3C00873CCA /* Style.css */,
+				AFB319F730D9BF3C00873CCA /* Script.js */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		AFB31A0930D9BF3E00873CCA /* PRISM by Entangled Extension */ = {
+			isa = PBXGroup;
+			children = (
+				AFB31A1630D9BF3E00873CCA /* Resources */,
+				AFB31A0A30D9BF3E00873CCA /* SafariWebExtensionHandler.swift */,
+				AFB31A0C30D9BF3E00873CCA /* Info.plist */,
+			);
+			path = "PRISM by Entangled Extension";
+			sourceTree = "<group>";
+		};
+		AFB31A1630D9BF3E00873CCA /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				AFB31A1730D9BF3E00873CCA /* popup.js */,
+				AFB31A1830D9BF3E00873CCA /* report-ad-snippet.js */,
+				AFB31A1930D9BF3E00873CCA /* popup.html */,
+				AFB31A1A30D9BF3E00873CCA /* art */,
+				AFB31A1B30D9BF3E00873CCA /* bg.js */,
+				AFB31A1C30D9BF3E00873CCA /* popup-hook.js */,
+				AFB31A1D30D9BF3E00873CCA /* sounds */,
+				AFB31A1E30D9BF3E00873CCA /* ima-hook.js */,
+				AFB31A1F30D9BF3E00873CCA /* icons */,
+				AFB31A2030D9BF3E00873CCA /* manifest.json */,
+				AFB31A2130D9BF3E00873CCA /* vendor */,
+				AFB31A2230D9BF3E00873CCA /* src */,
+			);
+			name = Resources;
+			path = "PRISM by Entangled Extension";
+			sourceTree = SOURCE_ROOT;
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AFB319E930D9BF3C00873CCA /* PRISM by Entangled */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AFB31A1330D9BF3E00873CCA /* Build configuration list for PBXNativeTarget "PRISM by Entangled" */;
+			buildPhases = (
+				AFB319E630D9BF3C00873CCA /* Sources */,
+				AFB319E730D9BF3C00873CCA /* Frameworks */,
+				AFB319E830D9BF3C00873CCA /* Resources */,
+				AFB31A1230D9BF3E00873CCA /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AFB31A0830D9BF3E00873CCA /* PBXTargetDependency */,
+			);
+			name = "PRISM by Entangled";
+			packageProductDependencies = (
+			);
+			productName = "PRISM by Entangled";
+			productReference = AFB319EA30D9BF3C00873CCA /* PRISM by Entangled.app */;
+			productType = "com.apple.product-type.application";
+		};
+		AFB31A0430D9BF3E00873CCA /* PRISM by Entangled Extension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AFB31A0F30D9BF3E00873CCA /* Build configuration list for PBXNativeTarget "PRISM by Entangled Extension" */;
+			buildPhases = (
+				AFB31A0130D9BF3E00873CCA /* Sources */,
+				AFB31A0230D9BF3E00873CCA /* Frameworks */,
+				AFB31A0330D9BF3E00873CCA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "PRISM by Entangled Extension";
+			packageProductDependencies = (
+			);
+			productName = "PRISM by Entangled Extension";
+			productReference = AFB31A0530D9BF3E00873CCA /* PRISM by Entangled Extension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AFB319E230D9BF3C00873CCA /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					AFB319E930D9BF3C00873CCA = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					AFB31A0430D9BF3E00873CCA = {
+						CreatedOnToolsVersion = 26.6;
+					};
+				};
+			};
+			buildConfigurationList = AFB319E530D9BF3C00873CCA /* Build configuration list for PBXProject "PRISM by Entangled" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = AFB319E130D9BF3C00873CCA;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AFB319EB30D9BF3C00873CCA /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AFB319E930D9BF3C00873CCA /* PRISM by Entangled */,
+				AFB31A0430D9BF3E00873CCA /* PRISM by Entangled Extension */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AFB319E830D9BF3C00873CCA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AFB319F430D9BF3C00873CCA /* Icon.png in Resources */,
+				AFB319FD30D9BF3C00873CCA /* Main.storyboard in Resources */,
+				AFB319F830D9BF3C00873CCA /* Script.js in Resources */,
+				AFB319F230D9BF3C00873CCA /* Main.html in Resources */,
+				AFB319FF30D9BF3E00873CCA /* Assets.xcassets in Resources */,
+				AFB319F630D9BF3C00873CCA /* Style.css in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFB31A0330D9BF3E00873CCA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AFB31A2330D9BF3E00873CCA /* popup.js in Resources */,
+				AFB31A2530D9BF3E00873CCA /* popup.html in Resources */,
+				AFB31A2C30D9BF3E00873CCA /* manifest.json in Resources */,
+				AFB31A2E30D9BF3E00873CCA /* src in Resources */,
+				AFB31A2D30D9BF3E00873CCA /* vendor in Resources */,
+				AFB31A2930D9BF3E00873CCA /* sounds in Resources */,
+				AFB31A2B30D9BF3E00873CCA /* icons in Resources */,
+				AFB31A2A30D9BF3E00873CCA /* ima-hook.js in Resources */,
+				AFB31A2830D9BF3E00873CCA /* popup-hook.js in Resources */,
+				AFB31A2630D9BF3E00873CCA /* art in Resources */,
+				AFB31A2430D9BF3E00873CCA /* report-ad-snippet.js in Resources */,
+				AFB31A2730D9BF3E00873CCA /* bg.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AFB319E630D9BF3C00873CCA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AFB319FA30D9BF3C00873CCA /* ViewController.swift in Sources */,
+				AFB319EE30D9BF3C00873CCA /* AppDelegate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFB31A0130D9BF3E00873CCA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AFB31A0B30D9BF3E00873CCA /* SafariWebExtensionHandler.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AFB31A0830D9BF3E00873CCA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AFB31A0430D9BF3E00873CCA /* PRISM by Entangled Extension */;
+			targetProxy = AFB31A0730D9BF3E00873CCA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		AFB319F030D9BF3C00873CCA /* Main.html */ = {
+			isa = PBXVariantGroup;
+			children = (
+				AFB319F130D9BF3C00873CCA /* Base */,
+			);
+			name = Main.html;
+			sourceTree = "<group>";
+		};
+		AFB319FB30D9BF3C00873CCA /* Main.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				AFB319FC30D9BF3C00873CCA /* Base */,
+			);
+			name = Main.storyboard;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		AFB31A0D30D9BF3E00873CCA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AFB31A0E30D9BF3E00873CCA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		AFB31A1030D9BF3E00873CCA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6X4S754A69;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PRISM by Entangled Extension/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "PRISM by Entangled Extension";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; INFOPLIST_KEY_NSHumanReadableCopyright = "2026 Entangled Labs LLC";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 0.9.138;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = world.entangled.prism.extension.Extension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AFB31A1130D9BF3E00873CCA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6X4S754A69;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PRISM by Entangled Extension/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "PRISM by Entangled Extension";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; INFOPLIST_KEY_NSHumanReadableCopyright = "2026 Entangled Labs LLC";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 0.9.138;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = world.entangled.prism.extension.Extension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		AFB31A1430D9BF3E00873CCA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6X4S754A69;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PRISM by Entangled/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "PRISM by Entangled";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; INFOPLIST_KEY_NSHumanReadableCopyright = "2026 Entangled Labs LLC";
+				INFOPLIST_KEY_NSMainStoryboardFile = Main;
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.9.138;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = world.entangled.prism.extension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AFB31A1530D9BF3E00873CCA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6X4S754A69;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PRISM by Entangled/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "PRISM by Entangled";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; INFOPLIST_KEY_NSHumanReadableCopyright = "2026 Entangled Labs LLC";
+				INFOPLIST_KEY_NSMainStoryboardFile = Main;
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.9.138;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = world.entangled.prism.extension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AFB319E530D9BF3C00873CCA /* Build configuration list for PBXProject "PRISM by Entangled" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AFB31A0D30D9BF3E00873CCA /* Debug */,
+				AFB31A0E30D9BF3E00873CCA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AFB31A0F30D9BF3E00873CCA /* Build configuration list for PBXNativeTarget "PRISM by Entangled Extension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AFB31A1030D9BF3E00873CCA /* Debug */,
+				AFB31A1130D9BF3E00873CCA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AFB31A1330D9BF3E00873CCA /* Build configuration list for PBXNativeTarget "PRISM by Entangled" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AFB31A1430D9BF3E00873CCA /* Debug */,
+				AFB31A1530D9BF3E00873CCA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AFB319E230D9BF3C00873CCA /* Project object */;
+}

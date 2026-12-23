@@ -264,22 +264,32 @@
   // page scrolls, playing without sound). Held when it is a fixed box of a third of the window or less, with a close control, and
   // its video is one the person did not start: without sound, or paused. A video that sounds is the person's own and is left; so is
   // a camera or a call (a stream, not a file), a page in full screen and picture in picture.
+  // INSIDE A COMPONENT (B-680, 2026-12-22, a report from nydailynews.com in Safari on an iPhone, 0.9.139: the `Top Videos` player
+  // docked as a strip across the top of the window, 440 by 116, the video beside its title, and stayed over the article). The
+  // player is a component: its own video and the fixed strip are inside the component's tree, and an ad's video is a child of
+  // the component drawn through a slot. A search of the page alone met neither, and the way up by parents never reached the
+  // strip. The videos of every tree are looked at, and the way up follows the slot a video is drawn in. In a strip the video
+  // is less than 40% of the box: there it counts when it takes most of the strip's height and a quarter of its box.
   function floatingPlayers() {
-    var out = [], vs = [];
-    try { vs = document.querySelectorAll("video"); } catch (e) {}
-    for (var i = 0; i < vs.length && i < 12; i++) {
-      var v = vs[i];
-      try {
-        if (v.srcObject || !(v.muted || v.paused || v.volume === 0)) continue;
-        if (document.pictureInPictureElement === v) continue;
-        var vr = v.getBoundingClientRect(); if (vr.width < 120 || vr.height < 60) continue;
-        for (var n = v.parentElement, d = 0; n && d < 12 && n !== document.body && n !== document.documentElement; n = n.parentElement, d++) {
-          if (getComputedStyle(n).position !== "fixed") continue;
-          var r = n.getBoundingClientRect();
-          if (onScreen(n) && r.width * r.height <= innerWidth * innerHeight * 0.34 && vr.width * vr.height >= r.width * r.height * 0.4 && closeControl(n) && out.indexOf(n) < 0) out.push(n);
-          break;
-        }
-      } catch (e2) {}
+    var out = [], roots = [];
+    try { roots = PV.collectRoots ? PV.collectRoots() : [document]; } catch (e) { roots = [document]; }
+    for (var ri = 0, left = 12; ri < roots.length && left > 0; ri++) {
+      var vs = []; try { vs = roots[ri].querySelectorAll("video"); } catch (e0) {}
+      for (var i = 0; i < vs.length && left > 0; i++, left--) {
+        var v = vs[i];
+        try {
+          if (v.srcObject || !(v.muted || v.paused || v.volume === 0)) continue;
+          if (document.pictureInPictureElement === v) continue;
+          var vr = v.getBoundingClientRect(); if (vr.width < 120 || vr.height < 60) continue;
+          for (var n = flatUp(v), d = 0; n && d < 16 && n !== document.body && n !== document.documentElement; n = flatUp(n), d++) {
+            if (n.nodeType !== 1 || n.tagName === "SLOT" || getComputedStyle(n).position !== "fixed") continue;
+            var r = n.getBoundingClientRect(), a = r.width * r.height, va = vr.width * vr.height;
+            var fills = va >= a * 0.4 || (vr.height >= r.height * 0.7 && va >= a * 0.25);
+            if (onScreen(n) && a <= innerWidth * innerHeight * 0.34 && fills && closeControl(n) && out.indexOf(n) < 0) out.push(n);
+            break;
+          }
+        } catch (e2) {}
+      }
     }
     return out;
   }
