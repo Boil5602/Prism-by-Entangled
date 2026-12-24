@@ -3,7 +3,7 @@
 // unit at the top of the stack that links to another site loaded, opaque and at its own layout size, drawn as a speck under the
 // PRISM button (a transform, the keyhole's way) with presses passing through to the page, so a
 // site's ad-blocker check finds its ad; it counts it on the button with the popups and puts it back when the person allows its
-// destination. Over a page that stopped scrolling, or with a video that sounds, the unit is covered instead.
+// destination. With a video that sounds, or over a page whose scroll cannot be put back, the unit is covered instead.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -230,20 +230,30 @@ describe("in-page pops", () => {
     expect(held(u)).toBe("clear");
   });
 
-  it("covers instead over a page that stopped scrolling, and switches to a cover if the page locks later", async () => {
+  // Decision 2026-12-23 (B-683): an ad that stops the page's scroll is tucked away and the scroll is put back, as for an offer.
+  it("tucks an ad away over a page that stopped scrolling and puts the scroll back, also when the page locks later", async () => {
     const p = load(); await p.pass(0);
     document.documentElement.style.overflow = "hidden";
     const u = unit(); await p.pass(1100);
-    expect(held(u)).toBe("cover");
-    expect(p.PV.inpageCovers.has(u)).toBe(true);
-    expect(u.style.cssText).not.toMatch(/transform/);
-    document.documentElement.style.overflow = "";
+    expect(held(u)).toBe("clear");
+    expect(p.PV.inpageCovers.has(u)).toBe(false);
+    expect(document.documentElement.style.getPropertyValue("overflow-y")).toBe("auto");
+    expect(document.documentElement.style.getPropertyPriority("overflow-y")).toBe("important");
     const v = unit({ href: "https://other-ads.example/x" }); await p.pass(1100);
     expect(held(v)).toBe("clear");
     document.body.style.overflow = "hidden"; await p.pass(1100);
-    expect(held(v)).toBe("cover");
-    expect(v.style.cssText).not.toMatch(/transform/);              // put back before the cover
-    expect(noPress(v)).toBe(false);
+    expect(held(v)).toBe("clear");
+    expect(document.body.style.getPropertyValue("overflow-y")).toBe("auto");
+  });
+  it("covers an ad where the scroll cannot be put back: a body pinned in place", async () => {
+    const p = load(); await p.pass(0);
+    document.body.style.position = "fixed";
+    try {
+      const u = unit(); await p.pass(1100);
+      expect(held(u)).toBe("cover");
+      expect(p.PV.inpageCovers.has(u)).toBe(true);
+      expect(u.style.cssText).not.toMatch(/transform/);
+    } finally { document.body.style.position = ""; }
   });
 
   // 2026-11-22, Fox News on an iPhone: the banner fixed to the bottom got a cover that stayed on the screen. The page hides its

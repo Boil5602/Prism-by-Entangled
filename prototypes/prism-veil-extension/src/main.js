@@ -32,7 +32,39 @@
       if (msg && msg.type === "pv:copy-newer" && sender && !sender.tab && typeof msg.copy === "string" && msg.copy !== COPY && typeof msg.at === "number" && msg.at >= COPY_START) newerCopy = true;
     });
   } catch (eL) {}
-  function replaced() { return newerCopy; }
+  // An old copy whose link to the extension is dead hears no message, the one that tells it to stand down among them (B-687,
+  // 2026-12-24, LinkedIn on an iPhone after an update with the page open: two covers on each promoted post, each copy taking the
+  // other's away as a stray, and a report that never went out). So a copy that sees another mark than its own on the root asks the
+  // background for a word. Two questions running with no answer, five seconds each, and it steps aside; it comes back at any answer,
+  // however late, and goes on asking twice a minute for one. A question counts as unanswered only if its clock kept time: a page
+  // that writes the mark and then holds the thread (or a page that was frozen) makes the clock late, and that question is thrown
+  // away; and the word is given only after the messages already waiting have been read. With the link alive the answer comes.
+  var linkAsk = 0, linkMiss = 0, linkNext = 0, linkDead = false;
+  function askLink() {
+    var now = Date.now(); if (newerCopy || linkAsk || now < linkNext || document.visibilityState === "hidden") return;
+    if (!linkDead) {
+      var mark = null; try { mark = document.documentElement.getAttribute("data-prism-copy"); } catch (e) {}
+      if (!mark || mark === COPY) { linkMiss = 0; return; }
+    }
+    var id = linkAsk = now;
+    var over = function () { if (linkAsk !== id) return false; linkAsk = 0; return true; };
+    setTimeout(function () {
+      if (linkAsk !== id) return;
+      var late = Date.now() - now > 6000, was = Date.now();
+      setTimeout(function () {
+        if (!over()) return;
+        if (late || Date.now() - was > 2000 || document.visibilityState === "hidden") return;   // no fair question: asked again
+        if (++linkMiss >= 2) { linkDead = true; linkNext = Date.now() + 30000; }
+      }, 1000);
+    }, 5000);
+    try {
+      chrome.runtime.sendMessage({ type: "pv:ping" }, function (r) {
+        void chrome.runtime.lastError; if (!(r && r.ok)) return;
+        over(); linkMiss = 0; linkDead = false; linkNext = Date.now() + 60000;   // a late answer counts too
+      });
+    } catch (e2) {}
+  }
+  function replaced() { askLink(); return newerCopy; }
   PV.VERSION = (function () { try { return chrome.runtime.getManifest().version; } catch (e) { return ""; } })();
   // On a page of the developer's own (127.0.0.1 or localhost, the hosts the prism-dev-reload hook answers), the version in view: after
   // a reload asked for from there, the page says which build is running (2026-11-07). Never on any other site.
@@ -232,12 +264,21 @@
   // down (2026-10-27). An orphaned content
   // script sees no chrome.runtime.id: the first sweep that notices tears
   // everything down and the loops idle from then on.
-  var dead = false;
+  var dead = false, aside = false;
   function orphaned() {
     if (dead) return true;
     var alive = true; try { alive = !!(chrome.runtime && chrome.runtime.id); } catch (e) { alive = false; }
     var newer = alive && replaced();
-    if (alive && !newer) return false;
+    if (alive && !newer) {
+      if (!linkDead) { aside = false; return false; }
+      if (!aside) {   // steps aside, for as long as nothing answers (askLink)
+        aside = true;
+        try { PV.clearCovers(); } catch (eA) {}
+        try { if (PV.uncoverVideo) PV.uncoverVideo(); } catch (eB) {}
+        try { if (PV.removePill) PV.removePill(); } catch (eC2) {}
+      }
+      return true;
+    }
     dead = true;
     PV.__dead = true; window.__prismVeil = false;   // the next copy (bg.js probeTab, reinjection) may start
     try { PV.clearCovers(); } catch (e1) {}

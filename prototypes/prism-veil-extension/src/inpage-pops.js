@@ -593,7 +593,10 @@
     }
     if (rec.kind === "player") { rec.mode = "clear"; rec.parked = false; clearOn(rec); return; }
     if (rec.kind === "app") { if (scrollLocked()) unlockOn(rec); rec.mode = "clear"; clearOn(rec); return; }
-    if (scrollLocked() || soundingVideo(rec.el)) coverOn(rec);
+    // Decision 2026-12-23 (B-683, asked that an ad over the whole screen be kept away, not covered): an ad that stops the page's
+    // scroll is tucked away with the scroll put back, as an offer is. It is covered only where the scroll cannot be put back, or
+    // while its video sounds.
+    if (soundingVideo(rec.el) || (scrollLocked() && !unlockOn(rec))) coverOn(rec);
     else { rec.mode = "clear"; clearOn(rec); }
   }
   // a held unit, looked at again: its inside may have grown (a new frame that takes presses), the page may have locked its scroll
@@ -615,7 +618,8 @@
     // covered only because the page had stopped scrolling, and it scrolls again (an offer that stopped it has gone): tucked away
     if (rec.mode === "cover" && rec.lockCover && !scrollLocked() && !soundingVideo(rec.el)) { coverOff(rec); rec.mode = "clear"; clearOn(rec); return; }
     if (rec.mode === "clear") {
-      if (scrollLocked() || soundingVideo(rec.el)) { coverOn(rec); return; }
+      if (soundingVideo(rec.el)) { coverOn(rec); return; }
+      if (unlock) { freeScroll(); freePress(); } else if (scrollLocked() && !unlockOn(rec)) { coverOn(rec); return; }
       // an ad that grew or scrolled back into the place the page keeps for it: put back there, for the display cover
       if (rec.ad && !rec.previewing) {
         var home = inOwnPlace(rec.el, !rec.parked);
@@ -727,7 +731,7 @@
       held = held.filter(function (rec) { return rec.held; });
       if (unlock && !unlock.keep && !(unlock.rec.held && shown(unlock.rec.el))) {
         // another offer or prompt still tucked away takes the put-back over (B-657): the scroll is not stopped again under it
-        var heir = null; held.forEach(function (r) { if (!heir && r !== unlock.rec && r.held && r.mode === "clear" && (r.kind === "offer" || r.kind === "app") && shown(r.el)) heir = r; });
+        var heir = null; held.forEach(function (r) { if (!heir && r !== unlock.rec && r.held && r.mode === "clear" && r.kind !== "player" && shown(r.el)) heir = r; });
         if (heir) unlock.rec = heir; else unlockOff();
       }   // the offer has gone, by the page or by the person's Always allow
     } catch (e5) {}

@@ -50,6 +50,19 @@ def tool(name, windows_path):
     return windows_path if os.path.exists(windows_path) else name
 
 
+def arrived(out, version, build, mac):
+    """A try that answered with an error can still have arrived: the next one is then refused as a number already used (the Mac
+    app 0.9.140 (1), 2026-12-24). Apple's own list says if this build is there."""
+    if "already been used" not in out:
+        return False
+    for _ in range(10):
+        st = run(["node", "scripts/release/publish-apple.mjs"] + (["--mac"] if mac else []) + ["--status", "--version", version])[1]
+        if "build: %s (%d)," % (version, build) in st:
+            return True
+        time.sleep(30)
+    return False
+
+
 def main():
     # any other word (--help was tried once, 2026-12-21, and started a real build) prints the text above and builds nothing
     if [a for a in sys.argv[1:] if a not in ("--now", "--dry-run")]:
@@ -110,6 +123,8 @@ def main():
     mp = os.path.join(EXT, "dist", "safari", "manifest.json")
     m3 = json.load(open(mp, encoding="utf-8")); m3["version"] = version
     f = open(mp, "w", encoding="utf-8"); json.dump(m3, f, indent=2); f.write("\n"); f.close()
+    # the commit is read here, as the source is packed: read after the upload it named a commit made meanwhile (2026-12-24)
+    head = run(["git", "rev-parse", "--short", "HEAD"])[1].strip()
     tgz = os.path.join(tempfile.gettempdir(), "prism-nightly-src.tgz")
     code, out = run([tool("tar", r"C:\Windows\System32\tar.exe"), "-czf", tgz, "targets/safari-app", "targets/safari-app-mac", "prototypes/prism-veil-extension/dist/safari"])
     if code != 0:
@@ -135,18 +150,22 @@ def main():
         "xcodebuild -scheme 'PRISM by Entangled' -configuration Release -destination 'generic/platform=iOS' "
         "-archivePath ~/prism-pc/out/PRISM.xcarchive CODE_SIGNING_ALLOWED=NO archive > ~/prism-pc/out/nightly-archive.log 2>&1; "
         "K=$(/bin/ls ~/.appstoreconnect/private_keys/AuthKey_*.p8 | head -1); KID=$(basename $K .p8 | sed 's/AuthKey_//'); "
+        # Xcode now and then refuses the first upload with "Account credentials have expired" though the key is good
+        # (2026-12-22 and 2026-12-23; the same command passed a minute later): that one answer is tried again, twice.
+        "for T in 1 2 3; do rm -rf ~/prism-pc/out/export; "
         "xcodebuild -exportArchive -archivePath ~/prism-pc/out/PRISM.xcarchive -exportPath ~/prism-pc/out/export "
         "-exportOptionsPlist ~/prism-mac-tools/export.plist -allowProvisioningUpdates -authenticationKeyPath $K "
-        "-authenticationKeyID $KID -authenticationKeyIssuerID $ISS 2>&1 | tail -25"
+        "-authenticationKeyID $KID -authenticationKeyIssuerID $ISS > ~/prism-pc/out/nightly-export.log 2>&1 || true; "
+        "grep -q 'credentials have expired' ~/prism-pc/out/nightly-export.log || break; cp ~/prism-pc/out/nightly-export.log ~/prism-pc/out/nightly-export.log.try$T; sleep 30; done; "
+        "tail -25 ~/prism-pc/out/nightly-export.log"
     ) % (version, build, PBX)
     # bytes, not text: Windows turns a text newline into CR LF, and the CR then ends the issuer ID on the Mac
     r = subprocess.run([ssh] + SSH_OPTS + [MAC, remote], input=(issuer + "\n").encode("ascii"), capture_output=True)
     out = (r.stdout + r.stderr).decode("utf-8", "replace").replace(issuer, "<issuer>")
-    if r.returncode != 0 or "EXPORT SUCCEEDED" not in out:
+    if (r.returncode != 0 or "EXPORT SUCCEEDED" not in out) and not arrived(out, version, build, False):
         why = [l.strip() for l in out.splitlines() if re.search(r"error|failed|redundant|already", l, re.I)][-3:]
         log("the build or the upload on the Mac failed (see ~/prism-pc/out/nightly-archive.log there): %s" % " | ".join(why))
         return 1
-    head = run(["git", "rev-parse", "--short", "HEAD"])[1].strip()
     with open(STATE, "w", encoding="utf-8") as f:
         json.dump({"key": key, "version": version, "build": build, "commit": head, "at": time.strftime("%Y-%m-%d %H:%M")}, f, indent=2)
     log("uploaded %s (%d) from %s to TestFlight (%s tests passed)" % (version, build, head, m.group(1) if m else "all"))
@@ -168,13 +187,16 @@ def main():
         "xcodebuild -scheme 'PRISM by Entangled' -configuration Release -destination 'generic/platform=macOS' "
         "-archivePath ~/prism-pc/out/PRISM-mac.xcarchive CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= archive > ~/prism-pc/out/nightly-archive-mac.log 2>&1; "
         "K=$(/bin/ls ~/.appstoreconnect/private_keys/AuthKey_*.p8 | head -1); KID=$(basename $K .p8 | sed 's/AuthKey_//'); "
+        "for T in 1 2 3; do rm -rf ~/prism-pc/out/export-mac; "
         "xcodebuild -exportArchive -archivePath ~/prism-pc/out/PRISM-mac.xcarchive -exportPath ~/prism-pc/out/export-mac "
         "-exportOptionsPlist ~/prism-mac-tools/export.plist -allowProvisioningUpdates -authenticationKeyPath $K "
-        "-authenticationKeyID $KID -authenticationKeyIssuerID $ISS 2>&1 | tail -25"
+        "-authenticationKeyID $KID -authenticationKeyIssuerID $ISS > ~/prism-pc/out/nightly-export-mac.log 2>&1 || true; "
+        "grep -q 'credentials have expired' ~/prism-pc/out/nightly-export-mac.log || break; cp ~/prism-pc/out/nightly-export-mac.log ~/prism-pc/out/nightly-export-mac.log.try$T; sleep 30; done; "
+        "tail -25 ~/prism-pc/out/nightly-export-mac.log"
     ) % (version, mbuild, PBX_MAC)
     r = subprocess.run([ssh] + SSH_OPTS + [MAC, remote], input=(issuer + "\n").encode("ascii"), capture_output=True)
     out = (r.stdout + r.stderr).decode("utf-8", "replace").replace(issuer, "<issuer>")
-    if r.returncode != 0 or "EXPORT SUCCEEDED" not in out:
+    if (r.returncode != 0 or "EXPORT SUCCEEDED" not in out) and not arrived(out, version, mbuild, True):
         why = [l.strip() for l in out.splitlines() if re.search(r"error|failed|redundant|already", l, re.I)][-3:]
         log("the Mac app's build or upload failed (see ~/prism-pc/out/nightly-archive-mac.log on the Mac): %s" % " | ".join(why)[:600])
         return 1

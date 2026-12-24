@@ -1352,6 +1352,52 @@
       },
     },
     {
+      // CNN Underscored among CNN's news (B-685, 2026-12-24, a report from cnn.com's front page on a phone). Underscored is CNN's
+      // shopping section: product lists that earn a commission, set in the same cards as the news and with no ad label. The source
+      // is the site's own address: a group of cards is the unit when every card in it leads to /cnn-underscored/. A group that
+      // mixes one such card with news is left, and so are the section's own pages, where a person went to read it.
+      id: "cnn-underscored",
+      host: /(^|\.)cnn\.com$/i,
+      run: function (root, ctx) {
+        if (/^\/cnn-underscored(\/|$)/i.test(location.pathname)) return;
+        var groups = new Set();
+        root.querySelectorAll('.container li.card a[href*="/cnn-underscored/"]').forEach(function (a) { groups.add(a.closest(".container")); });
+        groups.forEach(function (g) {
+          var cards = g.querySelectorAll("li.card"), r = g.getBoundingClientRect();
+          if (cards.length < 2 || r.width < 200 || r.height < 100 || r.height > innerHeight * 2.6) return;
+          for (var i = 0; i < cards.length; i++) {
+            var l = cards[i].querySelector("a[href]");
+            if (!l || !/^(https?:\/\/([\w-]+\.)*cnn\.com)?\/cnn-underscored\//i.test(l.getAttribute("href") || "")) return;
+          }
+          ctx.add(g, "cnn-underscored: every card leads to CNN Underscored, CNN's shopping section", true);
+        });
+      },
+    },
+    {
+      // Sam's Club and Walmart, one shop platform (B-684, 2026-12-23, a report from samsclub.com's search on a phone: a video ad
+      // played above a product marked Sponsored; the label rule covered the product's tile alone). Traceable source: the shop's
+      // own Sponsored tag. The unit is the first box around the shop's video player that also holds that tag, and it is covered
+      // whole. A video with no tag in its unit (a product's own video on its page) is left.
+      id: "walmart-sponsored-video",
+      host: /(^|\.)(samsclub|walmart)\.com$/i,
+      run: function (root, ctx) {
+        if (PROMOTED_HOSTS.test(location.hostname) && !prefHere("promotedVeil")) return;   // promoted items left in view by the person
+        root.querySelectorAll('[data-testid="VideoPlayerWrapper"]').forEach(function (w) {
+          for (var n = w.parentElement, d = 0; n && n !== document.body && d < 8; n = n.parentElement, d++) {
+            var r = n.getBoundingClientRect();
+            if (r.height > innerHeight * 1.6) return;
+            // the unit is one player and its products: a box that holds a second player, or a product with no tag, is the list
+            if (n.querySelectorAll('[data-testid="VideoPlayerWrapper"]').length > 1) return;
+            var tags = 0; n.querySelectorAll('[data-test-id="gpt-sponsored-tag-container"], [data-testid="gpt-sponsored-tag-container"]').forEach(function (t) { if (/^\s*Sponsored\s*$/.test(t.textContent || "")) tags++; });
+            if (n.querySelectorAll("[data-item-id]").length > tags) return;
+            if (!tags) continue;
+            if (r.width >= 200 && r.height >= 100) ctx.add(n, "walmart-sponsored-video: Sponsored tag in the video's unit", true);
+            return;
+          }
+        });
+      },
+    },
+    {
       // YouTube Shorts (traceable source: YouTube's own ad markup). An ad reel
       // is <ytd-reel-video-renderer is-ads-overlay> holding ytd-ad-slot-renderer
       // and an ad-badge "Sponsored". Shorts moves ONE <ytd-player> from reel to

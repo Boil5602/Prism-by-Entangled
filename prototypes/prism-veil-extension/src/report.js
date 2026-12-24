@@ -267,10 +267,47 @@
         var vv = PV.vidVeil ? PV.vidVeil() : null;
         d.vidVeil = vv ? { mode: vv.mode, ageMs: vv.artAt ? Date.now() - vv.artAt : null, pauseAfter: !!vv.pauseAfter, byPrism: !!vv.byPrism, videoPaused: !!(vv.video && vv.video.paused), videoT: vv.video ? Math.round(vv.video.currentTime || 0) : null } : null;
       } catch (e10) {}
+      // The players in view (B-686, 2026-12-24: two ads played bare in CNN's live player on an iPhone, and the report could not say
+      // what the player or its stream knew of them). For at most three: size, clock, how the stream comes, and its tracks with what
+      // the last cues of a metadata track say (cueSays: allowed words only). Read as the page left them; no track is switched on.
+      try { d.players = playersDiag(); } catch (eVd) {}
       out.diag = d;
     } catch (e4) { out.diagErr = "" + e4; }
     return out;
   }
+
+  // What a stream's cue says, by a list of allowed words and never the cue's own text (2026-12-24, a review of the first cut, which
+  // took out what looked like an id and let a name or an address in plain letters through). What leaves: the name of the field when
+  // it has the form of a format's own field name, the words of this list found in the cue (as they stand here), and its length.
+  var CUE_MARKS = ["adbreakstart", "adbreakend", "adbreak", "adstart", "adend", "adpod", "adslot", "advertisement", "scte35-out", "scte35-in", "scte35-cmd", "scte35", "splice", "cue-out", "cue-in",
+    "breakstart", "breakend", "breakevent", "breakid", "sparx", "interstitial", "asset-list", "preroll", "midroll", "postroll", "impression", "firstquartile", "midpoint", "thirdquartile", "complete", "commercial", "promo", "program", "slate"];
+  var CUE_TYPES = /^(com\.apple\.quicktime\.(HLS|udta|mdta)|com\.apple\.itunes|org\.mp4ra|org\.id3)$/;
+  function cueSays(q) {
+    var v = q && q.value, key = "", body = "";
+    try { key = String((v && v.key) || ""); } catch (e) {}
+    try { var b = v !== undefined && v !== null ? (v.data !== undefined ? v.data : v) : q.text; body = typeof b === "string" ? b : b && b.byteLength !== undefined ? "" : JSON.stringify(b) || ""; } catch (e) {}
+    var all = (key + " " + body).toLowerCase(), hit = [];
+    CUE_MARKS.forEach(function (w) { if (all.indexOf(w) >= 0 && !hit.some(function (h) { return h.indexOf(w) >= 0; })) hit.push(w); });
+    return { type: CUE_TYPES.test(q.type || "") ? q.type : q.type ? "other" : "", key: /^(X-[A-Z-]{1,30}|[A-Z][A-Z0-9]{3})$/.test(key) ? key : key ? "other" : "",
+      at: Math.round(q.startTime), to: isFinite(q.endTime) ? Math.round(q.endTime) : "open", says: hit.slice(0, 6), len: body.length };
+  }
+  function playersDiag() {
+    var seen = Array.prototype.slice.call(document.querySelectorAll("video")).filter(function (v) {
+      var r = v.getBoundingClientRect(); return r.width >= 120 && r.height >= 60 && r.bottom > 0 && r.top < innerHeight;
+    }).slice(0, 3);
+    return seen.map(function (v) {
+      var r = v.getBoundingClientRect(), src = v.currentSrc || v.src || "", o = { w: Math.round(r.width), h: Math.round(r.height), t: Math.round(v.currentTime || 0), dur: isFinite(v.duration) ? Math.round(v.duration) : String(v.duration), paused: v.paused, muted: v.muted, size: v.videoWidth + "x" + v.videoHeight };
+      o.src = v.srcObject ? "object" : !src ? "none" : /^(blob|data|mediastream):/.test(src) ? src.split(":")[0] : /\.m3u8/i.test(src) ? "hls" : "file";
+      try { var sd = v.getStartDate && v.getStartDate(); o.dated = !!(sd && !isNaN(sd.getTime())); } catch (e) {}
+      o.tracks = Array.prototype.slice.call(v.textTracks || []).slice(0, 6).map(function (tk) {
+        var c = tk.cues, k = { kind: tk.kind, mode: tk.mode, n: c ? c.length : null };
+        if (tk.kind === "metadata" && c && c.length) k.last = Array.prototype.slice.call(c, -4).map(cueSays);
+        return k;
+      });
+      return o;
+    });
+  }
+  PV.playersDiag = playersDiag;   // tests
 
   var pick = null;
   // One toast at a time: a new one replaces the old, cancelling a pick clears
@@ -357,7 +394,7 @@
   // The element's own diagnostics that say nothing about the page beyond the ad itself.
   // lastLook and coversOver were built and never sent (found 2026-11-28: the list below is what leaves, and neither was on it, so
   // no report could carry the small view's facts asked for under B-617). Both are tags, classes, sizes and states only.
-  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "wins", "perf", "lastLook", "coversOver", "scroll", "banner", "whyNot", "errs", "taps"];
+  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "wins", "perf", "lastLook", "coversOver", "scroll", "banner", "whyNot", "errs", "taps", "players"];
   function sendable(report, opt, version) {
     var d = (report && report.diag) || {}, diag = {};
     DIAG_KEEP.forEach(function (k) { if (d[k] !== undefined) diag[k] = d[k]; });
@@ -388,11 +425,12 @@
   }
   PV.reportSendable = sendable;   // tests
   function whatSent(site, full) {
-    return "Sends the site (" + (site || "this site") + "), the ad's element details (its tags, classes and sizes, and the short labels and domains inside it), what you chose above, your note if you write one, the sites of the windows PRISM stopped on this page, and PRISM's version" +
+    return "Sends the site (" + (site || "this site") + "), the ad's element details (its tags, classes and sizes, and the short labels and domains inside it), what you chose above, your note if you write one, the sites of the windows PRISM stopped on this page, the state of the video players in view (size, time, kind of stream, and ad words from a fixed list found in the stream's own marks), and PRISM's version" +
       (/(^|\.)facebook\.com$/i.test(site || "") ? ", how the post and the two before it are built (counts and Facebook's own button words, no names)" : "") +
       (/(^|\.)instagram\.com$/i.test(site || "") ? ", how the post is built (the first parts of its links to facebook.com, and Instagram's own words in its header, no names)" : "") +
       (full ? ", plus the full page address and the addresses of the video players embedded in the page" : "") + ". No page text, no account, no cookies.";
   }
+  PV.__offerSend = offerSend;   // tests
   function offerSend(report, json, headline) {
     var t = document.createElement("div");
     t.setAttribute("data-prism-ui", "1");
@@ -437,51 +475,64 @@
     }, true);
     // Firefox asks for its own permission before the first report (2026-11-14): the background says if it is still owed; the settings
     // page, opened as a tab, asks for it from a press there, and Send is pressed again here afterwards. No answer = nothing owed.
+    // A send that fails leaves the window up with the report in it (B-687, 2026-12-24: it stood at Sending, and a failure closed the
+    // window and lost the report). It says so in one line; Send tries again and Copy still has the report.
+    var failed = function (why) {
+      if (!t.isConnected) return;
+      send.disabled = false; send.textContent = "Try again";
+      p.textContent = why + " Your report is still here."; p.style.color = "#F0A83C";
+    };
+    var NO_LINK = "Not sent. PRISM was probably updated while this page was open. Copy the report, reload the page and report again.";
     var consent = function (then) {
-      var answered = false, ask = setTimeout(function () { if (!answered) { answered = true; then(); } }, 1500);
+      var answered = false, ask = setTimeout(function () { if (!answered) { answered = true; failed(NO_LINK); } }, 5000);
       try {
         chrome.runtime.sendMessage({ type: "prism-report-consent" }, function (c) {
-          void chrome.runtime.lastError;
+          var bad = !!chrome.runtime.lastError;
           if (answered) return; answered = true; clearTimeout(ask);
-          if (!(c && c.need)) { then(); return; }
+          if (bad || !c) { failed(NO_LINK); return; }
+          if (!c.need) { then(); return; }
+          send.disabled = false; send.textContent = "Send to PRISM";
           p.textContent = "Firefox asks once before PRISM may send a report. A PRISM tab has opened for that. Allow it there, then come back and press Send to PRISM again.";
           try { chrome.runtime.sendMessage({ type: "pv:open-options", highlight: "report" }); } catch (eO) {}
         });
-      } catch (eC) { if (!answered) { answered = true; clearTimeout(ask); then(); } }
+      } catch (eC) { if (!answered) { answered = true; clearTimeout(ask); failed(NO_LINK); } }
     };
-    send.addEventListener("click", function () { clearTimeout(timer); consent(function () {
-      clearTimeout(timer); send.disabled = true; send.textContent = "Sending…";
-      // A stale page (extension reloaded under it) throws "Extension context
-      // invalidated" on the first chrome.runtime call - stuck on "Sending…"
-      // (2026-08-29). Detect it up front and say what fixes it.
-      var payload, wantFull = full.checked;
-      try { payload = sendable(report, { kind: kind.value, note: (note.value || "").trim(), full: wantFull }, (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || ""); }
-      catch (eCtx) { t.remove(); toast("Couldn't send - PRISM was updated under this page. Reload the page (F5) and report again.", "#F0A83C"); return; }
-      // A tab still running the PREVIOUS build after an extension reload has
-      // no background to talk to: sendMessage never answers ("Sending…"
-      // forever, 2026-08-29). Time out, say so, and say what fixes it.
-      var done = false, to = setTimeout(function () {
-        if (done) return; done = true; t.remove();
-        toast("Couldn't send - PRISM was updated under this page. Reload the page (F5) and report again.", "#F0A83C");
-      }, 12000);
-      var go = function () {
-        chrome.runtime.sendMessage({ type: "prism-report-send", report: payload }, function (r) {
-          if (done) return; done = true; clearTimeout(to); t.remove();
-          if (chrome.runtime.lastError) { toast("Couldn't send - reload the page (F5) and report again.", "#F0A83C"); return; }
-          if (r && r.ok) toast("✓ Sent. Thank you.", "#7fd08a");
-          else toast("Couldn't send (" + ((r && r.error) || "offline") + ") - the report is in the console (F12).", "#F0A83C");
-        });
-      };
-      try {
-        // the embedded players' traces carry their video addresses: only with the box ticked
+    send.addEventListener("click", function () {
+      if (send.disabled) return;
+      clearTimeout(timer); send.disabled = true; send.textContent = "Sending\u2026"; say(); p.style.color = "";
+      consent(function () {
+        if (!t.isConnected) return;   // discarded meanwhile: nothing is sent
+        // a page whose PRISM was replaced throws on the first chrome.runtime call, or gets no answer (2026-08-29)
+        var payload, wantFull = full.checked;
+        try { payload = sendable(report, { kind: kind.value, note: (note.value || "").trim(), full: wantFull }, (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || ""); }
+        catch (eCtx) { failed(NO_LINK); return; }
+        var done = false, to = setTimeout(function () { if (done) return; done = true; failed(NO_LINK); }, 12000);
+        var went = false, go = function () {
+          if (went || done) return; went = true;
+          if (!t.isConnected) { done = true; clearTimeout(to); return; }   // the last look before it leaves
+          try {
+            chrome.runtime.sendMessage({ type: "prism-report-send", report: payload }, function (r) {
+              var bad = !!chrome.runtime.lastError;
+              if (done) return; done = true; clearTimeout(to);
+              if (bad) { failed(NO_LINK); return; }
+              if (r && r.ok) { t.remove(); toast("\u2713 Sent. Thank you.", "#7fd08a"); }
+              else failed("Not sent (" + ((r && r.error) || "offline") + ").");
+            });
+          } catch (e) { if (!done) { done = true; clearTimeout(to); failed(NO_LINK); } }
+        };
+        // the embedded players' traces carry their video addresses: only with the box ticked, and the report does not wait long for them
         if (!wantFull) { go(); return; }
-        chrome.runtime.sendMessage({ type: "prism-frame-traces-get" }, function (fr) {
-          try { if (fr && Object.keys(fr).length) payload.frames = fr; } catch (eF) {}
-          try { var ft = PV.frameTraces; if (ft && Object.keys(ft).length) payload.framesDirect = ft; } catch (eG) {}
-          go();
-        });
-      } catch (e) { if (!done) { done = true; clearTimeout(to); t.remove(); toast("Couldn't send - reload the page (F5) and report again.", "#F0A83C"); } }
-    }); }, true);
+        setTimeout(go, 1500);
+        try {
+          chrome.runtime.sendMessage({ type: "prism-frame-traces-get" }, function (fr) {
+            void chrome.runtime.lastError; if (went) return;
+            try { if (fr && Object.keys(fr).length) payload.frames = fr; } catch (eF) {}
+            try { var ft = PV.frameTraces; if (ft && Object.keys(ft).length) payload.framesDirect = ft; } catch (eG) {}
+            go();
+          });
+        } catch (e) { go(); }
+      });
+    }, true);
     row.appendChild(send); row.appendChild(no);
     t.appendChild(h); t.appendChild(kindRow); t.appendChild(note); t.appendChild(fullRow); t.appendChild(p); t.appendChild(row);
     // A press off the window closes it and goes no further (B-632, 2026-11-28, asked for on an iPhone: with the send window up

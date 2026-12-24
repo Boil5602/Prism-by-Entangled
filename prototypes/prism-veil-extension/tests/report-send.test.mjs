@@ -103,4 +103,18 @@ describe("a report from a pager of screens", () => {
     const feed = { ...box(0, 2000), children: posts, querySelectorAll: () => posts };
     expect(make()(feed)).toBe(null);
   });
+  it("carries the players' state, and of a cue only the words on the list (B-686)", () => {
+    const fn = src.slice(src.indexOf("var CUE_MARKS = ["), src.indexOf("PV.playersDiag = playersDiag;"));
+    const cue = { type: "com.apple.quicktime.HLS", startTime: 10.2, endTime: Infinity, value: { key: "X-AD-EVENT", data: "adBreakStart id=9f3a77c1 user=jane.doe@example.com Jane Doe https://ads.example.com/v1/u?x=2" } };
+    const v = { getBoundingClientRect: () => ({ width: 408, height: 230, top: 10, bottom: 240 }), currentSrc: "https://live.example.com/a/master.m3u8?token=abc123", currentTime: 61.4, duration: Infinity, paused: false, muted: true, videoWidth: 640, videoHeight: 360,
+      getStartDate: () => new Date(0), textTracks: [{ kind: "metadata", mode: "hidden", cues: [cue] }, { kind: "captions", mode: "disabled", cues: null }] };
+    const { playersDiag } = new Function("document", "innerHeight", fn + "; return { playersDiag };")({ querySelectorAll: () => [v] }, 796);
+    const [o] = playersDiag();
+    expect(o).toMatchObject({ src: "hls", dur: "Infinity", dated: true, t: 61 });
+    expect(o.tracks[0].last).toEqual([{ type: "com.apple.quicktime.HLS", key: "X-AD-EVENT", at: 10, to: "open", says: ["adbreakstart"], len: cue.value.data.length }]);
+    const odd = { type: "Jane", startTime: 1, endTime: 2, value: { key: "jane doe", data: "hello Jane" } };
+    v.textTracks[0].cues = [odd]; expect(playersDiag()[0].tracks[0].last).toEqual([{ type: "other", key: "other", at: 1, to: 2, says: [], len: 10 }]);
+    expect(JSON.stringify(o)).not.toMatch(/example|abc|9f3a|jane/i);
+    expect(sendable({ ...base(), diag: { players: [o] } }, { kind: "display", full: false }, "0.9.9").diag.players).toEqual([o]);
+  });
 });

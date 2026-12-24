@@ -3,6 +3,10 @@
 One entry a version, the newest first. `scripts/release/prepare-extension.py` writes an entry and every store's step reads it
 (`scripts/release/release_notes.py`). The text is public: the Firefox listing and the App Store show it.
 
+## 0.9.140
+
+Ads that cover the whole screen are tucked away and the page scrolls again. A video ad on Sam's Club and Walmart is covered together with its product, and CNN's shopping section is covered among the news. If a report cannot be sent, its form stays open so you can try again.
+
 ## 0.9.139
 
 Microsoft 365 app buttons and files in SharePoint, OneDrive, Google Drive, Dropbox and Box now open in a new window when you press them. On news pages a docked video strip is tucked away and the site's own header stays. The small view of a covered ad stays silent.

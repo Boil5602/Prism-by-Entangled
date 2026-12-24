@@ -481,6 +481,24 @@ describe("Facebook", () => {
     expect(detect(PV, html).map((o) => [o.id, o.why])).toEqual([["b", "facebook-suggested: Follow button in the header (mobile layout)"]]);
     expect(detect(PV, html).map((o) => o.id)).toEqual(["b"]);   // and nothing is kept for a later pass
   });
+  it("covers a shop's video ad whole: the video and the product marked Sponsored are one unit (B-684)", () => {
+    const PV = loadVeil({ host: "www.samsclub.com", width: 440, height: 796 });
+    const unit = (id, y, tag) => `<div id="${id}" ${R(8, y, 424, 429)}><div ${R(8, y, 424, 239)}><div data-testid="VideoPlayerWrapper" ${R(8, y, 424, 244)}><video ${R(8, y, 424, 239)}></video></div></div>` +
+      `<div data-testid="products" ${R(8, y + 244, 424, 185)}><div id="${id}-tile" data-item-id="1" ${R(8, y + 244, 424, 185)}><div data-test-id="gpt-sponsored-tag-container" ${R(100, y + 250, 80, 16)}>${tag ? `<div ${R(100, y + 250, 70, 16)}>Sponsored</div>` : ""}</div><h3 ${R(100, y + 290, 300, 40)}>Ice cream</h3></div></div></div>`;
+    const out = detect(PV, `<div ${R(0, 0, 440, 1200)}>${unit("ad", 0, true)}${unit("own", 500, false)}</div>`);
+    expect(out.map((o) => [o.id, o.why])).toEqual([["ad", "walmart-sponsored-video: Sponsored tag in the video's unit"]]);
+  });
+  it("covers CNN's shopping group among the news, and leaves a news group, a mixed group and the section's own pages (B-685)", () => {
+    const card = (y, href) => `<li class="card container__item" ${R(16, y, 408, 150)}><a class="container__link" href="${href}" ${R(16, y, 408, 100)}><div ${R(16, y, 408, 100)}></div></a><a href="${href}" ${R(16, y + 100, 408, 40)}>A headline</a></li>`;
+    const group = (id, y, hrefs) => `<div class="container container_lead-plus-headlines-with-images" id="${id}" ${R(16, y, 408, 460)}><ul ${R(16, y, 408, 450)}>${hrefs.map((h, i) => card(y + i * 150, h)).join("")}</ul></div>`;
+    const u = "/cnn-underscored/home/kitchen-tools", n = "/2026/12/24/business/mortgage-rates";
+    const page = group("shop", 0, [u, "https://www.cnn.com/cnn-underscored/reviews/rain-boots", u]) + group("news", 500, [n, n, n]) + group("mixed", 1000, [n, u, n]);
+    const PV = loadVeil({ host: "www.cnn.com", width: 440, height: 796 }); window.history.pushState({}, "", "/");
+    expect(detect(PV, page).map((o) => [o.id, o.why])).toEqual([["shop", "cnn-underscored: every card leads to CNN Underscored, CNN's shopping section"]]);
+    window.history.pushState({}, "", "/cnn-underscored/home");
+    expect(detect(PV, page)).toEqual([]);
+    window.history.pushState({}, "", "/");
+  });
   it("covers a LinkedIn feed item with a Follow button at its top, and leaves a repost and a followed account", () => {
     const PV = loadVeil({ host: "www.linkedin.com" }); window.history.pushState({}, "", "/feed/");
     const item = (id, y, btnAt, label = "Follow Some Person") => `<div role="listitem" id="${id}" ${R(0, y, 552, 300)}><p ${R(0, y, 200, 20)}>Some Person</p>` +

@@ -184,7 +184,9 @@ function sendReport(report, done) {
 }
 function sendReportNow(report, done) {
   // sent as the person chose it in the panel (src/report.js sendable) - nothing is added here, not even the browser (2026-09-26)
-  fetch(REPORT_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report),
+  // ten seconds at most (B-687): the panel waits twelve for this answer, so a slow network is named as one
+  var stop = new AbortController(); setTimeout(function () { stop.abort(); }, 10000);
+  fetch(REPORT_URL, { signal: stop.signal, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report),
     referrerPolicy: "no-referrer", credentials: "omit", cache: "no-store" })
     .then(function (r) { done({ ok: r.status === 204, error: r.status === 204 ? "" : "http " + r.status }); })
     .catch(function () { done({ ok: false, error: "network" }); });
@@ -759,6 +761,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   }
   if (msg && msg.type === "pv:live-reading") { if (sender && sender.tab) liveTitle(sender.tab.id, !!msg.on); return; }
   if (msg && msg.type === "pv:live-ended") { liveTitle(msg.tabId, false); return; }
+  if (msg && msg.type === "pv:ping") { sendResponse({ ok: true }); return; }   // a page's copy asks if its link still works (src/main.js askLink)
   if (msg && msg.type === "prism-report-consent") { reportConsentNeeded(function (need) { sendResponse({ need: need }); }); return true; }
   if (msg && msg.type === "prism-report-send") { sendReport(msg.report || {}, sendResponse); return true; }
   if (msg && msg.type === "prism-settings-pass") { sendResponse({ ok: settingsPassGood(String(msg.pass || ""), sender) }); return; }
