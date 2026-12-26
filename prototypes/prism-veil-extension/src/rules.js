@@ -42,12 +42,16 @@
       // reuters.com on an iPhone: an ad the height of the screen was drawn by the ad's own elements beside the server's frame,
       // in the server's container, 402x836 on a 440x796 screen, and stood bare). Its id is the server's, never a page's wrapper.
       if (el.tagName === "DIV" && /^google_ads_iframe_.+__container__$/.test(el.id || "")) return true;
+      // the window of Freestar's "flying carpet" is the ad's box in the page (B-700; see AD_STACKS)
+      if (el.tagName === "DIV" && /(^|\s)fs-flying-carpet-v3-content(\s|$)/.test(PV.classStr(el))) return true;
       // Outbrain's widget of one paid item is that item's box (B-653, 2026-11-30, a report from dailymail.com on an iPhone: a
       // sponsored upright video, 406x722 on a 440x796 screen, in `#outbrain_widget_1009`; it was covered, read as page-sized
       // when it grew, and stood bare). Only a widget that holds one item and whose item carries Outbrain's own paid mark
       // (`ob-p`); a widget of many items, or of the site's own stories, is still a wrapper.
       if (el.tagName === "DIV" && /^outbrain_widget_/.test(el.id || "")) {
-        var recs = el.querySelectorAll(".ob-dynamic-rec-container");
+        // Outbrain now draws the item in the widget's shadow root (B-695, 2026-12-25, dailymail.com on a phone: 406x703, only the
+        // strip with its label was covered).
+        var recs = (el.shadowRoot || el).querySelectorAll(".ob-dynamic-rec-container");
         return recs.length === 1 && /(^|\s)ob-p(\s|$)/.test(PV.classStr(recs[0]));
       }
       return false;
@@ -109,6 +113,12 @@
     // A list item the site itself marks as paid (survey 2026-11-27, dailymail.com on a phone: `li[data-is-sponsored="true"]`
     // 436x115 in the story lists, with the site's own "Ad Feature" tag on it).
     "li[data-is-sponsored='true']",
+    // Newsweek's list of paid stories on its home page, under its own heading "Sponsored", each marked "Sponsor Insight" (B-693,
+    // 2026-12-25: `x3Vpsa_sponsorInsightsSection` 408x366 on a phone; the letters before the _ change with the site's build).
+    "[class*='_sponsorInsightsSection']",
+    // The Daily Mail's shopping box between its stories, marked "Affiliate Content" by the site (B-694, 2026-12-25: 440x145 on a
+    // phone, five on the home page): the site's own module for these, so the whole box and nothing beside it.
+    "[data-mol-fe-xpmodule-commerce-articles]",
     // Ad servers and ad platforms whose creative is a frame from their own serving host (survey pass 2, 2026-11-27). Each host
     // is the platform's own; the first three were in the walk, the others are named by the platform's public serving domain
     // and wait to be seen:
@@ -185,6 +195,11 @@
     "iframe[src*='3lift.com']",
     "iframe[src*='smartadserver']",
     "iframe[src*='yieldmo.com']",
+    // Opti Digital's own creative (B-689, 2026-12-25, a report from soapcentral.com on an iPhone: an ad of 120x240 floating over the
+    // story stood bare). Its frame is served from scripts.opti-digital.com and named after its slot. Its slot boxes in a story are
+    // as wide as the page around a smaller Google ad that is covered on its own, so the boxes are not named here.
+    "iframe[src*='opti-digital.com']",
+    "iframe[id^='optidigital-adslot']",
     // slot containers / attributes (high-confidence, never bare "ad")
     "[data-ad-slot]",
     "[data-google-query-id]",
@@ -301,8 +316,14 @@
     { stack: "Mediavine", sel: ".mv-ad-box" },
     { stack: "Raptive (AdThrive)", sel: ".adthrive-ad, [id^='AdThrive_']" },
     { stack: "Ezoic", sel: "[id^='ezoic-pub-ad-placeholder-'], .ezoic-ad" },
+    { stack: "Opti Digital", sel: ".opd_adsticky" },   // soapcentral.com (B-689): its floating unit, div#opd_sticky_<slot>, fixed over the story, 120x240 on a phone
     { stack: "Playwire", sel: "[data-pw-desk], [data-pw-mobi]" },
     { stack: "Freestar", sel: "[data-freestar-ad], [id^='freestar-']" },
+    { stack: "AMP", sel: "amp-ad" },   // alternet.org (B-709, 2026-12-26): AMP's own tag for an ad, of any ad network, 320x50 and 336x280 there
+    // Freestar's "flying carpet" (B-700, 2026-12-26, a report from themirror.com on an iPhone; the markup is in its published code):
+    // the ad is a fixed box that stands still behind the page and shows through a window of 300x500 in the story, which has
+    // clip-path: inset(0). The window is the ad's place, whatever size the ad behind it is, and is covered whole.
+    { stack: "Freestar (flying carpet)", sel: ".fs-flying-carpet-v3-content", whole: true },
     { stack: "Snigel (AdEngine)", sel: "[id^='adngin-'], [class*='adngin-']" },
     { stack: "Publift (Fuse)", sel: "[data-fuse]" },
     { stack: "Hashtag Labs", sel: ".htl-ad" },
@@ -384,7 +405,9 @@
   function stackFilled(el) {
     var r = el.getBoundingClientRect();
     if (r.width < 60 || r.height < 40) return false;
-    return !!el.querySelector("iframe,img,video,canvas,ins,a,svg");
+    if (el.querySelector("iframe,img,video,canvas,ins,a,svg")) return true;
+    // between two ads the carpet's slot is empty for a moment; Google's mark on it says an ad was served there (B-700)
+    return /fs-flying-carpet-v3-content/.test(PV.classStr(el)) && !!el.querySelector("[data-google-query-id]");
   }
   // The stack whose markers are on the page (first in order) - for reports.
   var stackAt = 0, stackName = null;
@@ -2104,6 +2127,9 @@
               // (B-618, 2026-11-27, usatoday.com as a phone: a cover of 300 by 158 lay on the story's video for all of its
               // 46 s, the player's state "content"). There the player's state is the signal, and it has its own rule.
               try { if (el.closest("[data-pbs-root]")) return; } catch (ePb) {}
+              // Connatix keeps its ads' frames in place too, clear (opacity 0) while no ad is on (B-709, 2026-12-26, alternet.org: with
+              // the story's video paused three covers of 306x159 lay on it). Its ad on show is found by its own slot.
+              try { if (getComputedStyle(el).opacity === "0" && el.closest("[class*='cnx-']")) return; } catch (eCx) {}
               var ir = el.getBoundingClientRect();
               if (ir.width >= 120 && ir.height >= 60 && (ir.width < 400 || ir.height < 200)) {
                 var ou = PV.unitAround(el, 8);
@@ -2121,7 +2147,8 @@
           if (isOutOfPageSlot(el)) return;
           // a slot whose own-site frame holds nothing yet is no ad (Pandora, 2026-11-18)
           if (emptyOwnFrameSlot(el)) return;
-          ctx.add(el, "slot-selector: " + sm);
+          // Outbrain's widget of one paid item is covered whole: the strip with its own "Sponsored" label, inside it, is no smaller ad (B-695)
+          ctx.add(el, "slot-selector: " + sm, el.tagName === "DIV" && /^outbrain_widget_/.test(el.id || "") && PV.creativeFrame(el));
         });
       } catch (e) {}
       // ad-stack slots (publisher ad-management wrappers), filled ones only
@@ -2129,9 +2156,10 @@
         root.querySelectorAll(STACK_QUERY).forEach(function (el) {
           if (el.closest && el.closest(".html5-video-player")) return;
           if (!stackFilled(el)) return;
-          try { if (PV.pageSized(el.getBoundingClientRect())) return; } catch (eS2) {}
+          try { if (PV.pageSizedEl(el)) return; } catch (eS2) {}
           if (el.__prismTooBigAt && Date.now() - el.__prismTooBigAt < 15000) return;
-          ctx.add(el, "ad-stack: " + stackMatch(el));
+          var sk = stackMatch(el);
+          ctx.add(el, "ad-stack: " + sk, AD_STACKS.some(function (s) { return s.whole && s.stack === sk; }));
         });
       } catch (e2) {}
       // A Taboola widget taller than the screen is skipped above as page-sized (2026-11-23, four reports from CBS News on an
@@ -2292,6 +2320,21 @@
     // in no shadow tree is inside another only if that one contains it (2026-11-27, the survey's profile).
     var arr = Array.from(targets), inShadow = new Map();
     arr.forEach(function (t) { var sh = true; try { var rt = t.getRootNode ? t.getRootNode() : null; sh = !rt || rt.nodeType === 11; } catch (eR) {} inShadow.set(t, sh); });
+    // An ad stack's box with one ad lying over another in it is one ad to a person, and gets one cover (B-696, 2026-12-25, a report
+    // from soapspoiler.com on an iPhone: in Mediavine's box of 378x250 a video ad of 378x213 lay over a banner of 320x50, each
+    // with its own cover, one on the other, and the covers changed places as the ads did). Only when the box holds them both.
+    arr.forEach(function (a) {
+      if (!/^ad-stack: /.test(why.get(a) || "") || wholeCovers.has(a)) return;
+      var held = arr.filter(function (b) { return b !== a && (inShadow.get(b) ? PV.deepContains(a, b) : a.contains(b)); });
+      if (held.length < 2) return;
+      var ar = a.getBoundingClientRect(), rs = held.map(function (b) { return b.getBoundingClientRect(); });
+      if (!rs.every(function (r) { return r.left >= ar.left - 8 && r.top >= ar.top - 8 && r.right <= ar.right + 8 && r.bottom <= ar.bottom + 8; })) return;
+      for (var i = 0; i < held.length; i++) for (var j = i + 1; j < held.length; j++) {
+        if (held[i].contains(held[j]) || held[j].contains(held[i])) continue;
+        var x = rs[i], y = rs[j], w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+        if (w > 0 && h > 0 && w * h >= 0.5 * Math.min(x.width * x.height, y.width * y.height)) { wholeCovers.add(a); return; }
+      }
+    });
     arr.forEach(function (a) {
       arr.forEach(function (b) {
         if (a === b || !targets.has(a) || !targets.has(b)) return;

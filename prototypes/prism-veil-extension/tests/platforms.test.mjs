@@ -57,6 +57,19 @@ const CASES = [
     html: `<ul id="p-21" ${R(2, 100, 436, 3450)}><li id="own" ${R(2, 100, 436, 115)}><a href="/news/article-1/x.html" ${R(2, 100, 436, 114)}>A story</a></li>` +
       `<li id="paid" data-is-sponsored="true" ${R(2, 215, 436, 115)}><a href="/lifestyle/article-2/y.html" ${R(2, 215, 436, 114)}><img ${R(2, 215, 154, 116)}><span class="sponsored" ${R(160, 300, 245, 24)}>Ad Feature</span></a></li></ul>`,
     want: [["paid", "slot-selector: li[data-is-sponsored='true']"]] },
+  { name: "the site's own list of paid stories, and not the block beside it (newsweek.com, B-693)", host: "www.newsweek.com", win: PHONE,
+    html: `<div class="xk_mainStage" ${R(16, 0, 408, 366)}><p ${R(16, 0, 408, 40)}>story</p></div><div id="paid" class="x3Vpsa_sponsorInsightsSection" ${R(16, 418, 408, 366)}><h2 ${R(16, 418, 408, 40)}>Sponsored</h2><a href="/insights/x" ${R(16, 470, 408, 60)}>Sponsor Insight</a></div>`,
+    want: [["paid", "slot-selector: [class*='_sponsorInsightsSection']"]] },
+  { name: "the site's own shopping box, marked Affiliate Content, and not the story before it (dailymail.com, B-694)", host: "www.dailymail.com", win: PHONE,
+    html: `<div class="article-preview" ${R(0, 100, 440, 115)}><a href="/news/article-1/x.html" ${R(0, 100, 440, 114)}>A story</a></div><div id="shop" data-mol-fe-xpmodule-commerce-articles="mobile" ${R(0, 215, 440, 145)}><div class="xp-commerce-container" ${R(10, 220, 420, 135)}>` +
+      `<a href="/buyline/article-2/y.html" ${R(10, 220, 164, 115)}><img ${R(10, 220, 154, 115)}></a><div class="xp-commerce-affiliated" ${R(180, 310, 240, 20)}>Affiliate Content</div></div></div>`,
+    want: [["shop", "slot-selector: [data-mol-fe-xpmodule-commerce-articles]"]] },
+  { name: "AMP's own ad tag with an ad in it, and not one with nothing served (alternet.org, B-709)", host: "www.alternet.org", win: PHONE,
+    html: `<amp-ad id="a1" type="my6sense" ${R(12, 100, 320, 50)}><iframe ${R(12, 100, 320, 50)}></iframe></amp-ad><amp-ad id="a2" type="doubleclick" ${R(12, 300, 336, 280)}><div placeholder ${R(12, 300, 336, 280)}>Ad</div></amp-ad>`,
+    want: [["a1", "ad-stack: AMP"]] },
+  { name: "Connatix's clear ad frame over its paused story is no ad on show (alternet.org, B-709)", host: "amp.cntxcdm.com", win: PHONE,
+    html: `<div class="cnx-main-container" ${R(0, 0, 416, 234)}><video ${R(0, 0, 416, 234)}></video><div ${R(55, 38, 306, 156)}><iframe id="ima" src="https://imasdk.googleapis.com/js/core/bridge3.html" style="opacity:0" ${R(55, 38, 306, 156)}></iframe></div></div>`,
+    want: [] },
   { name: "OpenWeb's ad unit, and not its comment box (nypost.com)", host: "nypost.com", win: PHONE,
     html: `<div id="ow" data-openweb-ad="" data-row="1" data-column="1" ow-ad-unit-rendered="true" ${R(10, 100, 420, 300)}><div data-mini-ad-unit="true" ow-ad-unit-root="true" ${R(10, 100, 420, 300)}><div class="spotim-light" ${R(10, 100, 420, 300)}>` +
       `<div ow-ad-unit-wrapper="true" ${R(10, 100, 420, 300)}><iframe ${R(70, 100, 300, 250)}></iframe></div></div></div></div><div id="nypost-openweb-conversation" ${R(10, 500, 420, 450)}><a href="/x" ${R(10, 500, 100, 20)}>Comments</a></div>`,
@@ -137,6 +150,11 @@ const CASES = [
   ...[["mradx", "https://r.mradx.net/h5/00/x.html", "iframe[src*='mradx.net']"], ["polong", "https://newpolong.detik.com/core/html/x", "iframe[src*='newpolong.detik.com']"],
   ].map(([id, src, sel]) => ({ name: "a frame from the platform's own serving host: " + id, host: "example.com", win: DESK,
     html: `<div ${R(70, 300, 728, 90)}><iframe id="${id}" src="${src}" ${R(70, 300, 728, 90)}></iframe></div>`, want: [[id, "slot-selector: " + sel]] })),
+  // B-689, 2026-12-25: Opti Digital
+  { name: "Opti Digital's floating unit, and not the page-wide box around its ad in the story (soapcentral.com)", host: "www.soapcentral.com", win: PHONE,
+    html: `<div id="opd_sticky_Mobile_Sticky_Overlay" class="opd_adsticky opd_adsticky_Mobile_Sticky_Overlay" style="position:fixed" ${R(310, 400, 120, 240)}><div id="optidigital-adslot-Mobile_Sticky_Overlay" ${R(310, 400, 120, 240)}><iframe id="optidigital-adslot-Mobile_Sticky_Overlay-content" src="https://scripts.opti-digital.com/x.html" ${R(310, 400, 120, 240)}></iframe></div></div>` +
+      `<div id="optidigital-adslot-Mobile_Pos3" ${R(0, 100, 440, 250)}><iframe id="google_ads_iframe_4" ${R(70, 100, 300, 250)}></iframe></div>`,
+    want: [["optidigital-adslot-Mobile_Sticky_Overlay-content", /^slot-selector: /], ["google_ads_iframe_4", /^slot-selector: /]] },
   // pass 5
   ...[["exosrv", "https://x.exosrv.com/a?b=1", "iframe[src*='exosrv.com']"], ["exoclick", "https://x.exoclick.com/a?b=1", "iframe[src*='exoclick.com']"], ["juicyads", "https://x.juicyads.com/a?b=1", "iframe[src*='juicyads.com']"], ["trafficjunky", "https://x.trafficjunky.net/a?b=1", "iframe[src*='trafficjunky.net']"], ["highperformanceformat", "https://x.highperformanceformat.com/a?b=1", "iframe[src*='highperformanceformat.com']"], ["coinzilla", "https://x.coinzilla.io/a?b=1", "iframe[src*='coinzilla.io']"], ["bitmedia", "https://x.bitmedia.io/a?b=1", "iframe[src*='bitmedia.io']"], ["i-mobile", "https://x.i-mobile.co.jp/a?b=1", "iframe[src*='i-mobile.co.jp']"], ["microad", "https://x.microad.jp/a?b=1", "iframe[src*='microad.jp']"], ["lijit", "https://x.lijit.com/a?b=1", "iframe[src*='lijit.com']"], ["creativecdn", "https://x.creativecdn.com/a?b=1", "iframe[src*='creativecdn.com']"], ["omnitagjs", "https://x.omnitagjs.com/a?b=1", "iframe[src*='omnitagjs.com']"], ["sonobi", "https://x.sonobi.com/a?b=1", "iframe[src*='sonobi.com']"], ["33across", "https://x.33across.com/a?b=1", "iframe[src*='33across.com']"],
   ].map(([id, src, sel]) => ({ name: "a frame from the platform's own serving host: " + sel, host: "example.com", win: DESK,

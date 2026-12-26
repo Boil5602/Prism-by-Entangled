@@ -283,6 +283,22 @@ describe("in-page pops", () => {
     expect(held(shell)).toBe(null);
     expect(p.PV.popupPolicy.ledger("watch.example")[0].context).toMatch(/fixed over the page, slot-selector/);
   });
+  // B-688, 2026-12-25, soapspoiler.com on an iPhone: Mediavine's floating units lie in one clear fixed holder, far larger than each.
+  it("a clear fixed holder: each ad inside is held, the holder is not", async () => {
+    const p = load(); await p.pass(0);
+    const box = (b, css, up) => { const d = document.createElement("div"); d.setAttribute("data-box", b); d.style.cssText = css; up.appendChild(d); return d; };
+    const holder = box("0,400,390,400", "position:fixed;bottom:0;pointer-events:none;z-index:2147483535", document.body);
+    const player = box("12,620,178,100", "position:absolute;pointer-events:auto", holder), ad1 = box("12,620,178,100", "", player);
+    const bar = box("0,750,390,50", "position:relative;pointer-events:auto", holder), ad2 = box("45,750,300,50", "", bar);
+    // the same box in a fixed layer the page draws: the layer is the page's, and the ad in it keeps its cover
+    const layer = box("0,0,390,380", "position:fixed;top:0;background-color:rgb(255, 255, 255);z-index:999", document.body), side = box("12,20,178,100", "position:absolute", layer);
+    p.PV.coveredEls = () => [ad1, ad2, side]; p.PV.whyFor = () => "outstream-ima";
+    await p.pass(1100);
+    expect([held(player), held(bar)]).toEqual(["clear", "clear"]);
+    expect([held(holder), held(layer), held(side)]).toEqual([null, null, null]);
+    await p.pass(3000);
+    expect([held(player), held(ad1), held(bar), held(holder)]).toEqual(["clear", null, "clear", null]);
+  });
   // B-593, 2026-11-26, futurism.com on an iPhone: a video ad floating in a corner jumped up and down without end.
   it("reads no leave-alone word from what follows ? or # in a frame's address, and gives each tucked unit a place of its own", async () => {
     const p = load(); await p.pass(0);
@@ -453,6 +469,134 @@ describe("in-page pops", () => {
     expect(held(plain)).toBe(null);
     expect(p.PV.popupPolicy.ledger("watch.example")[0].dest).toBe("site-offer.invalid");
   });
+  // B-690, 2026-12-25, foxnews.com on an iPhone: a message sent through Braze over the whole page. The markup is what Braze's code draws.
+  const braze = (html, { cls = "ab-html-message ab-modal-interactions" } = {}) => {
+    const root = document.createElement("div"); root.className = "ab-iam-root v3 ab-effect-html ab-show"; root.setAttribute("data-box", "0,0,390,800"); root.style.cssText = "position:fixed;top:0;left:0;z-index:9011";
+    const f = document.createElement("iframe"); f.title = "Modal Message"; f.className = "ab-in-app-message " + cls; f.setAttribute("data-box", "0,0,390,800");
+    const d = document.implementation.createHTMLDocument(""); d.body.innerHTML = html;
+    Object.defineProperty(f, "contentDocument", { configurable: true, get: () => d });
+    root.appendChild(f); document.body.appendChild(root); return root;
+  };
+  it("tucks away a site's message sent through Braze, and gives the page its scroll and the finger's moves back", async () => {
+    const p = load(); await p.pass(0);
+    document.body.style.overflow = "hidden"; document.body.style.touchAction = "none";
+    const m = braze("<div><h2>News first</h2><p>Sign up for the newsletter</p><a href='https://watch.example/newsletters'>Sign Up</a></div>");
+    await p.pass(1100);
+    expect(held(m)).toBe("clear");
+    expect(isClear(m)).toBe(true);
+    expect(document.body.style.getPropertyValue("overflow-y")).toBe("auto");
+    expect(document.body.style.getPropertyValue("touch-action")).toBe("auto");
+    expect(p.PV.popupPolicy.ledger("watch.example")[0].dest).toBe("site-offer.invalid");
+    m.remove(); await p.pass(1100);
+    expect(document.body.style.getPropertyValue("touch-action")).toBe("none");
+    document.body.style.overflow = ""; document.body.style.touchAction = "";
+  });
+  it("leaves a Braze message that is a wall, a sign-in, a question about cookies or a request to allow ads, and a strip that slides in", async () => {
+    const p = load(); await p.pass(0);
+    const left = [
+      braze("<div><p>Create a free account to continue reading</p></div>"),
+      braze("<div><p>Welcome</p><input type='password'></div>"),
+      braze("<div><p>We use cookies on this site</p></div>"),
+      braze("<div><p>Please turn off your ad blocker</p></div>"),
+      braze("<div><p>Sign up for the newsletter</p></div>", { cls: "ab-slideup" }),
+      braze(""),
+    ];
+    await p.pass(1100);
+    left.forEach((m) => expect(held(m)).toBe(null));
+  });
+  // B-698, decision 2026-12-26: a page's own question to send notifications goes the way a pop goes, on every site.
+  const box = (html, id = "", tag = "div") => { const d = document.createElement(tag); if (id) d.id = id; d.style.cssText = "position:fixed;left:0;bottom:0;z-index:1000"; d.setAttribute("data-box", "0,620,390,180"); d.innerHTML = html; document.body.appendChild(d); return d; };
+  it("tucks away a question to send notifications, OneSignal's in any language and a site's own", async () => {
+    const p = load(); await p.pass(0);
+    const os = box("<div id='onesignal-slidedown-dialog'><p>Nous aimerions vous envoyer des alertes</p><button>Plus tard</button><button>Autoriser</button></div>", "onesignal-slidedown-container");
+    const own = box("<p>Never miss a story. Turn on notifications for breaking news.</p><button>Not now</button><button>Allow</button>");
+    await p.pass(1100);
+    expect([held(os), held(own)]).toEqual(["clear", "clear"]);
+    expect(p.PV.popupPolicy.ledger("watch.example")[0].dest).toBe("notify-prompt.invalid");
+  });
+  it("leaves a box about notifications the person opened, a page's bar, a wall, a cookie question and one with no way to refuse", async () => {
+    const p = load(); await p.pass(0);
+    const left = [
+      box("<p>Turn on notifications</p><button>Cancel</button>", "", "nav"),
+      box("<p>Get notifications. Sign in to continue reading</p><button>Not now</button>"),
+      box("<p>We use cookies to send notifications</p><button>No thanks</button>", "cookie-box"),
+      box("<p>You have 3 new notifications. Want more?</p><button>See all</button>"),
+      box("<p>Your video call has ended</p><button>Dismiss</button>"),
+    ];
+    await p.pass(1100);
+    left.forEach((m) => expect(held(m)).toBe(null));
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const mine = box("<p>Allow notifications for this show?</p><button>Cancel</button><button>Allow</button>");
+    await p.pass(1100);
+    expect(held(mine)).toBe(null);
+  });
+  // B-705, 2026-12-26, newsweek.com on an iPhone: the page's player docks in the corner while its ad plays, unmuted at a volume the phone reads as 1
+  it("tucks a docked player away once the video cover has silenced its ad, and gives it back when its story plays with sound", async () => {
+    const p = load(); await p.pass(0);
+    const vid = (o) => { const v = document.createElement("video"); v.setAttribute("data-box", "215,0,175,98"); Object.entries({ paused: false, muted: false, volume: 1, ...o }).forEach(([k, val]) => Object.defineProperty(v, k, { configurable: true, writable: true, value: val })); return v; };
+    const dock = document.createElement("div"); dock.style.cssText = "position:fixed;right:0;top:0;z-index:2147483647"; dock.setAttribute("data-box", "215,0,175,98");
+    dock.innerHTML = "<button aria-label='Close'></button><a href='https://ads.example/click'></a>";
+    const ad = vid({}), player = document.createElement("mux-player"); player.attachShadow({ mode: "open" }); const story = vid({ muted: true }); player.shadowRoot.appendChild(story);
+    dock.append(player, ad); let up = null; p.PV.vidVeil = () => up;
+    document.body.appendChild(dock);
+    await p.pass(1100); expect(held(dock)).toBe("cover");          // it sounds, as far as the page says
+    up = { mode: "ad", video: ad };
+    await p.pass(1100); expect(held(dock)).toBe("clear"); expect(isClear(dock)).toBe(true);
+    up = null; ad.remove(); story.muted = false;                   // the ad is over; the person gave the story its sound
+    await p.pass(2200); expect(held(dock)).toBe(null); expect(isClear(dock)).toBe(false);
+  });
+  // B-702, 2026-12-26, elhayat-life.com on an iPhone: the WordPress plugin Brave's newsletter box, no dialog and a quarter of the screen.
+  const mail = (words, { id = "", pos = "fixed", close = "<button aria-label='Close'></button>", more = "", tag = "div" } = {}) => {
+    const d = document.createElement(tag); if (id) d.id = id; d.style.cssText = `position:${pos};z-index:9`; d.setAttribute("data-box", "60,218,270,360");
+    d.innerHTML = `${close}<div>${words}</div><form><input placeholder="Enter your email*" data-box="90,380,200,50">${more}<button>Subscribe</button></form>`;
+    document.body.appendChild(d); return d;
+  };
+  it("tucks away a newsletter sign-up over the page that is no dialog and has a way to close", async () => {
+    const p = load(); await p.pass(0);
+    const m = mail("Sign Up for The Swamp Newsletter");
+    await p.pass(1100);
+    expect(held(m)).toBe("clear");
+    expect(p.PV.popupPolicy.ledger("watch.example")[0].dest).toBe("site-offer.invalid");
+  });
+  it("leaves a sign-up in the page, one with no way to close, a wall, an account's sign-up or sign-in, and one the person opened", async () => {
+    const p = load(); await p.pass(0);
+    const left = [
+      mail("Our newsletter", { pos: "static" }), mail("Our newsletter", { close: "" }), mail("Subscribe to continue reading"),
+      mail("Create your free account and our newsletter"), mail("Newsletter", { more: "<input type='password'>" }), mail("Newsletter", { tag: "header" }), mail("Send us a message"),
+    ];
+    await p.pass(1100);
+    left.forEach((m) => expect(held(m)).toBe(null));
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const mine = mail("Our newsletter"); await p.pass(1100);
+    expect(held(mine)).toBe(null);
+  });
+  // B-691, 2026-12-25, newsweek.com on an iPhone: Flashtalking's video ad over the whole screen, a fixed box low in the stack.
+  it("tucks away an ad server's frame over the whole screen at any z-index, and leaves one behind the page or of no ad server", async () => {
+    const p = load(); await p.pass(0);
+    p.PV.adSignalIn = (el) => { const q = "iframe[src*='flashtalking.com']"; return el.matches(q) || el.querySelector(q) ? "slot iframe[src*='flashtalking.com']" : ""; };
+    const box = (src, name) => {
+      const d = document.createElement("div"); d.setAttribute("data-box", "0,0,390,800"); d.style.cssText = "position:fixed;top:0;left:0;z-index:99999";
+      const f = document.createElement("iframe"); f.setAttribute("src", src); if (name) f.setAttribute("name", name); f.setAttribute("data-box", "0,0,390,800");
+      d.appendChild(f); document.body.appendChild(d); return d;
+    };
+    let top = null; const real = document.elementFromPoint; document.elementFromPoint = () => top;
+    try {
+      const story = document.createElement("p"); document.body.appendChild(story); top = story;
+      const ad = box("https://cdn.flashtalking.com/1/2/index.html", '{"clicks":{"clickTag1":"https://adclick.example/?to=https://shop.example/login"}}');
+      await p.pass(1100);
+      expect(held(ad)).toBe(null);                                     // behind the page
+      top = ad.firstElementChild; await p.pass(1100);
+      expect(held(ad)).toBe("clear");
+      expect(isClear(ad)).toBe(true);
+      expect(p.PV.popupPolicy.ledger("watch.example")[0].dest).toBe("cdn.flashtalking.com");
+      const other = box("https://maps.elsewhere.example/view"); top = other.firstElementChild; await p.pass(1100);
+      expect(held(other)).toBe(null);
+      other.appendChild(Object.assign(document.createElement("iframe"), { src: "https://cdn.flashtalking.com/small" })); await p.pass(1100);
+      expect(held(other)).toBe(null);                                  // a small ad beside a tool that fills the screen
+      const player = box("https://cdn.flashtalking.com/3/4/index.html"); player.appendChild(document.createElement("video")); top = player.firstElementChild; await p.pass(1100);
+      expect(held(player)).toBe(null);                                 // the page's own player with its ad in it
+    } finally { document.elementFromPoint = real; }
+  });
   it("leaves a dialog with no close control, and one that names itself a paywall", async () => {
     const p = load(); await p.pass(0);
     const a = offer({ close: false }), b = offer({ cls: "site-paywall" });
@@ -499,6 +643,20 @@ describe("in-page pops", () => {
     d.style.position = "static"; await p.pass(1100);                  // back in the article
     expect(d.style.cssText).not.toMatch(/transform/);
     expect(p.PV.popupPolicy.ledger("watch.example").length).toBe(1);
+  });
+  // B-708, 2026-12-26, nbcnewyork.com on an iPhone: the story's player holds under the header as the page is scrolled, with no close
+  // control that says so; JW Player's hidden line of text is no accessibility tool
+  it("tucks away a player with no close control that stood in the page and docks on a scroll, and leaves one that was always fixed", async () => {
+    const p = load(); await p.pass(0); const y = Object.getOwnPropertyDescriptor(window, "scrollY");
+    const { d } = player(); d.querySelector("button").remove(); d.insertAdjacentHTML("beforeend", '<div class="jw-hidden-accessibility">Seek</div>'); d.style.position = "static";
+    const always = player().d; always.querySelector("button").remove();
+    try {
+      await p.pass(1100); expect(held(d)).toBe(null);
+      Object.defineProperty(window, "scrollY", { configurable: true, value: 800 }); d.style.position = "fixed";
+      await p.pass(1100);
+      expect(held(d)).toBe("clear"); expect(held(always)).toBe(null);
+      d.style.position = "static"; await p.pass(1100); expect(d.style.cssText).not.toMatch(/transform/);
+    } finally { if (y) Object.defineProperty(window, "scrollY", y); else delete window.scrollY; }
   });
   // B-680: the player is a component. The strip docked at the top of the window and the close control are inside the
   // component's own tree; the ad's video is a child of the component, drawn through a slot, beside the title.
@@ -682,6 +840,45 @@ describe("in-page pops", () => {
     expect(held(s.dialog)).toBe(null);
     expect(document.body.style.getPropertyPriority("overflow-y")).toBe("");
     document.body.style.overflow = ""; s.host.remove();
+  });
+  // B-706 (2026-12-26, reddit.com in Safari on an iPhone): the words are beside the button, which says only Open, and its address is an app link
+  it("takes a prompt whose button says only Open, by the words beside it or by its address, and leaves an Open that names no app", async () => {
+    const p = load(); p.PV.appBannerWant = () => true; await p.pass(0);
+    const words = sheet("Open"); words.host.querySelector("h1").textContent = "View in Reddit App";
+    await p.pass(1600); expect(held(words.dialog)).toBe("clear"); words.host.remove();
+    const link = sheet("Ouvrir"); link.host.querySelector("h1").textContent = "Le meilleur de Reddit"; link.host.querySelector("a").href = "https://reddit.onelink.me/x";
+    await p.pass(1600); expect(held(link.dialog)).toBe("clear"); link.host.remove();
+    const other = sheet("Open"); other.host.querySelector("h1").textContent = "Your file is ready";
+    await p.pass(1600); expect(held(other.dialog)).toBe(null); other.host.remove();
+  });
+  // B-707 (2026-12-26, nbcnewyork.com in Safari on an iPhone): Branch draws its banner in a frame of its own
+  it("takes Branch's app banner by its frame, gives back the room it took at the top, and leaves it with the setting off", async () => {
+    const p = load(); let want = false; p.PV.appBannerWant = () => want; await p.pass(0);
+    const f = document.createElement("iframe"); f.id = "branch-banner-iframe"; f.style.cssText = "position:fixed;top:0;left:0"; f.setAttribute("data-box", "0,0,390,76"); document.body.appendChild(f);
+    document.body.style.marginTop = "76px";
+    await p.pass(1600); expect(held(f)).toBe(null);
+    want = true; await p.pass(2200);
+    expect(held(f)).toBe("clear"); expect(document.body.style.marginTop).toBe("0px");
+    want = false; await p.pass(1600);
+    expect(held(f)).toBe(null); expect(document.body.style.marginTop).toBe("76px");
+    f.remove(); document.body.style.marginTop = "";
+  });
+  // B-710 (2026-12-26): the known prompts are kept from being drawn while the setting is on, and lifted once taken
+  it("keeps a known app sheet unseen from the page's start, takes it, and never leaves a still page under an unseen sheet", async () => {
+    const p = load(); p.PV.appBannerWant = () => true; p.PV.parentAcross = (n) => n.parentElement || (n.getRootNode() && n.getRootNode().host) || null; await p.pass(0);
+    p.PV.appPrehide(true);
+    const css = () => Array.from(document.querySelectorAll("style[data-prism-ui]")).map((s) => s.textContent).join("") + (document.adoptedStyleSheets || []).length;
+    expect(css()).toMatch(/xpromo.*visibility:hidden/);
+    const s = sheet("Open"); s.host.id = "xpromo-bottom-sheet"; s.host.querySelector("h1").textContent = "View in Reddit App"; s.panel.setAttribute("data-box", "0,800,390,320");   // the panel has not slid in yet
+    document.body.style.overflow = "hidden"; document.body.className = "rpl-scroll-lock";
+    await p.pass(60);
+    expect(held(s.dialog)).toBe("clear"); expect(s.host.hasAttribute("data-prism-app-seen")).toBe(true);
+    expect(document.body.style.getPropertyValue("overflow-y")).toBe("auto");
+    s.host.remove(); document.body.className = ""; document.body.style.overflow = ""; await p.pass(1100);
+    const odd = sheet("Weiter"); odd.host.id = "xpromo-other-sheet"; odd.host.querySelector("h1").textContent = "Neues"; document.body.style.overflow = "hidden";
+    await p.pass(3000); expect(held(odd.dialog)).toBe(null); expect(odd.host.hasAttribute("data-prism-app-seen")).toBe(true);
+    odd.host.remove(); document.body.style.overflow = "";
+    p.PV.appPrehide(false); expect(document.querySelectorAll("style[data-prism-ui]").length).toBe(0);
   });
   // B-651 (2026-11-29): the prompt is looked for the moment the page stops its scroll, not at the next look a second or two on
   it("takes the prompt within half a second of the page stopping its scroll", async () => {

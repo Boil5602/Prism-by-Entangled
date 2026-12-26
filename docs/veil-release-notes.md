@@ -3,6 +3,10 @@
 One entry a version, the newest first. `scripts/release/prepare-extension.py` writes an entry and every store's step reads it
 (`scripts/release/release_notes.py`). The text is public: the Firefox listing and the App Store show it.
 
+## 0.9.141
+
+Requests from a site to send you notifications, newsletter sign-ups and video players that follow you down the page are tucked away on more sites. More ads are covered, among them paid lists and video ads on AMP pages, and an ad no longer gets two covers. The report window stays open while you use it. On iPhone and iPad, App banners is now under This site on every site, and Reddit's app prompts are stopped before they show
+
 ## 0.9.140
 
 Ads that cover the whole screen are tucked away and the page scrolls again. A video ad on Sam's Club and Walmart is covered together with its product, and CNN's shopping section is covered among the news. If a report cannot be sent, its form stays open so you can try again.

@@ -221,7 +221,7 @@
       return (PV.ART_CREDITS && PV.ART_CREDITS[name]) || "";
     } catch (e) { return ""; }
   }
-  var LOOK_PROPS = ["transform", "transform-origin", "transition", "display"];
+  var LOOK_PROPS = ["transform", "transform-origin", "transition", "display", "width", "height", "box-sizing", "min-height"];
   var lookLeaveT = 0;
   function lookKeep() { if (lookLeaveT) { clearTimeout(lookLeaveT); lookLeaveT = 0; } }
   // a panel opened by a touch is closed by a tap outside it, never by the leave a tap sends (lookScrim below)
@@ -413,16 +413,38 @@
         if (cover.__target) picsUnder(cover.__target, true);   // the look shows the element itself, its video too
         cover.__lookBox = { x0: hole.x - cr.left, y0: hole.y - cr.top, x1: hole.x - cr.left + hole.w, y1: hole.y - cr.top + hole.h };
         paintClip(cover);
-        movers.forEach(function (el) {
-          var er = el.getBoundingClientRect();
+        // Every box is measured before the first is touched, and the element keeps its size while the view is open (B-704, 2026-12-26,
+        // a report from fox8.com on an iPhone: the view showed another cover). A Taboola card's picture is a block in an inline
+        // link, its height a share of its width; the link made an inline block had no width, the card fell from 872 px to 153, and
+        // the next card came up under the hole with its cover. A link with a block in it is made a block, a box that still
+        // changes size is given the one it had, and an element that still grows shorter is held at its height.
+        var was = movers.map(function (el) { return el.getBoundingClientRect(); });
+        var keepOf = function (el) { return { el: el, saved: LOOK_PROPS.map(function (p) { return [el.style.getPropertyValue(p), el.style.getPropertyPriority(p)]; }) }; };
+        var hasBlock = function (el) { return Array.prototype.some.call(el.children, function (k) { return /^(block|flex|grid|table|flow-root|list-item)$/.test(getComputedStyle(k).display); }); };
+        var targetWas = cover.__mode === "inside" ? keepOf(target) : null;
+        movers.forEach(function (el, at) {
+          var er = was[at];
           var tx = hole.x + (er.left - tr.left) * hole.k - er.left, ty = hole.y + (er.top - tr.top) * hole.k - er.top;
-          moved.push({ el: el, saved: LOOK_PROPS.map(function (p) { return [el.style.getPropertyValue(p), el.style.getPropertyPriority(p)]; }) });
+          moved.push(keepOf(el));
           el.style.setProperty("transition", "none", "important");
           // a transform does nothing on an inline box: it is made an inline block for as long as the view is open
-          try { if (getComputedStyle(el).display === "inline") el.style.setProperty("display", "inline-block", "important"); } catch (eD) {}
+          try {
+            if (getComputedStyle(el).display === "inline") {
+              el.style.setProperty("display", hasBlock(el) ? "block" : "inline-block", "important");
+              if (er.width > 0 && er.height > 0 && (Math.abs(el.offsetWidth - er.width) > 2 || Math.abs(el.offsetHeight - er.height) > 2)) {
+                el.style.setProperty("box-sizing", "border-box", "important"); el.style.setProperty("width", er.width.toFixed(1) + "px", "important"); el.style.setProperty("height", er.height.toFixed(1) + "px", "important");
+              }
+            }
+          } catch (eD) {}
           el.style.setProperty("transform-origin", "0 0", "important");
           el.style.setProperty("transform", "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + hole.k.toFixed(4) + ")", "important");
         });
+        try {
+          if (targetWas && target.getBoundingClientRect().height < tr.height - 1) {
+            var ts = getComputedStyle(target), rim = ts.boxSizing === "border-box" ? 0 : ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce(function (s, p) { return s + (parseFloat(ts[p]) || 0); }, 0);
+            moved.push(targetWas); target.style.setProperty("min-height", Math.max(0, tr.height - rim).toFixed(1) + "px", "important");
+          }
+        } catch (eT) {}
       }
     } catch (e) {}
     // what the small view did, kept on the cover for a report (2026-11-12: three reports of a cover with no small view said
@@ -447,7 +469,16 @@
       (movers || []).slice(0, 2).forEach(function (el) { walkIn(el, 1); });
       PV.__lastLook = { at: Date.now(), why: String(cover.getAttribute("data-prism-why") || "").slice(0, 60), mode: cover.__mode, look: cover.__lookDiag, inside: inside };
     } catch (eLL) {}
-    look = { host: host, scrim: scrim, cover: cover, moved: moved, timer: setTimeout(lookClose, 20000), watch: setInterval(function () { if (!cover.isConnected) lookClose(); }, 500) };
+    // The page may put something in above the element while the view is open: the element moves with no scroll, and the hole and the
+    // ad in it go with it, so the panel goes too (B-704); where it would leave the screen the view closes.
+    var at0 = cover.getBoundingClientRect(), follow = function () {
+      var a = cover.getBoundingClientRect(), dx = a.left - at0.left, dy = a.top - at0.top;
+      if (!hole || (Math.abs(dx) < 2 && Math.abs(dy) < 2)) return;
+      var h = host.getBoundingClientRect(); at0 = a;
+      if (h.top + dy < 0 || h.bottom + dy > innerHeight || h.left + dx < 0 || h.right + dx > innerWidth) { lookClose(); return; }
+      host.style.setProperty("left", Math.round(h.left + dx) + "px", "important"); host.style.setProperty("top", Math.round(h.top + dy) + "px", "important");
+    };
+    look = { host: host, scrim: scrim, cover: cover, moved: moved, timer: setTimeout(lookClose, 20000), watch: setInterval(function () { if (!cover.isConnected) lookClose(); else follow(); }, 200) };
     addEventListener("scroll", lookClose, true);
   }
   PV.lookOpen = lookOpen; PV.lookClose = lookClose;
@@ -462,6 +493,16 @@
     for (var i = 0; i < clipRects.length; i++) { var c = clipRects[i]; dx = Math.max(dx, c.left - coverRect.left); dy = Math.max(dy, c.top - coverRect.top); }
     return { dx: Math.round(Math.min(dx, Math.max(0, coverRect.width - 40))), dy: Math.round(Math.min(dy, Math.max(0, coverRect.height - 30))) };
   };
+  // The symbol clear of the openings (B-688, 2026-12-25, a report from soapspoiler.com on an iPhone: the ad's own X, at the cover's top
+  // left, lay under the symbol, and a tap on it opened the symbol's panel). Beside the opening where there is room, else below it.
+  PV.glyphClear = function (g, holes, w, h) {
+    var x = g.x, y = g.y, hit = function (gx, gy) { return holes.filter(function (b) { return gx < b.x1 + 4 && gx + g.w > b.x0 - 4 && gy < b.y1 + 4 && gy + g.h > b.y0 - 4; })[0]; };
+    for (var i = 0, b; i < 6 && (b = hit(x, y)); i++) x = Math.round(b.x1 + 6);
+    if (x + g.w <= w - 2 && !hit(x, y)) return { x: x, y: y };
+    x = g.x;
+    for (var j = 0, c; j < 6 && (c = hit(x, y)); j++) y = Math.round(c.y1 + 6);
+    return y + g.h <= h - 2 && !hit(x, y) ? { x: x, y: y } : { x: g.x, y: g.y };
+  };
   function placeGlyph(cover) {
     try {
       var lbl = cover.firstElementChild; if (!lbl) return;
@@ -472,7 +513,8 @@
         p = p.parentElement; d++;
       }
       var o = PV.glyphInset(cr, clips);
-      lbl.style.left = (6 + o.dx) + "px"; lbl.style.top = (6 + o.dy) + "px";
+      var at = PV.glyphClear({ x: 6 + o.dx, y: 6 + o.dy, w: lbl.offsetWidth, h: lbl.offsetHeight }, cover.__holeBoxes || [], cr.width, cr.height);
+      lbl.style.left = at.x + "px"; lbl.style.top = at.y + "px";
     } catch (e) {}
   }
 
@@ -489,7 +531,7 @@
       cover.__bleedKey = key;
       var l = 0, r = 0;
       if (tr.width >= 60 && !/hidden|clip|auto|scroll/.test(getComputedStyle(target).overflowX || "")) {
-        var lo = tr.left, hi = tr.right;
+        var lo = tr.left, hi = tr.right, flo = lo, fhi = hi;
         for (var i = 0; i < all.length && i < 400; i++) {
           var e = all[i]; if (e === cover || cover.contains(e)) continue;
           var q = e.getBoundingClientRect();
@@ -507,9 +549,13 @@
           }
           if (!seen || qr - ql < 2) continue;
           if (ql < lo) lo = ql; if (qr > hi) hi = qr;
+          if (e.tagName === "IFRAME") { if (ql < flo) flo = ql; if (qr > fhi) fhi = qr; }
         }
-        l = Math.max(0, Math.min(48, tr.left - Math.max(lo, 0)));
-        r = Math.max(0, Math.min(48, Math.min(hi, innerWidth) - tr.right));
+        // An ad's own frame is followed to the screen's edges (B-692, 2026-12-25, a report from an article on newsweek.com on an
+        // iPhone: Kargo's banner has a box of 300 px in the middle of the screen and a frame of 645 px in it, drawn from edge to
+        // edge; the 48 px left a strip of 22 px of the ad bare at each side). The 48 px stay for what is no frame.
+        l = Math.max(0, tr.left - Math.max(flo, 0), Math.min(48, tr.left - Math.max(lo, 0)));
+        r = Math.max(0, Math.min(fhi, innerWidth) - tr.right, Math.min(48, Math.min(hi, innerWidth) - tr.right));
         if (l < 2) l = 0; if (r < 2) r = 0;
       }
       cover.style.left = (-Math.round(l)) + "px"; cover.style.right = (-Math.round(r)) + "px";
@@ -545,6 +591,8 @@
         if (r.width < 8 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return;   // wholly on the screen
         var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         if (!top || cover.contains(top) || (top.closest && top.closest("[data-prism-ui],[data-prism-veil]"))) return;
+        // what is met there is the ad's own X, through its opening: the press is the X's, and no box goes over it (B-688)
+        if ((cover.__holeBoxes || []).some(function (b) { return b.el && (b.el === top || b.el.contains(top)); })) return;
         // a fixed bar of the page's over the symbol: the symbol goes below it
         var f = top, bar = null;
         for (var i = 0; f && f.nodeType === 1 && i < 12 && f !== document.body; i++, f = f.parentElement) {
@@ -1083,12 +1131,18 @@
     footMemo.set(e, { at: now, top: Math.round(r.top), h: Math.round(r.height), foot: foot - r.top });
     return foot;
   }
+  // A BAR NOBODY SEES IS NO BAR (B-697, 2026-12-26, a report from themirror.com in Safari on an iPhone: a cover was cut 100 px over
+  // the foot of the screen and the ad showed there). Freestar's footer strip, `#fs-sticky-footer`, has a ground of its own and
+  // stands 100 px high at the foot from the start; its code hides it (visibility: hidden) while it has no ad to show.
+  function barShows(e) {
+    try { var cs = getComputedStyle(e); return cs.visibility !== "hidden" && cs.display !== "none" && !(parseFloat(cs.opacity) < 0.05); } catch (x) { return true; }
+  }
   function pickTopBar() {
     // Strips held one under another are one bar (B-538, CBS News on a phone: its live strip holds under the nav, at the nav's foot,
     // and only a strip at the very top was taken, so covers rode over the live strip). Taken from the top down: a strip that starts
     // at or above the foot of the bar so far carries the bar down to its own foot, to half the window at most.
     var t = 0, from = 0, el = null, els = [], meas = [];
-    for (var i0 = 0; i0 < barCands.length; i0++) { if (barCands[i0].isConnected) meas.push({ e: barCands[i0], r: barCands[i0].getBoundingClientRect() }); }
+    for (var i0 = 0; i0 < barCands.length; i0++) { if (barCands[i0].isConnected && barShows(barCands[i0])) meas.push({ e: barCands[i0], r: barCands[i0].getBoundingClientRect() }); }
     meas.sort(function (a, b) { return a.r.top - b.r.top; });
     for (var i = 0; i < meas.length; i++) {
       var e = meas[i].e, r = meas[i].r;
@@ -1120,7 +1174,7 @@
     var b = innerHeight, bel = null;
     for (var j = 0; j < barCands.length; j++) {
       var e2 = barCands[j];
-      if (!e2.isConnected) continue;
+      if (!e2.isConnected || !barShows(e2)) continue;
       var r2 = e2.getBoundingClientRect();
       if (r2.width < innerWidth * 0.5 || r2.height <= 0 || r2.height > innerHeight * 0.4) continue;
       if (r2.bottom < innerHeight - 2 || r2.top < innerHeight * 0.5 || r2.top >= b) continue;
@@ -1397,6 +1451,7 @@
     var key = boxes.map(function (b) { return [b.x0, b.y0, b.x1, b.y1].join(","); }).join(";");
     if (key !== (cover.__holeKey || "")) {
       cover.__holeKey = key; cover.__holeBoxes = boxes;
+      placeGlyph(cover);
       if (boxes.length && PV.recordError && !cover.__holeLogged) {
         cover.__holeLogged = true;
         PV.recordError("cover holes " + boxes.map(function (b) { return b.el.tagName + "." + PV.classStr(b.el).slice(0, 30) + " " + (b.x1 - b.x0) + "x" + (b.y1 - b.y0); }).join(" | "));

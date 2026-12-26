@@ -723,6 +723,25 @@ function veilLogAppend(rec) {
     });
   }).catch(function () {});
 }
+// The last copy that said hello in a frame (B-701, 2026-12-26), kept for ten minutes and only for this run of the browser: the word
+// above may miss an older copy, whose link still gets answers; it hears of the newer copy in the answer to its own question. Only
+// where the browser names the document a message comes from, and only for that document: a tab and frame alone would let a hello
+// from one page stand down PRISM's copy on the next page of the tab.
+var copyMem = {};
+function copyKey(s) { return s && s.tab && typeof s.tab.id === "number" ? "pv:copy:" + s.tab.id + ":" + (s.frameId || 0) : ""; }
+function copyStore() { try { return (chrome.storage && chrome.storage.session) || null; } catch (e) { return null; } }
+function copyKeep(sender, msg) {
+  var k = copyKey(sender), st = copyStore(); if (!k || !sender.documentId) return;
+  var o = {}; o[k] = copyMem[k] = { copy: msg.copy, at: msg.start, doc: sender.documentId, kept: Date.now() };
+  try { if (st) st.set(o, function () { void chrome.runtime.lastError; }); } catch (e) {}
+}
+function copyLast(sender, done) {
+  var k = copyKey(sender), st = copyStore();
+  var give = function (c) { done(c && c.doc && c.doc === sender.documentId && Date.now() - c.kept < 600000 ? c : null); };
+  if (!k || !sender.documentId) { done(null); return; }
+  if (copyMem[k] || !st) { give(copyMem[k]); return; }
+  try { st.get(k, function (r) { void chrome.runtime.lastError; give(r && r[k]); }); } catch (e) { done(null); }
+}
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (msg && msg.type === "pv:live-stream") { liveStreamId(sender, sendResponse); return true; }
   if (msg && msg.type === "pv:offscreen-idle") { closeOffscreen(); return; }
@@ -733,6 +752,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       if (sender && sender.tab && typeof sender.tab.id === "number" && typeof msg.copy === "string" && msg.copy.length <= 40 && typeof msg.start === "number") {
         var to = sender.documentId ? { documentId: sender.documentId } : { frameId: sender.frameId || 0 };
         chrome.tabs.sendMessage(sender.tab.id, { type: "pv:copy-newer", copy: msg.copy, at: msg.start }, to, function () { void chrome.runtime.lastError; });
+        copyKeep(sender, msg);
       }
     } catch (eH) {}
     return;
@@ -761,7 +781,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   }
   if (msg && msg.type === "pv:live-reading") { if (sender && sender.tab) liveTitle(sender.tab.id, !!msg.on); return; }
   if (msg && msg.type === "pv:live-ended") { liveTitle(msg.tabId, false); return; }
-  if (msg && msg.type === "pv:ping") { sendResponse({ ok: true }); return; }   // a page's copy asks if its link still works (src/main.js askLink)
+  if (msg && msg.type === "pv:ping") { copyLast(sender, function (c) { sendResponse(c ? { ok: true, copy: c.copy, at: c.at } : { ok: true }); }); return true; }   // a page's copy asks if its link still works (src/main.js askLink)
   if (msg && msg.type === "prism-report-consent") { reportConsentNeeded(function (need) { sendResponse({ need: need }); }); return true; }
   if (msg && msg.type === "prism-report-send") { sendReport(msg.report || {}, sendResponse); return true; }
   if (msg && msg.type === "prism-settings-pass") { sendResponse({ ok: settingsPassGood(String(msg.pass || ""), sender) }); return; }

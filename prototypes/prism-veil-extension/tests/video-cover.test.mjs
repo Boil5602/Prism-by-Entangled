@@ -614,6 +614,11 @@ describe("Akamai Media Player", () => {
     const F = "*://static.foxnews.com/static/orion/html/video/iframe/*";
     for (const c of m.content_scripts) if (c.matches.includes("<all_urls>")) expect(c.exclude_matches).toContain(F);
     expect(m.content_scripts.filter((c) => c.all_frames && c.matches.includes(F)).length).toBe(2);
+    // B-709: Connatix's player and AMP's paid lists, each in a frame of its own; an AMP frame gets no script in the page's own world
+    const C = "*://amp.cntxcdm.com/amp-embed/*", A = "*://*.ampproject.net/*/frame.html*";
+    for (const c of m.content_scripts) if (c.matches.includes("<all_urls>")) { expect(c.exclude_matches).toContain(C); expect(c.exclude_matches).toContain(A); }
+    expect(m.content_scripts.filter((c) => c.all_frames && c.matches.includes(C)).length).toBe(2);
+    expect(m.content_scripts.filter((c) => c.matches.includes(A)).map((c) => c.world || "")).toEqual([""]);
   });
 });
 

@@ -26,7 +26,8 @@
   (PV.adSignalIn: an ad server's element, an AdChoices link, a slot selector), else PRISM's own rule "at the top of the stack" (pop
   networks serve from throwaway domains, aether.ist's two among them, so no list of hosts can name them). Left alone, by their own
   markers: consent dialogs, sign-in and payment frames, accessibility tools, a page in full screen, PRISM's own; and, unless an ad
-  signal is in them, chat and help widgets, surveys, notification prompts, app banners and video players.
+  signal is in them, chat and help widgets, surveys, app banners and video players. A notification prompt is
+  tucked away by a rule of its own (B-698).
   Observe-only otherwise: nothing is clicked, removed or loaded.
 */
 (function () {
@@ -55,9 +56,13 @@
   // a frame, not a name (B-593, 2026-11-26, futurism.com on an iPhone: the ad player's frame carries a long list of settings in
   // its address, one of them held the letters of a word in the leave-alone list, and a video ad floating in a corner was left as
   // a pop and covered in place of being tucked away).
+  // The same holds for a frame's name (B-691, 2026-12-25): an ad server hands its frame the whole of its data there, the click
+  // addresses in it; a name is read up to the first { < or ;.
+  // JW Player's own line of hidden text, class jw-hidden-accessibility, is no tool for accessibility (B-708): it excused every one
+  // of its players from being tucked away.
   function marks(el) {
     var s = "";
-    try { s = (el.id || "") + " " + (typeof el.className === "string" ? el.className : "") + " " + (el.getAttribute("aria-label") || "") + " " + (el.getAttribute("title") || "") + " " + (el.getAttribute("name") || "") + " " + String(el.getAttribute("src") || "").split(/[?#]/)[0]; } catch (e) {}
+    try { s = (el.id || "") + " " + (typeof el.className === "string" ? el.className.replace(/\bjw-hidden-accessibility\b/g, "") : "") + " " + (el.getAttribute("aria-label") || "") + " " + (el.getAttribute("title") || "") + " " + String(el.getAttribute("name") || "").split(/[{<;?#]/)[0] + " " + String(el.getAttribute("src") || "").split(/[?#]/)[0]; } catch (e) {}
     return s;
   }
   function anyMark(el, re) {
@@ -221,6 +226,42 @@
     if (LEAVE_HARD.test(m) || WALL_WORDS.test(m) || !/offer|promo|discount/i.test(m)) return null;   // narrower than a dialog's words: nothing in the frame can be read
     return { dest: OFFER, reason: "the site's own offer in a frame over the page", kind: "offer" };
   }
+  // A MESSAGE THE SITE SENDS THROUGH BRAZE (B-690, 2026-12-25, a report from an article on foxnews.com in Safari on an iPhone: a
+  // window over the whole page, and the page could not be scrolled). Braze is a service that sends a site's own marketing
+  // messages. Its published code (Web SDK 6.2) draws one in a fixed box `.ab-iam-root` at z-index 9011: a frame whose words the
+  // code writes into it, with no address, or a dialog. No rule above saw it: the frame has no address and no name, and a close
+  // control in it is not the page's. The box counts when its message is one that takes the page over (Braze's own mark
+  // `ab-modal-interactions`; a strip that slides in has none). It is read first, and left when it is a wall, a sign-in, a
+  // question about cookies or a request to allow ads, when it cannot be read, and when the person opened it (asked).
+  var WALL_SAYS = /(subscribe|sign in|log ?in|register|create an? (free )?account|join)[^.!?]{0,60}\bto (continue|keep|finish|read|watch|unlock)|(continue|keep) (reading|watching)|we use cookies|accept (all )?cookies/i;
+  function messageBoxes() {
+    var out = [], bs = [];
+    try { bs = document.querySelectorAll(".ab-iam-root"); } catch (e) {}
+    for (var i = 0; i < bs.length && i < 4; i++) {
+      var b = bs[i];
+      try {
+        if (b.getAttribute("data-prism-held") || seen.has(b)) continue;
+        if (!b.querySelector(".ab-in-app-message.ab-modal-interactions")) continue;
+        var cs = getComputedStyle(b);
+        if (cs.position !== "fixed" || cs.display === "none" || cs.visibility === "hidden" || !onScreen(b)) continue;
+        out.push(b);
+      } catch (e2) {}
+    }
+    return out;
+  }
+  function messagePop(b) {
+    try { var fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs && (fs === b || b.contains(fs) || fs.contains(b))) return null; } catch (e) {}
+    if (asked(b)) return null;
+    try {
+      var f = b.querySelector("iframe.ab-in-app-message"), box = b;
+      if (f) { box = f.contentDocument && f.contentDocument.body; if (!box || !box.children.length || /ab-start-hidden/.test(f.className)) return null; }   // not filled yet: read at the next look
+      if (anyMark(b, LEAVE_HARD) || anyMark(b, WALL_WORDS) || anyMark(box, WALL_WORDS) || adsAsk(b)) return null;
+      if (box.querySelector("input[type='password']")) return null;
+      var c = box.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll("style,script,template,noscript"), function (n) { n.remove(); });
+      if (WALL_SAYS.test(String(c.textContent || "").slice(0, 4000).replace(/\s+/g, " "))) return null;
+    } catch (e2) { return null; }
+    return { dest: OFFER, reason: "the site's own message over the page, sent through Braze", kind: "offer" };
+  }
   function dialogPop(el) {
     try { var fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs && (fs === el || el.contains(fs) || fs.contains(el))) return null; } catch (e) {}
     if (asked(el)) return null;
@@ -270,6 +311,51 @@
   // the component drawn through a slot. A search of the page alone met neither, and the way up by parents never reached the
   // strip. The videos of every tree are looked at, and the way up follows the slot a video is drawn in. In a strip the video
   // is less than 40% of the box: there it counts when it takes most of the strip's height and a quarter of its box.
+  // A SIGN-UP FOR A NEWSLETTER OVER THE PAGE (B-702, 2026-12-26, a report from elhayat-life.com in Safari on an iPhone: a box of
+  // 270x360 in the middle of the screen). It was drawn by the WordPress plugin Brave (`.brave_popup`), with no mark of a dialog and
+  // a quarter of the screen in size, so ownOffer passed it. Read from what such a box must have: a field for an e-mail address in
+  // a box fixed over the page, words that offer a newsletter, news or a discount, and a way to close it; the person did not open
+  // it. Left alone: a sign-in or a sign-up for an account (a password field, its words), a wall, a question about cookies, the
+  // page's header or menu, and a box that can be scrolled away with the page.
+  var MAIL_FIELD = "input[type='email'],input[name*='email' i],input[id*='email' i],input[placeholder*='email' i],input[placeholder*='e-mail' i]";
+  var MAIL_OFFER = /newsletter|subscri|sign up|signup|inbox|mailing list|\d ?% off|discount|coupon|stay (up to date|informed|in the loop)|never miss|don.t miss/i;
+  var ACCOUNT_SAYS = /\b(log ?in|sign ?in|password|create (an |your |my )?(free )?account|check ?out|your order)\b/i;
+  function mailBoxes() {
+    var out = [], fs = [];
+    try { fs = document.querySelectorAll(MAIL_FIELD); } catch (e) {}
+    for (var i = 0; i < fs.length && i < 40 && out.length < 3; i++) {
+      try {
+        if (fs[i].type === "hidden" || fs[i].closest("[data-prism-ui],[data-prism-held]")) continue;
+        var box = null;
+        for (var n = fs[i].parentElement, d = 0; n && d < 24 && n !== document.body && n !== document.documentElement; n = n.parentElement, d++) if (getComputedStyle(n).position === "fixed") box = n;   // the outermost: its dark ground goes with it
+        if (!box || seen.has(box) || out.indexOf(box) >= 0 || !onScreen(box)) continue;
+        var fr = fs[i].getBoundingClientRect(), r = box.getBoundingClientRect();
+        if (fr.width < 40 || fr.height < 10 || fr.bottom <= 0 || fr.top >= innerHeight || r.width * r.height < innerWidth * innerHeight * 0.08) continue;
+        out.push(box);
+      } catch (e2) {}
+    }
+    return out;
+  }
+  function mailPop(el) {
+    try { var fse = document.fullscreenElement || document.webkitFullscreenElement; if (fse && (fse === el || el.contains(fse) || fse.contains(el))) return null; } catch (e) {}
+    if (asked(el)) return null;
+    try {
+      if (/^(HEADER|NAV|FOOTER)$/.test(el.tagName) || el.querySelector("nav,header,[role='navigation'],input[type='password']")) return null;
+      if (anyMark(el, LEAVE_HARD) || anyMark(el, WALL_WORDS) || adsAsk(el) || !closeControl(el)) return null;
+      var w = wordsOf(el);
+      if (w.length > 1200 || !MAIL_OFFER.test(w) || WALL_SAYS.test(w) || ACCOUNT_SAYS.test(w)) return null;
+    } catch (e2) { return null; }
+    return { dest: OFFER, reason: "a sign-up for the site's e-mails over the page, with a close control", kind: "offer" };
+  }
+  // A PLAYER WITH NO CLOSE CONTROL THAT DOCKS AS THE PAGE IS SCROLLED (B-708, 2026-12-26, a report from nbcnewyork.com in Safari on an
+  // iPhone: the story's player, 440x248, held under the header, its ad playing with no sound). A close control told a floating
+  // player from a page that keeps its one player fixed, as YouTube's phone site does. The page's own move says it too: the same
+  // video stood in the page, in no fixed box, and is in one now that the page is scrolled.
+  var inPlace = new WeakSet();
+  function inFixed(v) {
+    for (var n = flatUp(v), d = 0; n && d < 24 && n !== document.body && n !== document.documentElement; n = flatUp(n), d++) if (n.nodeType === 1 && n.tagName !== "SLOT" && getComputedStyle(n).position === "fixed") return true;
+    return false;
+  }
   function floatingPlayers() {
     var out = [], roots = [];
     try { roots = PV.collectRoots ? PV.collectRoots() : [document]; } catch (e) { roots = [document]; }
@@ -278,6 +364,7 @@
       for (var i = 0; i < vs.length && left > 0; i++, left--) {
         var v = vs[i];
         try {
+          if (!inFixed(v)) { var fr = v.getBoundingClientRect(); if (fr.width >= 120 && fr.height >= 60) inPlace.add(v); }
           if (v.srcObject || !(v.muted || v.paused || v.volume === 0)) continue;
           if (document.pictureInPictureElement === v) continue;
           var vr = v.getBoundingClientRect(); if (vr.width < 120 || vr.height < 60) continue;
@@ -285,7 +372,7 @@
             if (n.nodeType !== 1 || n.tagName === "SLOT" || getComputedStyle(n).position !== "fixed") continue;
             var r = n.getBoundingClientRect(), a = r.width * r.height, va = vr.width * vr.height;
             var fills = va >= a * 0.4 || (vr.height >= r.height * 0.7 && va >= a * 0.25);
-            if (onScreen(n) && a <= innerWidth * innerHeight * 0.34 && fills && closeControl(n) && out.indexOf(n) < 0) out.push(n);
+            if (onScreen(n) && a <= innerWidth * innerHeight * 0.34 && va <= innerWidth * innerHeight * 0.34 && fills && (closeControl(n) || (inPlace.has(v) && scrollY > 0)) && out.indexOf(n) < 0) out.push(n);
             break;
           }
         } catch (e2) {}
@@ -301,6 +388,66 @@
   // the source. Tucked away like an offer, counted and listed with the popups under a name of its own; nothing is pressed.
   var APP = "https://app-prompt.invalid/";
   var APP_WORDS = /^\s*(add .{0,30}to (your )?home ?screen|open (in|with) (the |our )?.{0,24}app|get (the|our) .{0,20}app|install( the| our)? .{0,20}app|use (the|our) .{0,20}app|continue in (the |our )?.{0,20}app|download (the|our) .{0,20}app|view in (the |our )?.{0,20}app|switch to (the |our )?.{0,20}app)\s*$/i;
+  // THE WORDS BESIDE THE BUTTON, AND THE ADDRESS BEHIND IT (B-706, 2026-12-26, a report from reddit.com in Safari on an iPhone with
+  // the setting on): the sheet says `View in Reddit App` in words of its own, and its button says only `Open`, a link to
+  // reddit.onelink.me. So a button of a plain word counts when the few words round it name the app, and a link counts by its
+  // address when that is a service that opens or gets an app, in any language. The box must still be a prompt as above.
+  var APP_PRESS = /^\s*(open|get|install|download|continue|view|use|go to|launch)( (the )?app)?\s*$/i;
+  var APP_SAYS = /\b(add .{0,30}to (your )?home ?screen|(open|view|see|get|use|install|download|continue|read|watch|try|better|best|faster|more)\b[^.!?]{0,40}\bapp)\b/i;
+  var APP_HOSTS = /(^|\.)(onelink\.me|app\.link|page\.link|adj\.st|bnc\.lt|smart\.link|sng\.link|apps\.apple\.com|itunes\.apple\.com|play\.google\.com)$/i;
+  function appLink(b) { try { return b.tagName === "A" && (/^itms-apps?:/i.test(b.getAttribute("href") || "") || APP_HOSTS.test(b.hostname || "")); } catch (e) { return false; } }
+  // A PROMPT DRAWN BY A SERVICE FOR APP BANNERS (B-707, 2026-12-26, a report from nbcnewyork.com in Safari on an iPhone with the
+  // setting on): Branch draws its banner in a frame of its own, `iframe#branch-banner-iframe`, 440x76 at the foot, and no button of
+  // it is in the page. Known by the service's own mark: Branch's, and the two common scripts named smartbanner. The room such a
+  // banner takes on <body> (a margin of its height at the top) is given back while it is tucked away.
+  var APP_BOXES = "iframe#branch-banner-iframe,#branch-banner,#smartbanner,.smartbanner";
+  function appRoom(rec) {
+    try {
+      var b = document.body, h = rec.el.offsetHeight, m = parseFloat(b.style.getPropertyValue("margin-top"));
+      if (!rec.saved || !(h > 0) || !(m > 0) || Math.abs(m - h) > 2) return;
+      if (!rec.saved.has(b)) rec.saved.set(b, {});
+      var s = rec.saved.get(b); if (!s["margin-top"]) s["margin-top"] = [b.style.getPropertyValue("margin-top"), b.style.getPropertyPriority("margin-top")];
+      b.style.setProperty("margin-top", "0px", "important");
+    } catch (e) {}
+  }
+  // A KNOWN PROMPT IS NEVER DRAWN (B-710, 2026-12-26, asked whether Reddit's sheets can be stopped before they show: they slid in and
+  // went, and the page moved). With the setting on, a style put in as the page starts keeps the known ones unseen (visibility, so
+  // the page still lays them out and finds them): Reddit's by the name it gives them, xpromo, and the banner services above. The
+  // guard then takes it as before, counts and lists it, and lifts the style from it (`data-prism-app-seen`), so Show and Preview
+  // have something to show. A known sheet that stops the page's scroll and that the guard does not take within 1.2 s is let be
+  // seen: a page must never stand still for a thing nobody sees. Not used where the person always allows this site's prompts.
+  var XPROMO = "[id*='xpromo'][id*='sheet'],[id*='xpromo'][id*='modal']", PREHIDE = XPROMO + "," + APP_BOXES;
+  var preStyle = null, preSheet = null, preAt = new WeakMap();
+  PV.appPrehide = function (on) {
+    try {
+      if (on && PV.popupPolicy) { var d = PV.popupPolicy.evaluate({ site: site, url: APP }); if (d && d.action !== "intercept") on = false; }
+      if (!on) {
+        if (preStyle) { preStyle.remove(); preStyle = null; }
+        if (preSheet) { document.adoptedStyleSheets = Array.prototype.filter.call(document.adoptedStyleSheets, function (s) { return s !== preSheet; }); preSheet = null; }
+        return;
+      }
+      if (preStyle || preSheet) return;
+      var css = PREHIDE.split(",").map(function (s) { return s + ":not([data-prism-app-seen])"; }).join(",") + "{visibility:hidden !important}";
+      preStyle = document.createElement("style"); preStyle.setAttribute("data-prism-ui", "1"); preStyle.textContent = css;
+      (document.head || document.documentElement).appendChild(preStyle);
+      if (!preStyle.sheet) { var sh = new CSSStyleSheet(); sh.replaceSync(css); document.adoptedStyleSheets = Array.prototype.slice.call(document.adoptedStyleSheets || []).concat([sh]); preSheet = sh; }   // a page whose policy refuses the style
+    } catch (e) {}
+  };
+  function preSeen(el) { try { for (var n = el, i = 0; n && i < 20; n = PV.parentAcross ? PV.parentAcross(n) : n.parentElement, i++) if (n.nodeType === 1 && n.matches(PREHIDE)) { n.setAttribute("data-prism-app-seen", "1"); return; } } catch (e) {} }
+  // Reddit's sheets by their name: the box around the panel, as soon as it is laid out and before the panel has slid in
+  function xpromoBoxes(out) {
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll(XPROMO), function (h) {
+        if (out.length >= 2 || !h.shadowRoot || !(Array.prototype.some.call(h.querySelectorAll("a"), appLink) || APP_SAYS.test(wordsOf(h).slice(0, 400)))) return;
+        var box = null; Array.prototype.some.call(h.shadowRoot.querySelectorAll("*"), function (n) { if (getComputedStyle(n).position === "fixed" && onScreen(n)) box = n; return !!box; });
+        if (box) { if (!box.getAttribute("data-prism-held")) { box.__prismAppWords = "Reddit's own sheet for its app"; out.push(box); } return; }
+      });
+      if (scrollLocked()) Array.prototype.forEach.call(document.querySelectorAll(PREHIDE), function (h) {
+        if (h.hasAttribute("data-prism-app-seen")) return;
+        if (!preAt.has(h)) preAt.set(h, Date.now()); else if (Date.now() - preAt.get(h) > 1200) h.setAttribute("data-prism-app-seen", "1");
+      });
+    } catch (e) {}
+  }
   var appAt = 0;
   // A PROMPT INSIDE A COMPONENT'S SHEET (B-650, 2026-11-29, a report from reddit.com in Safari on an iPhone: with the page still
   // for a moment a sheet `Get the best of Reddit in the app` came over its foot, with the button `Get the Reddit App`, and
@@ -335,10 +482,18 @@
   function appPrompts() {
     var out = [];
     if (!(PV.appBannerWant && PV.appBannerWant())) return out;
+    xpromoBoxes(out);
     if (Date.now() - appAt < 900) return out;
     appAt = Date.now();
     var roots = []; try { roots = PV.collectRoots ? PV.collectRoots() : [document]; } catch (e) { roots = [document]; }
     var left = 3000;
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll(APP_BOXES), function (n) {
+        if (n.getAttribute("data-prism-held") || n.closest("[data-prism-ui],[data-prism-held]") || getComputedStyle(n).position !== "fixed" || !onScreen(n)) return;
+        var r = n.getBoundingClientRect(); if (r.width < innerWidth * 0.5 || r.height < 30 || r.height > innerHeight * 0.6) return;
+        n.__prismAppWords = "an app banner service"; out.push(n);
+      });
+    } catch (eA) {}
     for (var ri = 0; ri < roots.length && left > 0 && out.length < 2; ri++) {
       var bs = []; try { bs = roots[ri].querySelectorAll("button,a,[role='button']"); } catch (e1) {}
       for (var i = 0; i < bs.length && left > 0 && out.length < 2; i++, left--) {
@@ -350,13 +505,15 @@
           // Home Screen` are a child of the component (`fluent-button`), drawn through that slot. A button with no words of its
           // own takes the words of the component it is the inside of.
           if (!t) { var rn = b.getRootNode ? b.getRootNode() : null; if (rn && rn.host) { t = rn.host.textContent || ""; if (t.length > 300) continue; t = t.replace(/\s+/g, " ").trim(); } }
-          if (t.length > 60 || !APP_WORDS.test(t)) continue;   // the words without the blank space the markup puts around them (B-650: 72 characters for 18 of words)
+          var named = t.length <= 60 && APP_WORDS.test(t), linked = appLink(b), said = named || linked;
+          if (!said && !(t.length <= 30 && APP_PRESS.test(t))) continue;   // the words without the blank space the markup puts around them (B-650: 72 characters for 18 of words)
           for (var n = b, d = 0; n && d < 14 && n !== document.body && n !== document.documentElement; n = flatUp(n), d++) {
             if (n.getAttribute && (n.hasAttribute("data-prism-ui") || n.getAttribute("data-prism-held"))) break;
+            if (!said && d && wordsLen(n) <= 400) { var ws = wordsOf(n); if (ws.length <= 400 && APP_SAYS.test(ws)) { said = true; t = APP_SAYS.exec(ws)[0]; } }
             if (n.tagName === "SLOT" || getComputedStyle(n).position !== "fixed") continue;
             var r = n.getBoundingClientRect();
             var edge = r.top <= 8 || r.bottom >= innerHeight - 8;
-            if (onScreen(n) && edge && r.width >= innerWidth * 0.5 && r.height >= 40 && r.height <= innerHeight * 0.5 && wordsLen(n) <= 400 && !appBar(n)) { var box = sheetAround(n); if (out.indexOf(box) < 0 && !box.getAttribute("data-prism-held")) { box.__prismAppWords = t.replace(/\s+/g, " ").trim().slice(0, 60); out.push(box); } }
+            if (said && onScreen(n) && edge && r.width >= innerWidth * 0.5 && r.height >= 40 && r.height <= innerHeight * 0.5 && wordsLen(n) <= 400 && !appBar(n)) { var box = sheetAround(n); if (out.indexOf(box) < 0 && !box.getAttribute("data-prism-held")) { box.__prismAppWords = t.replace(/\s+/g, " ").trim().slice(0, 60); out.push(box); } }
             break;
           }
         } catch (e2) {}
@@ -377,6 +534,51 @@
     try { var fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs && (fs === el || el.contains(fs) || fs.contains(el))) return null; } catch (e) {}
     if (anyMark(el, LEAVE_HARD)) return null;
     return { dest: APP, reason: "the page's own prompt for its app: " + (el.__prismAppWords || ""), kind: "app" };
+  }
+  // THE PAGE'S OWN QUESTION TO SEND NOTIFICATIONS (B-698, decision 2026-12-26: tucked away on every site). A box fixed over the
+  // page asks for it with a button to agree and one to refuse, before the browser's own question; OneSignal's slides in at the
+  // top or the foot (`#onesignal-slidedown-container`, soapspoiler.com and newsweek.com). It counts when a button in it refuses
+  // or closes, its few words speak of notifications and ask, and the person did not open it. Read from the button up, as an app
+  // prompt is; a button whose words are not such is read once. OneSignal's box is known by its own id too, for a page in another
+  // language. Left alone: a header or menu, a wall, a sign-in, a question about cookies, a page's own form of settings. The
+  // browser's own question is the browser's, and nothing here answers either one.
+  var NOTIFY = "https://notify-prompt.invalid/", ONESIGNAL = "#onesignal-slidedown-container,#onesignal-popover-container";
+  var REFUSE = /^(no\b|not (now|yet|interested)|later|maybe later|remind me later|cancel|dismiss|close|block|never|deny|decline|disallow|don.?t allow|skip|[x\u00d7\u2715\u2716]$)/i;
+  var NOTIFY_SAYS = /\bnotifications?\b/i, NOTIFY_ASKS = /\b(allow|send|show|get|receive|enable|turn on|subscribe|sign up|like to|want|stay|never miss|don.t miss|be the first)\b/i;
+  var notRefuse = new WeakSet(), notifyAt = 0;
+  function wordsOf(n) {
+    var c = n.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll("style,script,template,noscript"), function (x) { x.remove(); });
+    return String(c.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function notifyPrompts() {
+    var out = [];
+    var take = function (n) { if (n && out.indexOf(n) < 0 && !n.getAttribute("data-prism-held") && getComputedStyle(n).position === "fixed" && onScreen(n)) out.push(n); };
+    try { Array.prototype.forEach.call(document.querySelectorAll(ONESIGNAL), take); } catch (e0) {}
+    if (Date.now() - notifyAt < 900) return out;
+    notifyAt = Date.now();
+    var bs = []; try { bs = document.querySelectorAll("button,a,[role='button'],input[type='button']"); } catch (e1) {}
+    for (var i = bs.length - 1, left = 3000; i >= 0 && left > 0 && out.length < 2; i--, left--) {
+      var b = bs[i];
+      if (notRefuse.has(b)) continue;
+      try {
+        var t = (b.textContent || "").slice(0, 200).trim() || b.value || b.getAttribute("aria-label") || b.getAttribute("title") || "";
+        if (!t) continue;   // may get its words later
+        if (t.length > 40 || !REFUSE.test(t)) { notRefuse.add(b); continue; }
+        for (var n = b, d = 0; n && d < 12 && n !== document.body && n !== document.documentElement; n = n.parentElement, d++) {
+          if (n.hasAttribute("data-prism-ui") || n.getAttribute("data-prism-held")) break;
+          if (getComputedStyle(n).position !== "fixed") continue;
+          if (onScreen(n) && wordsLen(n) <= 900 && !appBar(n)) { var w = wordsOf(n); if (w.length <= 400 && NOTIFY_SAYS.test(w) && NOTIFY_ASKS.test(w) && !WALL_SAYS.test(w)) take(n); }
+          break;
+        }
+      } catch (e2) {}
+    }
+    return out;
+  }
+  function notifyPop(el) {
+    try { var fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs && (fs === el || el.contains(fs) || fs.contains(el))) return null; } catch (e) {}
+    if (asked(el)) return null;
+    if (anyMark(el, LEAVE_HARD) || anyMark(el, WALL_WORDS) || adsAsk(el)) return null;
+    return { dest: NOTIFY, reason: "the page's own question to send notifications", kind: "notify" };
   }
   function playerPop(el) {
     try { var fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs && (fs === el || el.contains(fs) || fs.contains(el))) return null; } catch (e) {}
@@ -410,6 +612,11 @@
       try {
         if (!n) return;
         var cs = getComputedStyle(n), y = cs.overflowY || String(cs.overflow || "").split(" ").pop();
+        // a style that takes the finger's moves away stops the scroll too (B-690: Braze puts touch-action: none on <body>)
+        if (cs.touchAction === "none") {
+          if (!unlock.saved.some(function (x) { return x[0] === n && x[3] === "touch-action"; })) unlock.saved.push([n, n.style.getPropertyValue("touch-action"), n.style.getPropertyPriority("touch-action"), "touch-action"]);
+          n.style.setProperty("touch-action", "auto", "important");
+        }
         if (!/hidden|clip/.test(y)) return;
         if (!unlock.saved.some(function (x) { return x[0] === n && x[3] === "overflow-y"; })) unlock.saved.push([n, n.style.getPropertyValue("overflow-y"), n.style.getPropertyPriority("overflow-y"), "overflow-y"]);
         n.style.setProperty("overflow-y", "auto", "important");
@@ -474,10 +681,24 @@
       return stops(h) || (b && (stops(b) || b.position === "fixed"));
     } catch (e) { return false; }
   }
+  // A video ad PRISM's own cover has silenced does not sound (B-705, 2026-12-26, a report from newsweek.com on an iPhone: the page's
+  // player docks in the corner as its ad plays, and stayed there over the story). The page takes the ad's mute off and sets its
+  // volume to 0, and an iPhone gives a page no say in the volume: it reads 1, so the ad read as one with sound and was covered in
+  // its place in the corner, not tucked away. While the video cover is up on that video, its sound is PRISM's to hold.
+  function silenced(v) { try { var vv = PV.vidVeil && PV.vidVeil(); return !!(vv && vv.mode === "ad" && vv.video === v); } catch (e) { return false; } }
+  function silencedIn(el) { try { return Array.prototype.some.call(el.querySelectorAll("video"), silenced); } catch (e) { return false; } }
+  // the story's own video, inside the player's component, playing with sound: the player is the person's, not a pop
+  function storySounds(el) {
+    try {
+      return Array.prototype.some.call(el.querySelectorAll("*"), function (n) {
+        return !!n.shadowRoot && Array.prototype.some.call(n.shadowRoot.querySelectorAll("video"), function (v) { return !v.paused && !v.muted && v.volume > 0 && !silenced(v); });
+      });
+    } catch (e) { return false; }
+  }
   function soundingVideo(el) {
     try {
       var vs = el.querySelectorAll("video, audio");
-      for (var i = 0; i < vs.length; i++) if (!vs[i].paused && !vs[i].muted && vs[i].volume > 0) return true;
+      for (var i = 0; i < vs.length; i++) if (!vs[i].paused && !vs[i].muted && vs[i].volume > 0 && !silenced(vs[i])) return true;
     } catch (e) {}
     return false;
   }
@@ -588,11 +809,15 @@
     if (rec.kind === "offer") {
       // tucked away with the page's scroll put back; covered where the scroll cannot be put back
       var locked = scrollLocked(), free = unlockOn(rec);
-      if (!locked || free) { rec.mode = "clear"; clearOn(rec); } else coverOn(rec);
+      if (!locked || free) {
+        rec.mode = "clear"; clearOn(rec);
+        // the offer had taken the keyboard: given back to the page, so its keys scroll again (B-690)
+        try { var on = document.activeElement; if (on && on !== document.body && rec.el.contains(on)) on.blur(); } catch (e) {}
+      } else coverOn(rec);
       return;
     }
     if (rec.kind === "player") { rec.mode = "clear"; rec.parked = false; clearOn(rec); return; }
-    if (rec.kind === "app") { if (scrollLocked()) unlockOn(rec); rec.mode = "clear"; clearOn(rec); return; }
+    if (rec.kind === "app" || rec.kind === "notify") { if (scrollLocked()) unlockOn(rec); rec.mode = "clear"; clearOn(rec); return; }
     // Decision 2026-12-23 (B-683, asked that an ad over the whole screen be kept away, not covered): an ad that stops the page's
     // scroll is tucked away with the scroll put back, as an offer is. It is covered only where the scroll cannot be put back, or
     // while its video sounds.
@@ -605,16 +830,20 @@
       // back in the article (no longer fixed) or given sound by the person: it is theirs again, and is tucked away once more only
       // when it docks without sound
       var docked = false; try { docked = getComputedStyle(rec.el).position === "fixed"; } catch (e) {}
-      var mine = !docked || soundingVideo(rec.el);
+      var mine = !docked || soundingVideo(rec.el) || storySounds(rec.el);
       if (mine && !rec.parked) { clearOff(rec); rec.parked = true; }
       else if (!mine && rec.parked) { rec.parked = false; clearOn(rec); }
       else if (!mine) clearOn(rec);
       return;
     }
     // the setting switched off: the prompt is the page's again, and is judged anew if the setting comes back
-    if (rec.kind === "app") { if (PV.appBannerWant && !PV.appBannerWant()) { clearOff(rec); rec.held = false; seen.delete(rec.el); } else if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } else if (scrollLocked()) unlockOn(rec); } return; }
+    if (rec.kind === "app") { if (PV.appBannerWant && !PV.appBannerWant()) { clearOff(rec); rec.held = false; seen.delete(rec.el); } else if (rec.mode === "clear") { clearOn(rec); appRoom(rec); if (unlock) { freeScroll(); freePress(); } else if (scrollLocked()) unlockOn(rec); } return; }
     // B-657: a stop on the scroll that comes with no owner of the put-back left (the unit that had it went) is undone by this offer
-    if (rec.kind === "offer") { if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } else if (scrollLocked()) unlockOn(rec); } return; }
+    if (rec.kind === "offer" || rec.kind === "notify") { if (rec.mode === "clear") { clearOn(rec); if (unlock) { freeScroll(); freePress(); } else if (scrollLocked()) unlockOn(rec); } return; }
+    // covered for the sound of an ad that PRISM's video cover has silenced since (B-705): tucked away
+    if (rec.mode === "cover" && !scrollLocked() && !soundingVideo(rec.el) && silencedIn(rec.el)) { coverOff(rec); rec.mode = "clear"; clearOn(rec); return; }
+    // the page's docked player, its ad over and its story playing with sound: from here on it is judged as a floating player is
+    if (!rec.kind && !rec.ad && closeControl(rec.el) && storySounds(rec.el)) { if (rec.mode === "cover") coverOff(rec); rec.mode = "clear"; rec.kind = "player"; rec.parked = false; clearOff(rec); rec.parked = true; return; }
     // covered only because the page had stopped scrolling, and it scrolls again (an offer that stopped it has gone): tucked away
     if (rec.mode === "cover" && rec.lockCover && !scrollLocked() && !soundingVideo(rec.el)) { coverOff(rec); rec.mode = "clear"; clearOn(rec); return; }
     if (rec.mode === "clear") {
@@ -669,12 +898,30 @@
       return tucked ? true : over(pr, el.getBoundingClientRect()) >= w * h * 0.7;
     } catch (e) { return false; }
   }
+  // A clear holder (B-688, 2026-12-25, a report from soapspoiler.com on an iPhone: a small video ad in the corner kept its cover and
+  // was not tucked away). Mediavine puts its floating units, the corner video and the bottom banner, in one fixed box of 440 by 400
+  // that draws nothing and lets every press through. The holder was judged in place of the ad, and the ad fills a tenth of it. A
+  // fixed box with no background and `pointer-events: none` is no layer of the page's: the unit is the ad's own box inside it, the
+  // outermost one that is still mostly the ad.
+  function clearHolder(cs) {
+    return cs.pointerEvents === "none" && /^(transparent|rgba\(0, 0, 0, 0\))?$/.test(cs.backgroundColor || "") && /^(none)?$/.test(cs.backgroundImage || "");
+  }
+  function unitInHolder(t, path) {
+    var tr = t.getBoundingClientRect(), ta = tr.width * tr.height, unit = null;
+    for (var i = 0; i < path.length; i++) {
+      var r = path[i].getBoundingClientRect(), a = r.width * r.height;
+      if (path[i].getAttribute("data-prism-held")) return null;
+      if (a > 0 && a <= innerWidth * innerHeight * 0.5 && ta >= a * 0.3 && onScreen(path[i])) unit = path[i];
+    }
+    return unit && !inOwnPlace(unit, false) ? unit : null;
+  }
   function fixedOver(t) {
-    var n = t;
+    var n = t, path = [];
     for (var i = 0; n && n.nodeType === 1 && i < 8 && n !== document.body && n !== document.documentElement; i++, n = n.parentElement) {
       var cs; try { cs = getComputedStyle(n); } catch (e) { return null; }
-      if (cs.position !== "fixed") continue;
+      if (cs.position !== "fixed") { path.push(n); continue; }
       if (n.hasAttribute("data-prism-ui") || n.hasAttribute("data-prism-veil") || n.getAttribute("data-prism-held")) return null;
+      if (path.length && clearHolder(cs)) return unitInHolder(t, path);
       if (!onScreen(n)) return null;
       var r = n.getBoundingClientRect(), tr = t.getBoundingClientRect(), a = r.width * r.height;
       if (a > innerWidth * innerHeight * 0.5 || tr.width * tr.height < a * 0.3) return null;
@@ -682,6 +929,40 @@
       return n;
     }
     return null;
+  }
+  // AN AD SERVER'S FRAME OVER THE WHOLE SCREEN, AT ANY Z-INDEX (B-691, 2026-12-25, a report from newsweek.com in Safari on an
+  // iPhone: a video ad of the screen's size with its own CLOSE X stood bare over the stories). It was Flashtalking's: a fixed box
+  // `#ftdiv<n>`, a child of <body>, with a frame from cdn.flashtalking.com. The display rules know the frame, and leave one that
+  // is the size of the screen in a fixed layer to this guard; the guard looked at the top of the stack and at boxes marked as
+  // dialogs, and this box was neither. The unit is the outermost fixed box that is mostly the frame. It must be what a person
+  // sees over the page: the middle of the screen and most of five places on it are the unit's, so an ad that lies behind the
+  // page and shows through a gap in it is left. The source is the ad server's name the display rules read.
+  function screenAds() {
+    var out = [], fs = [], win = innerWidth * innerHeight;
+    try { fs = document.querySelectorAll("iframe"); } catch (e) {}
+    for (var i = 0; i < fs.length && i < 80 && out.length < 2; i++) {
+      var f = fs[i];
+      try {
+        var r = f.getBoundingClientRect();
+        if (r.width * r.height < win * 0.5 || !onScreen(f)) continue;
+        if (f.closest("[data-prism-ui],[data-prism-veil],[data-prism-held]")) continue;
+        var unit = null;
+        for (var n = f, d = 0; n && d < 10 && n !== document.body && n !== document.documentElement; n = n.parentElement, d++) {
+          if (getComputedStyle(n).position !== "fixed") continue;
+          var nr = n.getBoundingClientRect();
+          if (nr.width * nr.height > 0 && r.width * r.height >= nr.width * nr.height * 0.5) unit = n;
+        }
+        if (!unit || seen.has(unit) || !shown(unit) || parseFloat(getComputedStyle(unit).opacity) < 0.05) continue;
+        if (unit.querySelector("video")) continue;   // a player the page draws over the window, with its ad's frame in it, is the person's
+        // the big frame itself must be the ad, never a small ad beside a map or a tool; a frame with no address is read by its box
+        var why = PV.adSignalIn ? PV.adSignalIn(f) || (/^(about:blank.*)?$/i.test((f.getAttribute("src") || "").trim()) && f.parentElement !== document.body ? PV.adSignalIn(f.parentElement) : "") : "";
+        if (!why || inOwnPlace(unit, false)) continue;
+        var on = function (x, y) { var t = document.elementFromPoint(innerWidth * x, innerHeight * y); return !!t && (t === unit || unit.contains(t)); };
+        if (!on(0.5, 0.5) || [[0.5, 0.25], [0.5, 0.75], [0.2, 0.5], [0.8, 0.5]].filter(function (p) { return on(p[0], p[1]); }).length < 2) continue;
+        out.push([unit, why]);
+      } catch (e2) {}
+    }
+    return out;
   }
   function adPop(el, why) {
     try { var fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs && (fs === el || el.contains(fs) || fs.contains(el))) return null; } catch (e) {}
@@ -697,6 +978,7 @@
     try { d = policy.evaluate(attempt); } catch (e) { return; }
     rec = { el: el, url: pop.dest, reason: pop.reason, held: d.action === "intercept", mode: "", ad: !!adWhy, kind: pop.kind || "" };
     seen.set(el, rec);
+    if (rec.kind === "app") preSeen(el);
     if (!rec.held) return;
     hold(rec); held.push(rec);
     try { policy.record(attempt, { action: "intercept", reason: "in the page: " + pop.reason + " (" + d.reason + ")" }); } catch (e2) {}
@@ -724,8 +1006,12 @@
     try {
       floatingPlayers().forEach(function (f) { if (!seen.has(f)) { var pp = playerPop(f); if (pp) judge(f, "", pp); } });
       dialogBoxes().forEach(function (b) { if (!seen.has(b)) { var dp = dialogPop(b); if (dp) judge(b, "", dp); } });
+      screenAds().forEach(function (x) { judge(x[0], x[1]); });
+      messageBoxes().forEach(function (b) { var mp = messagePop(b); if (mp) judge(b, "", mp); });
       offerFrames().forEach(function (f) { if (!seen.has(f)) { var op = framePop(f); if (op) judge(f, "", op); } });
       appPrompts().forEach(function (b) { if (!seen.has(b)) { var ap = appPop(b); if (ap) judge(b, "", ap); } });
+      mailBoxes().forEach(function (b) { var mb = mailPop(b); if (mb) judge(b, "", mb); });
+      notifyPrompts().forEach(function (b) { if (!seen.has(b)) { var np = notifyPop(b); if (np) judge(b, "", np); } });
       // every held unit is looked at again, of any kind (B-657: a unit tucked away as a plain pop was looked at again only when found anew at the top of the stack)
       held.forEach(function (rec) { if (!rec.ad && rec.held && rec.el.isConnected) keepHeld(rec); });
       held = held.filter(function (rec) { return rec.held; });
@@ -944,7 +1230,7 @@
   // those two attributes only. PRISM's own write that puts the scroll back leaves it free, so it brings no look.
   var appQueued = false;
   function appSoon() {
-    try { if (appQueued || !(PV.appBannerWant && PV.appBannerWant()) || !scrollLocked()) return; } catch (e) { return; }
+    try { if (appQueued || !((PV.appBannerWant && PV.appBannerWant()) || document.querySelector(".ab-iam-root")) || !scrollLocked()) return; } catch (e) { return; }   // Braze stops the scroll as it shows its message (B-690)
     appQueued = true;
     [0, 150, 450].forEach(function (ms, i) { setTimeout(function () { appAt = 0; if (i === 2) appQueued = false; scan(); }, ms); });
   }
@@ -960,7 +1246,7 @@
     // a unit put in place empty or hidden and filled or shown later by a change of its style is found by the next look (no watch on
     // every style change of the page: a busy page makes thousands)
     setInterval(scan, 1000);
-    try { if (PV.popupPolicy) PV.popupPolicy.on(function (ev) { if (ev.type === "policy") rejudge(); }); } catch (e2) {}
+    try { if (PV.popupPolicy) PV.popupPolicy.on(function (ev) { if (ev.type === "policy") { rejudge(); PV.appPrehide(!!(PV.appBannerWant && PV.appBannerWant())); } }); } catch (e2) {}
     scan();
   }
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);

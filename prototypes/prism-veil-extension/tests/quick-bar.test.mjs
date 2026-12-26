@@ -184,6 +184,18 @@ describe("the quick bar and the menu", () => {
     expect(p.PV.uiPrefs.coverLook).toBe(undefined);
   });
 
+  it("gives App banners its row under This site on every site on an iPhone, with no tag for Safari's banner in the page (B-699)", async () => {
+    const ua = Object.getOwnPropertyDescriptor(navigator, "userAgent");
+    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/27.2 Mobile/15E148 Safari/604.1" });
+    try {
+      const p = load("www.reddit.com", true); await p.pass(0);
+      p.press(".pill"); await p.pass(0); p.press('[data-q="more"]');
+      expect(p.rows()).toEqual(["Paid promotions", "App banners", "Popups", "PRISM button"]);
+      p.press('.qeye[data-k="appBannerHide"]');
+      expect(p.PV.uiPrefs.siteChoice).toEqual({ "www.reddit.com": { appBannerHide: true } });
+    } finally { if (ua) Object.defineProperty(navigator, "userAgent", ua); else delete navigator.userAgent; }
+  });
+
   it("gives a site with promoted items its row under This site, and puts nothing over the quick bar for it", async () => {
     const p = load("www.walmart.com", true); await p.pass(0);
     p.press(".pill"); await p.pass(0);

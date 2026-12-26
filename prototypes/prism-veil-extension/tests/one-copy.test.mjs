@@ -90,6 +90,38 @@ describe("one copy of the scripts a page", () => {
       vi.advanceTimersByTime(31000); PV.suppressed(); late({ ok: true }); expect(PV.suppressed()).toBe(false);   // an answer brings it back
     } finally { vi.useRealTimers(); root().removeAttribute("data-prism-copy"); }
   });
+  it("stands down when the answer to its own question names a copy that started after it, and at once when the browser refuses the question (B-701)", () => {
+    vi.useFakeTimers();
+    try {
+      root().removeAttribute("data-prism-copy");
+      let PV = start(), at = Date.now() - 60000; root().setAttribute("data-prism-copy", "othercopy");
+      window.chrome.runtime.sendMessage = (m, cb) => { if (m.type === "pv:ping" && cb) cb({ ok: true, copy: "othercopy", at }); };
+      PV.suppressed(); expect(PV.suppressed()).toBe(false);                 // an older one
+      at = Date.now() + 5; vi.advanceTimersByTime(61000); PV.suppressed(); expect(PV.suppressed()).toBe(true);
+      root().removeAttribute("data-prism-copy");
+      PV = start(); root().setAttribute("data-prism-copy", "newercopy");
+      window.chrome.runtime.sendMessage = () => { throw new Error("Extension context invalidated."); };
+      expect(PV.suppressed()).toBe(false);
+      vi.advanceTimersByTime(1100); expect(PV.suppressed()).toBe(true);
+      window.chrome.runtime.sendMessage = (m, cb) => { if (cb) cb({ ok: true }); }; vi.advanceTimersByTime(31000);
+      PV.suppressed(); expect(PV.suppressed()).toBe(false);                 // the link is back
+    } finally { vi.useRealTimers(); root().removeAttribute("data-prism-copy"); }
+  });
+  it("the background names the last copy that said hello, to the same frame of the same page only (B-701)", async () => {
+    const vm = await import("node:vm"), fs = [], kept = {};
+    const deep = () => new Proxy(function () {}, { get: (_t, k) => (k === "then" ? undefined : deep()), apply: () => undefined });
+    const rest = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : deep()) });
+    const chrome = rest({ runtime: rest({ onMessage: { addListener: (f) => fs.push(f) }, lastError: undefined }),
+      storage: { local: deep(), onChanged: deep(), session: { get: (k, cb) => cb({ [k]: kept[k] }), set: (o, cb) => { Object.assign(kept, o); if (cb) cb(); } } } });
+    try { vm.runInContext(readFileSync(join(here, "..", "bg.js"), "utf8"), vm.createContext({ chrome, setTimeout, clearTimeout, Promise, console: { log() {}, warn() {}, error() {} }, fetch: async () => ({ ok: false }), self: {} })); } catch { /* only the listener matters here */ }
+    const say = (m, s) => { let out; fs.forEach((f) => f(m, s, (r) => { if (out === undefined) out = r; })); return out; };
+    const from = (tab, frameId, documentId) => ({ tab: { id: tab }, frameId, documentId });
+    say({ type: "pv:copy-hello", copy: "newcopy1", start: 500 }, from(7, 0, "D1"));
+    expect(say({ type: "pv:ping" }, from(7, 0, "D1"))).toEqual({ ok: true, copy: "newcopy1", at: 500 });
+    say({ type: "pv:copy-hello", copy: "nodoc123", start: 900 }, from(9, 0));   // a browser that names no document: nothing is kept
+    expect(say({ type: "pv:ping" }, from(9, 0))).toEqual({ ok: true });
+    [from(7, 0, "D2"), from(7, 3, "D1"), from(8, 0, "D1"), from(7, 0)].forEach((s) => expect(say({ type: "pv:ping" }, s)).toEqual({ ok: true }));
+  });
   it("does not step aside for a page that writes the mark and holds the thread (B-687)", () => {
     vi.useFakeTimers();
     try {
@@ -119,6 +151,46 @@ describe("one copy of the scripts a page", () => {
       const form = open(true); ask({ need: false }); expect(typeof traces).toBe("function"); form.remove(); traces({}); vi.advanceTimersByTime(20000);
       expect(sent.filter((m) => m.type === "prism-report-send")).toEqual([]);
     } finally { vi.useRealTimers(); }
+  });
+  it("closes the report's window on a press outside it, never on one that began in it or beside it, and puts the keyboard away first (B-703)", () => {
+    vi.useFakeTimers();
+    try {
+      root().removeAttribute("data-prism-copy");
+      const PV = start();
+      const open = () => {
+        PV.__offerSend({ site: "example.com", target: { tag: "IMG" }, chain: [], diag: {} }, "{}", "Report"); vi.advanceTimersByTime(10);
+        const send = Array.from(document.querySelectorAll("[data-prism-ui] button")).filter((x) => /Send/.test(x.textContent)).pop(), form = send.parentElement.parentElement;
+        form.getBoundingClientRect = () => ({ left: 12, top: 400, right: 332, bottom: 600, width: 320, height: 200 });
+        return { form, scrim: form.previousElementSibling, note: form.querySelector("input[type='text']") };
+      };
+      const down = (el, x, y) => el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: x, clientY: y }));
+      const click = (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      let w = open();
+      down(w.form, 100, 500); click(w.scrim); expect(w.form.isConnected).toBe(true);    // the window moved under the finger
+      down(w.scrim, 100, 615); click(w.scrim); expect(w.form.isConnected).toBe(true);   // just under it
+      w.note.focus(); down(w.scrim, 100, 50); click(w.scrim); expect(w.form.isConnected).toBe(true);
+      expect(document.activeElement).not.toBe(w.note);                                  // that press put the keyboard away
+      vi.advanceTimersByTime(120000); expect(w.form.isConnected).toBe(true);            // a window in use does not close by itself
+      down(w.scrim, 100, 50); click(w.scrim); expect(w.form.isConnected).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+  it("keeps the page's listeners off the fields of the report window, and leaves the page's own events alone (B-706)", () => {
+    root().removeAttribute("data-prism-copy");
+    const PV = start(); const got = [];
+    const types = ["pointerdown", "mousedown", "click", "focusin", "keydown", "touchstart"], refuse = (e) => { got.push(e.type); e.preventDefault(); };
+    types.forEach((t) => document.addEventListener(t, refuse, true));      // a page with a sheet open: it refuses everything beside it
+    try {
+      PV.__offerSend({ site: "example.com", target: { tag: "IMG" }, chain: [], diag: {} }, "{}", "Report");
+      const form = Array.from(document.querySelectorAll("[data-prism-ui] button")).filter((x) => /Send/.test(x.textContent)).pop().parentElement.parentElement;
+      const note = form.querySelector("input[type='text']"), full = form.querySelector("input[type='checkbox']");
+      const send = (el, t) => { const e = new Event(t, { bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+      types.forEach((t) => { expect(send(note, t)).toBe(false); if (t !== "click") expect(send(full, t)).toBe(false); });
+      full.click(); expect(full.checked).toBe(true);
+      expect(got).toEqual([]);
+      expect(send(document.body, "mousedown")).toBe(true);                 // the page's own
+      form.remove();
+      expect(send(document.body, "keydown")).toBe(true);
+    } finally { types.forEach((t) => document.removeEventListener(t, refuse, true)); }
   });
   it("keeps the report in its window when a send gets no answer or fails, and sends it on the next press (B-687)", () => {
     vi.useFakeTimers();

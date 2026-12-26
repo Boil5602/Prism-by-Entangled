@@ -5,6 +5,10 @@
 (function () {
   "use strict";
   if (window.__prismVeil) return;
+  // AMP draws every ad and every paid list in a frame of its own host (B-709, 2026-12-26). An ad's frame is covered whole from the
+  // page (`amp-ad`, rules.js); a paid list's holds many items, some of them the site's own stories, so there PRISM runs inside and
+  // covers the paid ones. Which it is, AMP says in the frame's name; in every other frame of that host nothing starts.
+  if (window !== window.top && /(^|\.)ampproject\.net$/i.test(location.hostname) && !/"type"\s*:\s*"(taboola|outbrain|mgid|zergnet)"/i.test(String(window.name || "").slice(0, 200000))) return;
   window.__prismVeil = true;
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
   // ONE COPY A PAGE (B-614, 2026-11-27, a picture from aether.ist in Safari on an iPhone: three PRISM buttons on one page, each
@@ -39,6 +43,9 @@
   // however late, and goes on asking twice a minute for one. A question counts as unanswered only if its clock kept time: a page
   // that writes the mark and then holds the thread (or a page that was frozen) makes the clock late, and that question is thrown
   // away; and the word is given only after the messages already waiting have been read. With the link alive the answer comes.
+  // B-701 (2026-12-26, reddit.com on an iPhone, the same after another update): the answer names a newer copy that said hello in this
+  // frame, so a copy whose link still gets answers stands down too; and a question the browser itself refuses (an error, which no
+  // page can make) is a miss at once, with the next question a second later, and not after five seconds.
   var linkAsk = 0, linkMiss = 0, linkNext = 0, linkDead = false;
   function askLink() {
     var now = Date.now(); if (newerCopy || linkAsk || now < linkNext || document.visibilityState === "hidden") return;
@@ -57,12 +64,15 @@
         if (++linkMiss >= 2) { linkDead = true; linkNext = Date.now() + 30000; }
       }, 1000);
     }, 5000);
+    var refused = function () { if (!over()) return; linkNext = Date.now() + 1000; if (++linkMiss >= 2) { linkDead = true; linkNext = Date.now() + 30000; } };
     try {
       chrome.runtime.sendMessage({ type: "pv:ping" }, function (r) {
-        void chrome.runtime.lastError; if (!(r && r.ok)) return;
+        var err = null; try { err = chrome.runtime.lastError; } catch (eE) { err = eE; }
+        if (!(r && r.ok)) { if (err) refused(); return; }
+        if (typeof r.copy === "string" && r.copy !== COPY && typeof r.at === "number" && r.at >= COPY_START) newerCopy = true;
         over(); linkMiss = 0; linkDead = false; linkNext = Date.now() + 60000;   // a late answer counts too
       });
-    } catch (e2) {}
+    } catch (e2) { refused(); }
   }
   function replaced() { askLink(); return newerCopy; }
   PV.VERSION = (function () { try { return chrome.runtime.getManifest().version; } catch (e) { return ""; } })();

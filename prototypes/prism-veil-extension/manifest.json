@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PRISM",
-  "version": "0.9.140",
+  "version": "0.9.141",
   "description": "Ads become art. PRISM covers the ads on a page with pictures you chose. It clicks nothing and blocks nothing from loading.",
   "content_scripts": [
     {
@@ -23,7 +23,9 @@
         "*://player.twitch.tv/*",
         "*://player.vimeo.com/video/*",
         "*://www.dailymotion.com/embed/*",
-        "*://static.foxnews.com/static/orion/html/video/iframe/*"
+        "*://static.foxnews.com/static/orion/html/video/iframe/*",
+        "*://amp.cntxcdm.com/amp-embed/*",
+        "*://*.ampproject.net/*/frame.html*"
       ]
     },
     {
@@ -41,7 +43,9 @@
         "*://player.twitch.tv/*",
         "*://player.vimeo.com/video/*",
         "*://www.dailymotion.com/embed/*",
-        "*://static.foxnews.com/static/orion/html/video/iframe/*"
+        "*://static.foxnews.com/static/orion/html/video/iframe/*",
+        "*://amp.cntxcdm.com/amp-embed/*",
+        "*://*.ampproject.net/*/frame.html*"
       ]
     },
     {
@@ -76,7 +80,9 @@
         "*://player.twitch.tv/*",
         "*://player.vimeo.com/video/*",
         "*://www.dailymotion.com/embed/*",
-        "*://static.foxnews.com/static/orion/html/video/iframe/*"
+        "*://static.foxnews.com/static/orion/html/video/iframe/*",
+        "*://amp.cntxcdm.com/amp-embed/*",
+        "*://*.ampproject.net/*/frame.html*"
       ]
     },
     {
@@ -86,7 +92,8 @@
         "*://player.twitch.tv/*",
         "*://player.vimeo.com/video/*",
         "*://www.dailymotion.com/embed/*",
-        "*://static.foxnews.com/static/orion/html/video/iframe/*"
+        "*://static.foxnews.com/static/orion/html/video/iframe/*",
+        "*://amp.cntxcdm.com/amp-embed/*"
       ],
       "js": [
         "ima-hook.js",
@@ -105,7 +112,9 @@
         "*://player.twitch.tv/*",
         "*://player.vimeo.com/video/*",
         "*://www.dailymotion.com/embed/*",
-        "*://static.foxnews.com/static/orion/html/video/iframe/*"
+        "*://static.foxnews.com/static/orion/html/video/iframe/*",
+        "*://amp.cntxcdm.com/amp-embed/*",
+        "*://*.ampproject.net/*/frame.html*"
       ],
       "js": [
         "src/art.js",

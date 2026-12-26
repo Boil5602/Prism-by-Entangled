@@ -53,7 +53,7 @@ def tool(name, windows_path):
 def arrived(out, version, build, mac):
     """A try that answered with an error can still have arrived: the next one is then refused as a number already used (the Mac
     app 0.9.140 (1), 2026-12-24). Apple's own list says if this build is there."""
-    if "already been used" not in out:
+    if not re.search(r"already been used|already uploaded a build|Redundant Binary Upload", out):
         return False
     for _ in range(10):
         st = run(["node", "scripts/release/publish-apple.mjs"] + (["--mac"] if mac else []) + ["--status", "--version", version])[1]
@@ -151,12 +151,14 @@ def main():
         "-archivePath ~/prism-pc/out/PRISM.xcarchive CODE_SIGNING_ALLOWED=NO archive > ~/prism-pc/out/nightly-archive.log 2>&1; "
         "K=$(/bin/ls ~/.appstoreconnect/private_keys/AuthKey_*.p8 | head -1); KID=$(basename $K .p8 | sed 's/AuthKey_//'); "
         # Xcode now and then refuses the first upload with "Account credentials have expired" though the key is good
-        # (2026-12-22 and 2026-12-23; the same command passed a minute later): that one answer is tried again, twice.
-        "for T in 1 2 3; do rm -rf ~/prism-pc/out/export; "
+        # (2026-12-22 and 2026-12-23; the same command passed a minute later): that one answer is tried again. Three tries within
+        # two minutes all failed on 2026-12-25 and 2026-12-26 and a run some minutes later passed, so: six tries, 1 to 5 minutes apart.
+        "for T in 1 2 3 4 5 6; do rm -rf ~/prism-pc/out/export; "
         "xcodebuild -exportArchive -archivePath ~/prism-pc/out/PRISM.xcarchive -exportPath ~/prism-pc/out/export "
         "-exportOptionsPlist ~/prism-mac-tools/export.plist -allowProvisioningUpdates -authenticationKeyPath $K "
         "-authenticationKeyID $KID -authenticationKeyIssuerID $ISS > ~/prism-pc/out/nightly-export.log 2>&1 || true; "
-        "grep -q 'credentials have expired' ~/prism-pc/out/nightly-export.log || break; cp ~/prism-pc/out/nightly-export.log ~/prism-pc/out/nightly-export.log.try$T; sleep 30; done; "
+        "grep -q 'EXPORT SUCCEEDED' ~/prism-pc/out/nightly-export.log && break; "
+        "grep -q 'credentials have expired' ~/prism-pc/out/nightly-export.log || break; cp ~/prism-pc/out/nightly-export.log ~/prism-pc/out/nightly-export.log.try$T; [ $T = 6 ] || sleep $((T*60)); done; "
         "tail -25 ~/prism-pc/out/nightly-export.log"
     ) % (version, build, PBX)
     # bytes, not text: Windows turns a text newline into CR LF, and the CR then ends the issuer ID on the Mac
@@ -187,11 +189,12 @@ def main():
         "xcodebuild -scheme 'PRISM by Entangled' -configuration Release -destination 'generic/platform=macOS' "
         "-archivePath ~/prism-pc/out/PRISM-mac.xcarchive CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= archive > ~/prism-pc/out/nightly-archive-mac.log 2>&1; "
         "K=$(/bin/ls ~/.appstoreconnect/private_keys/AuthKey_*.p8 | head -1); KID=$(basename $K .p8 | sed 's/AuthKey_//'); "
-        "for T in 1 2 3; do rm -rf ~/prism-pc/out/export-mac; "
+        "for T in 1 2 3 4 5 6; do rm -rf ~/prism-pc/out/export-mac; "
         "xcodebuild -exportArchive -archivePath ~/prism-pc/out/PRISM-mac.xcarchive -exportPath ~/prism-pc/out/export-mac "
         "-exportOptionsPlist ~/prism-mac-tools/export.plist -allowProvisioningUpdates -authenticationKeyPath $K "
         "-authenticationKeyID $KID -authenticationKeyIssuerID $ISS > ~/prism-pc/out/nightly-export-mac.log 2>&1 || true; "
-        "grep -q 'credentials have expired' ~/prism-pc/out/nightly-export-mac.log || break; cp ~/prism-pc/out/nightly-export-mac.log ~/prism-pc/out/nightly-export-mac.log.try$T; sleep 30; done; "
+        "grep -q 'EXPORT SUCCEEDED' ~/prism-pc/out/nightly-export-mac.log && break; "
+        "grep -q 'credentials have expired' ~/prism-pc/out/nightly-export-mac.log || break; cp ~/prism-pc/out/nightly-export-mac.log ~/prism-pc/out/nightly-export-mac.log.try$T; [ $T = 6 ] || sleep $((T*60)); done; "
         "tail -25 ~/prism-pc/out/nightly-export-mac.log"
     ) % (version, mbuild, PBX_MAC)
     r = subprocess.run([ssh] + SSH_OPTS + [MAC, remote], input=(issuer + "\n").encode("ascii"), capture_output=True)

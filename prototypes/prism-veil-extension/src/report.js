@@ -232,6 +232,7 @@
         try { if (PV.whyNot && !d.inTargets) { d.whyNot = PV.whyNot(el); var er = JSON.parse(d.errors || "[]"); var kept = []; er.forEach(function (x) { var m = /^cover (?:grew|dropped [(]grew[)]) [0-9]+x[0-9]+(?: mode=[a-z]+)?(?: why=[a-z-]+)?/.exec(String(x)); if (m) kept.push(m[0]); }); if (kept.length) d.errs = kept.slice(-4); } } catch (eWN) {}   // why a bare ad is no target (B-642); of the error list (an attribute the page could write) only a dropped cover's size, mode and rule name are sent, never an id, a class or an address
         try { var bd = PV.bannerDiag && PV.bannerDiag(); if (bd) d.banner = bd; } catch (eBD) {}   // the app banner's tag (B-640)   // what bears on the page's scroll (B-636)
         d.topBar = PV.topBar ? { top: PV.topBar.top, from: PV.topBar.from || 0, el: PV.topBar.el && (PV.topBar.el.tagName + "." + PV.classStr(PV.topBar.el).slice(0, 40)), containsTarget: !!(PV.topBar.el && PV.deepContains(PV.topBar.el, el)) } : null;
+        if (PV.bottomBar && PV.bottomBar.el) d.bottomBar = { top: Math.round(PV.bottomBar.top), el: PV.bottomBar.el.tagName + "#" + String(PV.bottomBar.el.id || "").slice(0, 30) + "." + PV.classStr(PV.bottomBar.el).slice(0, 40) };   // what cuts a cover at the foot (B-697)
       } catch (e5) { d.coverErr = "" + e5; }
       // iframes on the page (host + path only) and which of them said hello
       try {
@@ -394,7 +395,7 @@
   // The element's own diagnostics that say nothing about the page beyond the ad itself.
   // lastLook and coversOver were built and never sent (found 2026-11-28: the list below is what leaves, and neither was on it, so
   // no report could carry the small view's facts asked for under B-617). Both are tags, classes, sizes and states only.
-  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "wins", "perf", "lastLook", "coversOver", "scroll", "banner", "whyNot", "errs", "taps", "players"];
+  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "bottomBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "wins", "perf", "lastLook", "coversOver", "scroll", "banner", "whyNot", "errs", "taps", "players"];
   function sendable(report, opt, version) {
     var d = (report && report.diag) || {}, diag = {};
     DIAG_KEEP.forEach(function (k) { if (d[k] !== undefined) diag[k] = d[k]; });
@@ -431,6 +432,27 @@
       (full ? ", plus the full page address and the addresses of the video players embedded in the page" : "") + ". No page text, no account, no cookies.";
   }
   PV.__offerSend = offerSend;   // tests
+  // THE REPORT WINDOW'S FIELDS ARE OUT OF THE PAGE'S REACH (B-706, 2026-12-26, reddit.com on an iPhone with a sheet of the page's
+  // open: nothing could be typed in the note and the checkbox did not take a press; Send did). A page that has a sheet open keeps
+  // the focus in it, and refuses the presses beside it, by listeners of its own on the document. These listeners are put on the
+  // window as this script starts, before the page's, and an event on the window's fields goes no further: the browser's own
+  // action (the caret, the tick, the letter) still comes, for it is refused by nobody. The buttons are left as they are.
+  var formUp = null;
+  ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "focusin", "focusout", "focus", "blur", "keydown", "keyup", "keypress", "beforeinput"].forEach(function (type) {
+    addEventListener(type, function (e) {
+      var f = formUp; if (!f) return;
+      if (!f.el.isConnected) { formUp = null; return; }
+      if (type === "focusout" || type === "blur") {   // the page's field loses the focus to ours: not the page's to take back
+        if (e.relatedTarget && e.relatedTarget.nodeType === 1 && f.el.contains(e.relatedTarget)) e.stopImmediatePropagation();
+        return;
+      }
+      if (e.target === window || !(e.target && e.target.nodeType === 1 && f.el.contains(e.target))) return;
+      if (type === "pointerdown" || type === "touchstart") f.press(e);
+      if (e.key === "Escape") return;
+      if (type !== "focusin" && type !== "focus" && e.target.closest("button")) return;
+      f.hold(); e.stopImmediatePropagation();
+    }, true);
+  });
   function offerSend(report, json, headline) {
     var t = document.createElement("div");
     t.setAttribute("data-prism-ui", "1");
@@ -468,6 +490,21 @@
     var timer = setTimeout(function () { try { t.remove(); } catch (e) {} }, 60000);
     var hold = function () { clearTimeout(timer); };   // a person filling it in keeps it up
     [kind, note, full].forEach(function (x) { x.addEventListener("focus", hold, true); x.addEventListener("input", hold, true); });
+    // WHERE A PRESS BEGAN DECIDES, NOT WHERE ITS CLICK LANDS (B-703, 2026-12-26, an iPhone: a tap beside the checkbox closed the window
+    // and lost the report). With the keyboard up, a tap in the window that is on no field closes the keyboard, the window moves
+    // under the finger, and the click that follows lands on the layer beside it. So a press that began in the window, or within a
+    // finger's width of it, never closes it; and a press outside while the note is being written only puts the keyboard away.
+    var began = "";
+    var press = function (e) {
+      var q = e.touches && e.touches[0] ? e.touches[0] : e, r = t.getBoundingClientRect(), typing = false;
+      if (t.contains(e.target)) { began = "in"; hold(); return; }
+      if (e.type === "touchstart" && began) return;   // the same press, already read at its pointerdown
+      try { typing = document.activeElement === note; } catch (eT) {}
+      var near = q.clientX >= r.left - 24 && q.clientX <= r.right + 24 && q.clientY >= r.top - 24 && q.clientY <= r.bottom + 24;
+      began = near && r.width > 0 ? "in" : (typing ? "typing" : "out");
+      if (began === "typing") { try { note.blur(); } catch (eB) {} }
+    };
+    var kept = function () { var b = began; began = ""; return b === "in" || b === "typing"; };   // asked once, by the click
     no.addEventListener("click", function () {
       clearTimeout(timer); t.remove();
       try { navigator.clipboard.writeText(json).then(function () { toast("✓ Copied to clipboard.", "#7fd08a"); }, function () { toast("Couldn't copy - the report is in the console (F12).", "#F0A83C"); }); }
@@ -546,18 +583,21 @@
     scrim.addEventListener("click", function (e) {
       e.preventDefault(); e.stopPropagation();
       if (!t.isConnected) return;
+      if (e.__prismKept || kept()) return;
       if (t.__off) t.__off();
       t.remove(); toast("Report discarded", "#A3ABB7");
     });
     var rm = t.remove.bind(t);
     t.remove = function () { rm(); clearTimeout(timer); if (scrim) { var sc = scrim; scrim = null; try { if (PV.pressShield) PV.pressShield(sc); else sc.remove(); } catch (eSc) { try { sc.remove(); } catch (eSc2) {} } } };
+    addEventListener("pointerdown", press, true); addEventListener("touchstart", press, true);
+    formUp = { el: t, press: press, hold: hold };
     document.documentElement.appendChild(scrim);
     document.documentElement.appendChild(t);
     // Click anywhere outside the panel, or Esc, to dismiss it (nothing sent).
     setTimeout(function () {
-      var away = function (e) { if (!t.isConnected) { off(); return; } if (t.contains(e.target)) return; off(); t.remove(); toast("Report discarded", "#A3ABB7"); };
+      var away = function (e) { if (!t.isConnected) { off(); return; } if (t.contains(e.target)) { began = ""; return; } if (kept()) { try { e.__prismKept = true; } catch (eK) {} return; } off(); t.remove(); toast("Report discarded", "#A3ABB7"); };
       var esc = function (e) { if (e.key === "Escape") { off(); t.remove(); toast("Report discarded", "#A3ABB7"); } };
-      var off = function () { removeEventListener("click", away, true); removeEventListener("keydown", esc, true); };
+      var off = function () { removeEventListener("click", away, true); removeEventListener("keydown", esc, true); removeEventListener("pointerdown", press, true); removeEventListener("touchstart", press, true); };
       addEventListener("click", away, true); addEventListener("keydown", esc, true);
       t.__off = off;
     }, 0);
@@ -740,6 +780,7 @@
       }
     } catch (eE) {}
     bannerWant = bannerWanted(prefs);
+    try { if (PV.appPrehide) PV.appPrehide(!!bannerWant); } catch (ePh) {}   // the known app prompts are kept from being drawn (inpage-pops.js, B-710)
     try { if (!bannerSeen && document.querySelector(BANNER_TAG)) bannerSeen = true; } catch (e0) {}
     if (bannerWanted(prefs)) {
       bannerTake();

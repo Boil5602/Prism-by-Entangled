@@ -656,7 +656,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     if (s < 60) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago"; if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago";
   }
   // a unit held in the page with no address of its own is listed under a reserved name (inpage-pops.js); the panel says what it is
-  var PLAIN = { "site-offer.invalid": "This site\u2019s own offer", "floating-video.invalid": "Floating video", "in-page-ad.invalid": "Ad drawn in the page", "app-prompt.invalid": "App prompt" };
+  var PLAIN = { "site-offer.invalid": "This site\u2019s own offer", "floating-video.invalid": "Floating video", "in-page-ad.invalid": "Ad drawn in the page", "app-prompt.invalid": "App prompt", "notify-prompt.invalid": "Notification prompt" };
   function plainDest(dest) { return PLAIN[dest] || dest; }
   var nudgeFor = null;   // dest awaiting "Open these automatically next time?"
 
@@ -925,7 +925,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
       HAS_SUG && hereRow("sug", "Suggested", "suggestedVeil"),
       HAS_AI && hereRow("ai", "AI-made", "aiVeil"),
       HAS_PROMO && hereRow("tag", "Paid promotions", "promotedVeil"),
-      (PV.appBannerSeen && PV.appBannerSeen()) && hereRow("win", "App banners", "appBannerHide"),   // a trial (B-615): where the page carries Safari's app banner tag
+      (APPLE_TOUCH || (PV.appBannerSeen && PV.appBannerSeen())) && hereRow("win", "App banners", "appBannerHide"),   // on every site on an iPhone or iPad (B-699): a site may draw its own prompt and carry no tag for Safari's (reddit.com)
       qrow("win", "Popups", [vtotal ? add(el("span", "v n"), String(vtotal)) : null], function () { goTo("pops"); }),
       (PV.credOn && PV.credOn() && PV.CRED_SOURCES) ? qrow("star", "Rating", [ratingDots()], function () { goTo("rating"); }) : null,
       qrow("btn", "PRISM button", [qsw("PRISM button on this site", !policy.prefs(site).hidden, function (on) {

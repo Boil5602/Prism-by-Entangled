@@ -67,6 +67,23 @@ describe("an Outbrain widget of one paid item, most of the screen", () => {
     document.body.innerHTML = W("ob-p", 2);
     expect(PV.pageSizedEl(document.getElementById("outbrain_widget_1009"))).toBe(true);
   });
+  it("is read in the widget's shadow root too, where Outbrain draws the item now (B-695)", () => {
+    const PV = loadVeil({ host: "www.dailymail.com", width: 440, height: 836 });
+    const box = (mark) => {
+      document.body.innerHTML = `<div id="outbrain_widget_1001" class="OUTBRAIN" ${R(17, 60, 406, 703)}></div>`;
+      const w = document.getElementById("outbrain_widget_1001");
+      w.attachShadow({ mode: "open" }).innerHTML = `<div class="ob-dynamic-rec-container ob-recIdx-0 ${mark}"></div>`;
+      return w;
+    };
+    expect(PV.pageSizedEl(box("ob-p"))).toBe(false);
+    expect(PV.pageSizedEl(box("ob-o"))).toBe(true);
+  });
+  it("is covered whole, not only the strip with its label (B-695)", () => {
+    const PV = loadVeil({ host: "www.dailymail.com", width: 440, height: 836 });
+    const strip = `<div class="ob-vv-bottom" ${R(29, 620, 382, 146)}><span class="ob-unit ob-rec-text" ${R(45, 670, 295, 40)}>A thing to buy</span><span class="ob-unit ob-rec-source" ${R(45, 630, 84, 20)}>Sponsored</span></div>`;
+    const out = detect(PV, `<div id="outbrain_widget_1001" class="OUTBRAIN" ${R(17, 60, 406, 703)}><div class="ob-dynamic-rec-container ob-p" ${R(29, 72, 382, 679)}><a href="https://paid.outbrainimg.com/x" ${R(29, 72, 382, 679)}>${strip}</a></div></div>`);
+    expect(out.map((o) => o.id)).toEqual(["outbrain_widget_1001"]);
+  });
 });
 
 // B-598, 2026-11-26, three reports from reuters.com on an iPhone: an ad the height of the screen, drawn by the ad's own elements
@@ -711,6 +728,20 @@ describe("dedupe", () => {
 // by the vendor's marker and named after the stack; an EMPTY placeholder
 // (the wrapper's slot before it is filled) is left alone.
 describe("ad stacks (publisher wrappers)", () => {
+  it("covers the window of Freestar's flying carpet, whatever the size of the fixed ad behind it (B-700, themirror.com)", () => {
+    const carpet = (h, frame = true) => `<div class="fs-flying-carpet-v3" ${R(70, 100, 300, 559)}><div class="fs-flying-carpet-v3-container" ${R(70, 130, 300, 500)}><div class="fs-flying-carpet-v3-content" id="win" ${R(70, 130, 300, 500)}><div class="fs-flying-carpet-v3-slot-wrapper" ${R(70, 130, 300, 500)}>` +
+      `<div class="fs-flying-carpet-v3-slot" data-google-query-id="x" style="position:fixed" ${R(70, 98, 300, h)}>${frame ? `<iframe id="google_ads_iframe_/1/m_0" ${R(70, 98, 300, h)}></iframe>` : ""}</div></div></div></div></div>`;
+    [[440, 796], [375, 667]].forEach(([width, height]) => [[250], [600], [0, false]].forEach((c) => {
+      const out = detect(loadVeil({ host: "www.themirror.com", width, height }), carpet(...c));
+      expect(out.map((o) => [o.id, o.why])).toEqual([["win", "ad-stack: Freestar (flying carpet)"]]);
+    }));
+  });
+  it("gives one cover to a Mediavine box where a video ad lies over a banner, and one each to ads side by side (B-696)", () => {
+    const ads = (y2) => `<div class="mv-ad-box" id="mv1" ${R(31, 303, 378, 250)}><div id="google_ads_iframe_/1/a_0__container__" ${R(60, 403, 320, 50)}><iframe id="google_ads_iframe_/1/a_0" ${R(60, 403, 320, 50)}></iframe></div>` +
+      `<div id="google_ads_iframe_/1/b_0__container__" ${R(31, y2, 378, y2 === 322 ? 213 : 90)}><iframe id="google_ads_iframe_/1/b_0" ${R(31, y2, 378, y2 === 322 ? 213 : 90)}></iframe></div></div>`;
+    expect(detect(loadVeil({ host: "soapspoiler.com", width: 440, height: 796 }), ads(322)).map((o) => o.why)).toEqual(["ad-stack: Mediavine"]);
+    expect(detect(loadVeil({ host: "soapspoiler.com", width: 440, height: 796 }), ads(460)).length).toBe(2);
+  });
   it("covers a filled Mediavine slot and names the stack", () => {
     const PV = loadVeil({ host: "recipes.example" });
     const out = detect(PV, `<div class="mv-ad-box" id="mv1" ${R(0, 0, 300, 250)}><iframe ${R(0, 0, 300, 250)}></iframe></div>`);
@@ -937,6 +968,15 @@ describe("close control through the cover", () => {
       PV.findTopBar(true);
       expect(PV.topBar.top).toBe(60);                                  // it slid up under the header: the holder's lower part is empty
     } finally { document.elementsFromPoint = real; }
+  });
+  it("a strip at the foot that is hidden is no bar, and is one when it shows (B-697, themirror.com)", () => {
+    const PV = loadCovers(loadVeil());
+    document.body.innerHTML = `<div id="fs-sticky-footer" class="fs-sticky-footer" style="position:fixed;bottom:0;visibility:hidden;background-color:rgba(247,247,247,.9)" ${R(0, innerHeight - 100, innerWidth, 100)}></div>`;
+    PV.findTopBar(true);
+    expect(PV.bottomBar.el).toBe(null);
+    document.getElementById("fs-sticky-footer").style.visibility = "visible";
+    PV.findTopBar(true);
+    expect(PV.bottomBar.top).toBe(innerHeight - 100);
   });
   it("a clear sticky header whose ground is six levels down is the bar (B-582, United)", () => {
     const PV = loadCovers(loadVeil());
@@ -1778,6 +1818,21 @@ describe("the look under a display cover", () => {
     expect(c.__lookBox.y1 - c.__lookBox.y0).toBeGreaterThan(100);
     PV.lookClose();
   });
+  // B-704 (2026-12-26, fox8.com on an iPhone): a Taboola card's picture is a block in an inline link; made an inline block it lost its size
+  it("keeps the size of a link with a block in it while the small view is open, and puts its style back", () => {
+    const PV = load();
+    document.body.innerHTML = `<div id="unit" ${R(0, 0, 428, 837)}><a id="pic" style="display:inline" href="#" ${R(0, 0, 428, 761)}><div style="display:block" ${R(0, 0, 428, 761)}></div></a><a id="txt" style="display:inline" href="#" ${R(0, 770, 200, 20)}>words</a></div>`;
+    const unit = document.getElementById("unit"), pic = document.getElementById("pic"), txt = document.getElementById("txt");
+    const c = document.createElement("div"); unit.appendChild(c);
+    PV.__styleCover(c, "", null); c.__target = unit; c.__mode = "inside";
+    c.getBoundingClientRect = () => ({ left: 0, top: 0, right: 428, bottom: 837, width: 428, height: 837 });
+    PV.lookOpen(c, c.lastElementChild, false);
+    expect(c.__lookOn).toBe(true);
+    expect(pic.style.display).toBe("block"); expect(txt.style.display).toBe("inline-block");
+    expect([pic.style.width, pic.style.height]).toEqual(["428px", "761px"]);   // the test DOM lays nothing out: the size is held by the numbers
+    PV.lookClose();
+    expect([pic.style.display, pic.style.width, pic.style.height, pic.style.transform]).toEqual(["inline", "", "", ""]);
+  });
   it("gives a line of text and scales nothing for an element with a shadow tree of its own", () => {
     const PV = load();
     document.body.innerHTML = `<div id="unit" ${R(0, 0, 680, 400)}><b id="k">x</b></div>`;
@@ -2067,6 +2122,38 @@ describe("a card shown by the pointer resting on something", () => {
     expect(cards()).toBe(1);
     window.dispatchEvent(new Event("pointerdown"));
     expect(cards()).toBe(0);
+  });
+});
+
+// B-688, 2026-12-25, a report from soapspoiler.com on an iPhone: the ad's own X lay under the symbol, and a tap on it opened the panel.
+describe("a cover's symbol and the ad's own X in one corner", () => {
+  it("moves the symbol beside the opening, or below it where there is no room, and leaves it where nothing fits", () => {
+    const PV = loadVeil({ host: "news.example", width: 440, height: 800 });
+    (0, eval)(require("node:fs").readFileSync(require("node:path").join(require("node:path").dirname(require("node:url").fileURLToPath(import.meta.url)), "..", "src", "covers.js"), "utf8"));
+    const g = { x: 6, y: 6, w: 31, h: 28 }, x = { x0: 0, y0: 0, x1: 39, y1: 34 };
+    expect(PV.glyphClear(g, [], 181, 100)).toEqual({ x: 6, y: 6 });
+    expect(PV.glyphClear(g, [{ x0: 140, y0: 0, x1: 178, y1: 34 }], 181, 100)).toEqual({ x: 6, y: 6 });
+    expect(PV.glyphClear(g, [x], 181, 100)).toEqual({ x: 45, y: 6 });
+    expect(PV.glyphClear(g, [x], 60, 100)).toEqual({ x: 6, y: 40 });
+    expect(PV.glyphClear(g, [x], 60, 40)).toEqual({ x: 6, y: 6 });
+  });
+  it("puts no box of PRISM's over the X that shows through its opening", () => {
+    const PV = loadVeil({ host: "news.example", width: 440, height: 800 });
+    (0, eval)(require("node:fs").readFileSync(require("node:path").join(require("node:path").dirname(require("node:url").fileURLToPath(import.meta.url)), "..", "src", "covers.js"), "utf8"));
+    PV.pickArt = () => ""; PV.videoAdBreak = () => {}; PV.vidVeil = () => null;
+    document.body.innerHTML = `<div class="ad-unit" id="u" data-rect="0,300,60,40"><span id="x" aria-label="Close ad" data-rect="0,300,37,37"></span></div>`;
+    const real = Element.prototype.getBoundingClientRect, realHit = document.elementFromPoint, realAll = document.elementsFromPoint;
+    Element.prototype.getBoundingClientRect = function () {
+      if (this.parentNode && this.parentNode.hasAttribute && this.parentNode.hasAttribute("data-prism-veil") && this === this.parentNode.firstElementChild) return { left: 6, top: 306, width: 28, height: 28, right: 34, bottom: 334 };
+      const u = this.hasAttribute && this.hasAttribute("data-prism-veil") && this.parentNode; return u && u.getAttribute ? real.call(u) : real.call(this);
+    };
+    document.elementFromPoint = () => document.getElementById("x"); document.elementsFromPoint = () => [document.getElementById("x")];
+    try {
+      PV.sweep(); PV.sweep();
+      const cover = document.querySelector("#u [data-prism-why]");
+      expect((cover.__holeBoxes || []).map((b) => b.el.id)).toEqual(["x"]);
+      expect(PV.__raised()).toBe(null);
+    } finally { Element.prototype.getBoundingClientRect = real; document.elementFromPoint = realHit; document.elementsFromPoint = realAll; }
   });
 });
 
