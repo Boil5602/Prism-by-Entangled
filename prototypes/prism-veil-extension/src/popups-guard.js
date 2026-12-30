@@ -16,7 +16,8 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
-  var UI_TAG = "PRISM-POPUP-BUTTON";
+  // the button's element has a name of this load (src/dom.js, PV.TAG, which is there by the time a press comes)
+  function uiTag() { try { return String((PV.TAG && PV.TAG()) || "prism-popup-button"); } catch (e) { return "prism-popup-button"; } }
 
   // A PRISM panel that closes with the finger still down leaves nothing under the finger but the page (B-626, 2026-11-28, a report
   // from Safari on an iPhone that a tap off the quick bar or the menu opened the link under it; in headless Firefox a finger that
@@ -53,7 +54,7 @@
       if (e.key === "Escape") return;   // Escape always reaches the UI's own closers
       var path = e.composedPath ? e.composedPath() : [];
       var direct = false;
-      for (var i = 0; i < path.length; i++) { if (path[i] && path[i].tagName === UI_TAG) { direct = true; break; } }
+      for (var i = 0; i < path.length; i++) { if (path[i] && path[i].localName === uiTag()) { direct = true; break; } }
       // Not in the path? The site may have painted an invisible layer over the
       // button. Claim by coordinates instead (the UI knows its own boxes).
       var ours = direct;

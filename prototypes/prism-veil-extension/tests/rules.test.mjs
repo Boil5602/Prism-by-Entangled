@@ -146,6 +146,42 @@ describe("a screen-high creative beside the ad server's frame", () => {
   });
 });
 
+// B-717, 2026-12-28, five reports from an article on reuters.com on an iPhone: ClipCentric's ad the height of the screen stood bare,
+// and the cover went by turns on the ad server's frame and on its container
+describe("ClipCentric's screen-high creative in the ad server's container", () => {
+  const SLOT = (pos) => `<div class="ad-slot-module__slot" name="reuters_mobile_mpu_1" id="slot" ${R(70, 100, 300, 801)}>` +
+    `<div id="google_ads_iframe_/4735792/reuters.com/world/china_3__container__" ${R(70, 100, 300, 801)}>` +
+    `<iframe id="google_ads_iframe_/4735792/reuters.com/world/china_3" aria-label="Advertisement" ${R(70, 100, 300, 250)}></iframe>` +
+    `<div id="own" data-cc-id="2304190" ${R(70, 100, 300, 796)}><div id="win" ${R(0, 100, 440, 796)}><div id="win2" ${R(0, 100, 440, 796)}>` +
+    `<div id="layer" style="position:${pos}" ${R(-15, 0, 470, 836)}><video id="v" ${R(-4, 0, 448, 796)}></video></div></div></div></div>` +
+    `<div data-ura-button="true" aria-label="Report Ad" ${R(70, 896, 60, 14)}><span>Report Ad</span></div>` +
+    `</div></div>`;
+  it("covers the ad's box at the width of the screen, over the page, and nothing else of the container", () => {
+    const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 796 });
+    const out = detect(PV, SLOT("fixed"));
+    expect(out.map((o) => [o.id, o.why])).toEqual([["win", "clipcentric-creative: the ad's own box in the ad server's container"]]);
+    const win = document.getElementById("win");
+    expect(win.__prismForceOverlay).toBe(true); expect(win.__prismTuckable).toBe(true);
+  });
+  it("leaves the frame and the container to the slot's own rules where the vendor's mark is not there", () => {
+    const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 796 });
+    const out = detect(PV, SLOT("fixed").replace(' data-cc-id="2304190"', ""));
+    expect(out.some((o) => /clipcentric/.test(o.why))).toBe(false);
+  });
+});
+
+// B-719, 2026-12-28, a report from an article on reuters.com on an iPhone: the site's banner for another company's product
+describe("reuters.com's banner for LSEG Workspace", () => {
+  it("covers the banner's picture in its link out, and no such module that links nowhere else", () => {
+    const B = (href) => `<div name="Workspace Article Banner" ${R(0, 100, 440, 117)}><a href="${href}" ${R(19, 100, 402, 117)}>` +
+      `<div id="pic" class="workspace-article-banner-module__image__F14iP" ${R(19, 100, 402, 117)}><img src="https://example.invalid/x.png" ${R(19, 100, 402, 117)}></div></a></div>`;
+    const PV = loadVeil({ host: "www.reuters.com", width: 440, height: 796 });
+    expect(detect(PV, B("https://www.lseg.com/en/data-analytics/products/workspace")).map((o) => o.id)).toEqual(["pic"]);
+    const PV2 = loadVeil({ host: "www.reuters.com", width: 440, height: 796 });
+    expect(detect(PV2, B("/world/")).length).toBe(0);
+  });
+});
+
 // B-594, 2026-11-26, four reports from futurism.com on an iPhone: MGID's paid items stood with no cover
 describe("MGID's paid items", () => {
   const item = (id, y, href) => `<div class="mgline teaser-1 type-w" id="${id}" ${R(16, y, 408, 340)}><div class="image-with-text" ${R(16, y, 408, 340)}>` +
@@ -466,6 +502,29 @@ describe("Facebook", () => {
     expect(detect(PV, viewer(`<span class="f5" ${R(60, 64, 30, 16)}>2h</span>`))).toEqual([]);
     window.happyDOM.setURL("https://www.facebook.com/");
   });
+  // a report on 0.9.142: the story's header alone was covered; the report had no address, and the person asked for next and previous
+  it("mobile layout, the story viewer with no address of its own: the whole story, with openings over next, previous and close", () => {
+    const PV = loadVeil({ host: "www.facebook.com", width: 440, height: 796 });
+    const html = `<div id="screen-root" ${R(0, 0, 440, 796)}><div class="m bg-s5" ${R(0, 0, 440, 796)}><div class="m" ${R(0, 0, 440, 796)}>` +
+      `<div class="m bg-s39 displayed" id="story" ${R(0, 0, 440, 796)}><div class="m" ${R(0, 0, 440, 796)}><div class="m dtf" ${R(176, 0, 264, 796)}></div></div>` +
+      `<div class="m" ${R(12, 22, 349, 60)}><div class="m" id="pic" ${R(16, 28, 40, 40)}></div><span class="f2" ${R(60, 30, 90, 18)}>Some Brand</span><div class="f5" aria-hidden="true" ${R(60, 50, 70, 16)}>Sponsored</div></div>` +
+      `<div class="m" id="menu" ${R(363, 26, 34, 34)}></div><div class="m" id="x" ${R(399, 26, 34, 34)}></div>` +
+      `<div class="m" id="prev" ${R(4, 376, 44, 44)}></div><div class="m" id="prevpic" ${R(10, 382, 32, 32)}></div><div class="m" id="next" ${R(392, 376, 44, 44)}></div><div class="m" id="nextpic" ${R(398, 382, 32, 32)}></div>` +
+      `<div class="m" id="cta" ${R(120, 700, 200, 44)}></div></div></div></div></div>`;
+    Object.defineProperty(document.documentElement, "scrollHeight", { value: 796, configurable: true });   // the viewer's page is one screen tall
+    try {
+      expect(detect(PV, html).map((o) => [o.id, o.why])).toEqual([["story", "facebook-sponsored: Sponsored label on a story (mobile layout)"]]);
+      const { readFileSync } = require("node:fs");
+      const { join, dirname } = require("node:path");
+      const { fileURLToPath } = require("node:url");
+      (0, eval)(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "covers.js"), "utf8"));
+      const $ = (id) => document.getElementById(id);
+      expect(PV.closeControls($("story"))).toEqual([$("menu"), $("x"), $("prev"), $("next")]);
+      // a feed is many screens tall: there the block around a label is never taken for a story
+      Object.defineProperty(document.documentElement, "scrollHeight", { value: 5619, configurable: true });
+      expect(detect(PV, html).map((o) => o.why).filter((w) => /on a story/.test(w))).toEqual([]);
+    } finally { delete document.documentElement.scrollHeight; }
+  });
   // a report on 0.9.61: one story carried the ad's tracking element and the whole story bar was covered
   it("mobile layout: in the story bar covers the one story labelled Sponsored, never the bar", () => {
     const PV = loadVeil({ host: "www.facebook.com", width: 440, height: 830 });
@@ -736,6 +795,13 @@ describe("ad stacks (publisher wrappers)", () => {
       expect(out.map((o) => [o.id, o.why])).toEqual([["win", "ad-stack: Freestar (flying carpet)"]]);
     }));
   });
+  it("covers Celtra's Interscroller, drawn outside its slot, and only with its window on the page (B-712, theguardian.com)", () => {
+    const unit = (gci) => `<div class="celtra-inline-placement-element-gci-111" ${R(70, 79, 300, 1254)}></div><div class="celtra-unit-wrapper"><div class="notranslate interstitial-banner-absolute-gci-${gci}" ${R(0, 0, 440, 836)}><div class="celtra-clipper" id="clip" ${R(0, 0, 440, 836)}>` +
+      `<div class="celtra-content" ${R(0, 0, 440, 836)}><div class="notranslate" ${R(0, 0, 440, 836)}><iframe ${R(0, 0, 440, 836)}></iframe></div></div></div></div></div>`;
+    const at = (gci) => detect(loadVeil({ host: "www.theguardian.com", width: 440, height: 836 }), unit(gci)).filter((o) => o.id === "clip").map((o) => o.why);
+    expect(at("111")).toEqual(["ad-stack: Celtra (interscroller)"]);
+    expect(at("222")).toEqual([]);
+  });
   it("gives one cover to a Mediavine box where a video ad lies over a banner, and one each to ads side by side (B-696)", () => {
     const ads = (y2) => `<div class="mv-ad-box" id="mv1" ${R(31, 303, 378, 250)}><div id="google_ads_iframe_/1/a_0__container__" ${R(60, 403, 320, 50)}><iframe id="google_ads_iframe_/1/a_0" ${R(60, 403, 320, 50)}></iframe></div>` +
       `<div id="google_ads_iframe_/1/b_0__container__" ${R(31, y2, 378, y2 === 322 ? 213 : 90)}><iframe id="google_ads_iframe_/1/b_0" ${R(31, y2, 378, y2 === 322 ? 213 : 90)}></iframe></div></div>`;
@@ -870,6 +936,20 @@ describe("close control through the cover", () => {
     expect(PV.__occludedByPage(cover, f)).toBe(false);
     document.elementsFromPoint = () => [document.getElementById("sheet"), document.getElementById("click"), document.getElementById("page")];
     expect(PV.__occludedByPage(cover, f)).toBe(true);
+  });
+  it("a menu of the page over part of the screen is a page modal while the page's scroll is stopped (B-711, reddit.com)", () => {
+    const PV = loadCovers(loadVeil({ host: "www.reddit.com", width: 440, height: 796 }));
+    mount(`<div id="page" ${R(0, 0, 440, 4839)}><div id="ad" ${R(0, 360, 440, 236)}></div><div id="menu" style="position:fixed" ${R(0, 178, 440, 618)}><a id="row" ${R(0, 450, 440, 48)}></a></div></div>`);
+    const g = (n) => document.getElementById(n), cover = { __mode: "overlay" };
+    document.elementsFromPoint = () => [g("row"), g("menu"), g("ad"), g("page")];
+    expect(PV.__occludedByPage(cover, g("ad"))).toBe(false);
+    document.body.style.overflowY = "hidden";
+    expect(PV.__occludedByPage(cover, g("ad"))).toBe(true);
+    document.elementsFromPoint = (x, y) => (y > 560 ? [g("row"), g("menu"), g("ad")] : [g("ad"), g("page")]);
+    expect(PV.__occludedByPage(cover, g("ad"))).toBe(true);
+    document.elementsFromPoint = () => [g("ad"), g("page")];
+    expect(PV.__occludedByPage(cover, g("ad"))).toBe(false);
+    document.body.style.overflowY = "";
   });
   it("accepts a lone x glyph, refuses a control a click-layer sits over, refuses a big 'close' box", () => {
     const PV = loadCovers(loadVeil());
@@ -1056,6 +1136,35 @@ describe("a cover inside its element", () => {
       u.className = ""; PV.sweep();                          // no longer an ad: PRISM takes the cover away
       await Promise.resolve(); await new Promise((r) => setTimeout(r, 0));
       expect(u.querySelector("[data-prism-veil]")).toBe(null);
+    } finally { Element.prototype.getBoundingClientRect = real; }
+  });
+});
+
+// B-720 (2026-12-29, reddit.com): an inside cover that is no longer drawn (0x0 in its element) is made again outside the element
+describe("an inside cover that lost its box", () => {
+  it("is taken out after two passes and made again, not inside the element", () => {
+    const PV = loadVeil({ host: "www.example.com", width: 1600, height: 900 });
+    (0, eval)(require("node:fs").readFileSync(require("node:path").join(require("node:path").dirname(require("node:url").fileURLToPath(import.meta.url)), "..", "src", "covers.js"), "utf8"));
+    document.body.innerHTML = `<div class="ad-unit" id="u" ${R(300, 100, 300, 250)}></div>`;
+    PV.videoAdBreak = () => {}; PV.vidVeil = () => null; PV.pickArt = () => "data:,"; PV.artOnto = undefined;
+    const u = document.getElementById("u");
+    const real = Element.prototype.getBoundingClientRect;
+    let drawn = true;
+    Element.prototype.getBoundingClientRect = function () { return drawn && this.hasAttribute && this.hasAttribute("data-prism-veil") && this.parentNode === u ? real.call(u) : real.call(this); };
+    try {
+      PV.sweep();
+      const first = u.querySelector("[data-prism-why]");
+      expect(first.__mode).toBe("inside");
+      PV.sweep();
+      expect(first.parentNode).toBe(u);                       // drawn: it stays
+      drawn = false;                                          // the page's redraw: the cover has no box
+      PV.sweep();
+      expect(first.parentNode).toBe(u);                       // once is not enough
+      PV.sweep(); PV.sweep();
+      expect(first.parentNode).toBe(null);
+      const second = document.querySelector("[data-prism-why]");
+      expect(second).not.toBeNull();
+      expect(second.__mode).not.toBe("inside");
     } finally { Element.prototype.getBoundingClientRect = real; }
   });
 });
@@ -1833,6 +1942,123 @@ describe("the look under a display cover", () => {
     PV.lookClose();
     expect([pic.style.display, pic.style.width, pic.style.height, pic.style.transform]).toEqual(["inline", "", "", ""]);
   });
+  // B-715 (2026-12-27, reddit.com on an iPhone): an ad card of the feed is a shadow host, its parts shown through slots; it had no small view
+  it("scales the parts of a card with a shadow tree as the page lays them out: what a slot shows, and the boxes of the shadow tree", () => {
+    const PV = load();
+    document.body.innerHTML = `<div id="unit" ${R(0, 0, 440, 600)}><a id="link" slot="link" href="#" ${R(0, 0, 440, 600)}></a><div id="title" slot="title" ${R(16, 40, 408, 60)}>words</div><b id="lost" slot="none">x</b></div>`;
+    const unit = document.getElementById("unit"), sr = unit.attachShadow({ mode: "open" });
+    sr.innerHTML = `<style></style><slot name="link"></slot><slot name="title"></slot><div id="row" ${R(16, 540, 408, 40)}>buttons</div><div id="wrap" ${R(0, 0, 440, 600)}><slot></slot><i id="in" ${R(0, 0, 10, 10)}></i></div>`;
+    const c = document.createElement("div"); unit.appendChild(c);
+    PV.__styleCover(c, "", null); c.__target = unit; c.__mode = "inside";
+    c.getBoundingClientRect = () => ({ left: 0, top: 0, right: 440, bottom: 600, width: 440, height: 600 });
+    const tf = (el) => el.style.getPropertyValue("transform");
+    PV.lookOpen(c, c.lastElementChild, false);
+    expect(c.__lookOn).toBe(true);
+    expect(tf(document.getElementById("link"))).toMatch(/scale\(/);     // shown through a slot
+    expect(tf(document.getElementById("title"))).toMatch(/scale\(/);
+    expect(tf(sr.getElementById("row"))).toMatch(/scale\(/);            // a box of the shadow tree
+    expect(tf(sr.getElementById("in"))).toMatch(/scale\(/);             // in the box that holds the cover: that box is opened
+    expect(tf(sr.getElementById("wrap"))).toBe("");                      // ...and stays where it is, with the cover in it
+    expect(tf(c)).not.toMatch(/scale\(/);
+    expect(tf(document.getElementById("lost"))).toBe("");                // shown through no slot: not on the page
+    PV.lookClose();
+    expect([tf(document.getElementById("link")), tf(document.getElementById("title")), tf(sr.getElementById("row")), tf(sr.getElementById("in"))]).toEqual(["", "", "", ""]);
+  });
+  // B-714 (2026-12-27, reddit.com on an iPhone): the header slides off the screen on a scroll down and back on a scroll up, after the last scroll
+  it("measures the bar again while a known strip slides, with no scroll", () => {
+    const PV = load();
+    const W = innerWidth;
+    document.body.innerHTML = `<div id="hd" style="position:fixed;background-color:rgb(255,255,255)" ${R(0, -49, W, 48)}></div><div id="other" ${R(0, 300, W, 48)}></div>`;
+    const hd = document.getElementById("hd"), realRaf = window.requestAnimationFrame, q = [];
+    window.requestAnimationFrame = (fn) => { q.push(fn); return q.length; };
+    const frames = () => { for (let i = 0; i < 400 && q.length; i++) q.shift()(); };
+    try {
+      PV.findTopBar(true);
+      expect(PV.topBar.top).toBe(0);                     // slid off the screen: no bar
+      PV.__overlays(true);
+      hd.setAttribute("data-rect", `0,-20,${W},48`);
+      document.getElementById("other").dispatchEvent(new Event("transitionrun", { bubbles: true }));
+      expect(q.length).toBe(0);                          // a move of something else is not followed
+      hd.dispatchEvent(new Event("transitionrun", { bubbles: true }));
+      q.shift()();
+      expect(PV.topBar.top).toBe(28);                    // part of the way in
+      hd.setAttribute("data-rect", `0,0,${W},48`);
+      hd.dispatchEvent(new Event("transitionend", { bubbles: true }));
+      q.shift()();
+      expect(PV.topBar.top).toBe(48);
+      expect(PV.topBar.el.id).toBe("hd");
+    } finally { PV.__overlays(false); window.requestAnimationFrame = realRaf; }
+  });
+  // B-716 (2026-12-27, reddit.com on an iPhone): the strip with the names of a post is a part of the fixed header placed under the header's box,
+  // and it stays at the top while the header is off the screen
+  it("takes a bar as large as the parts it draws outside its own box", () => {
+    const PV = load();
+    const W = innerWidth;
+    document.body.innerHTML = `<div id="hd" style="position:fixed;background-color:rgb(255,255,255)" ${R(0, 0, W, 48)}>` +
+      `<div id="in" style="position:absolute;background-color:rgb(255,255,255)" ${R(0, 0, W, 48)}></div>` +
+      `<div id="strip" style="position:absolute;background-color:rgb(255,255,255);opacity:0" ${R(0, 48, W, 44)}></div>` +
+      `<div id="clear" style="position:absolute" ${R(0, 48, W, 200)}></div></div>`;
+    const hd = document.getElementById("hd"), strip = document.getElementById("strip");
+    PV.findTopBar(true);
+    expect(PV.topBar.top).toBe(48);                      // the strip is not shown: the header alone
+    strip.style.opacity = "1";
+    PV.findTopBar(true);
+    expect(PV.topBar.top).toBe(92);                      // shown under the header: one bar with it; the clear box adds nothing
+    expect(PV.topBar.el.id).toBe("hd");
+    hd.setAttribute("data-rect", `0,-49,${W},48`); strip.setAttribute("data-rect", `0,-1,${W},44`);
+    document.getElementById("in").setAttribute("data-rect", `0,-49,${W},48`); document.getElementById("clear").setAttribute("data-rect", `0,-1,${W},200`);
+    PV.findTopBar(true);
+    expect(PV.topBar.top).toBe(43);                      // the header off the screen: the strip is the bar
+    strip.style.opacity = "0";
+    PV.findTopBar(true);
+    expect(PV.topBar.top).toBe(0);
+  });
+  it("sees a clear header that holds strips one under another, each with a ground, as a bar (B-716)", () => {
+    const PV = load();
+    const W = innerWidth, white = "background-color:rgb(255,255,255)";
+    const page = (top) => `<div id="hd" style="position:fixed" ${R(0, top, W, 97)}><div id="nav" style="${white}" ${R(0, top, W, 48)}></div><div id="strip" style="${white}" ${R(0, top + 48, W, 44)}></div></div>`;
+    document.body.innerHTML = page(0);
+    PV.findTopBar(true);
+    expect(PV.topBar.el && PV.topBar.el.id).toBe("hd");
+    expect(PV.topBar.top).toBe(97);
+    document.body.innerHTML = page(-49);                 // the row of buttons slid off the screen, the strip stays
+    PV.findTopBar(true);
+    expect(PV.topBar.top).toBe(48);
+    document.body.innerHTML = `<div id="hd" style="position:fixed" ${R(0, 0, W, 97)}><div style="${white}" ${R(0, 0, W, 12)}></div><div style="${white}" ${R(0, 20, 100, 60)}></div></div>`;
+    PV.findTopBar(true);
+    expect(PV.topBar.top).toBe(0);                       // a thin line and a narrow box are no ground for a bar
+  });
+  it("the self-check asks a cover in the top layer too, and keeps the part of the strip it met as a part of the bar (B-716)", () => {
+    const PV = load();
+    const W = innerWidth;
+    // the header is off the screen; a part of it, three boxes down, is drawn at the top of the window
+    document.body.innerHTML = `<div id="hd" style="position:fixed;background-color:rgb(255,255,255)" ${R(0, -49, W, 48)}><div><div><div>` +
+      `<div id="strip" style="position:absolute;background-color:rgb(255,255,255)" ${R(0, -1, W, 44)}><b id="name">x</b></div></div></div></div></div><div id="unit" ${R(0, 10, W, 300)}>x</div>`;
+    const $ = (id) => document.getElementById(id), unit = $("unit");
+    const c = document.createElement("div"); document.documentElement.appendChild(c);
+    PV.__styleCover(c, "", null); c.__target = unit; c.__mode = "overlay"; c.style.zIndex = "2147483647";
+    PV.veils.set(unit, c);
+    const real = document.elementsFromPoint;
+    document.elementsFromPoint = (x, y) => (y < 43 ? [c, $("name"), $("strip"), unit] : [c, unit]);
+    try {
+      PV.findTopBar(true);
+      expect(PV.topBar.top).toBe(0);                     // not found by its structure
+      PV.__clipOverlays();
+      expect(PV.topBar.top).toBe(43);                    // found by what the page draws
+      expect(PV.topBar.el.id).toBe("hd");
+      expect(c.__under).toBe(33);
+      PV.findTopBar(true);
+      expect(PV.topBar.top).toBe(43);                    // a new search keeps the part
+      const bd = PV.barsDiag();                          // what a report says of it: shapes and class names
+      const hdSaid = bd.cands.filter((x) => /^DIV#hd\. 0,-49,\d+,48 fixed .* ground$/.test(x.el));
+      expect(hdSaid.length).toBe(1);
+      expect(hdSaid[0].parts.length).toBe(1);
+      expect(hdSaid[0].parts[0]).toMatch(/^DIV#strip\. 0,-1,\d+,44 absolute/);
+      expect(bd.top.length).toBe(4);
+      unit.__prismForceOverlay = true; $("strip").remove(); PV.findTopBar(true);
+      expect(PV.topBar.top).toBe(0);
+    } finally { PV.veils.delete(unit); c.remove(); document.elementsFromPoint = real; }
+  });
   it("gives a line of text and scales nothing for an element with a shadow tree of its own", () => {
     const PV = load();
     document.body.innerHTML = `<div id="unit" ${R(0, 0, 680, 400)}><b id="k">x</b></div>`;
@@ -2182,5 +2408,45 @@ describe("a cover's symbol under something of the page's", () => {
       PV.sweep();
       expect(PV.__raised()).toBe(null);
     } finally { Element.prototype.getBoundingClientRect = real; document.elementFromPoint = realHit; }
+  });
+});
+
+// B-722, two reports from cybernews.com on an iPhone and a walk of the site: the paid blocks the site sells itself stood bare
+describe("cybernews.com: the site's own paid blocks", () => {
+  const home = `<main ${R(0, 0, 440, 10637)}><div class="home-hero__grid" ${R(16, 60, 408, 966)}>` +
+    `<article class="home-hero__card" id="news" ${R(16, 60, 196, 239)}><a href="/news/x/" ${R(16, 60, 196, 239)}><div class="home-hero__category" ${R(24, 180, 80, 16)}>Security</div></a></article>` +
+    `<article class="home-hero__card home-hero__card_partner" id="partner" ${R(228, 60, 196, 239)}><a href="/partner-content/x/" ${R(228, 60, 196, 239)}><div class="home-hero__category" ${R(236, 180, 100, 16)}>Partner content</div></a></article></div>` +
+    `<section class="sponsored-content" id="ces" ${R(0, 1100, 440, 530)}><a class="sponsored-content__cta" rel="sponsored noopener" href="https://video.example/list" ${R(16, 1150, 160, 40)}>Watch</a></section>` +
+    `<section class="partner-content" id="topics" ${R(0, 1700, 440, 440)}><h2 class="partner-content__title" ${R(16, 1716, 160, 24)}>Sponsored topics</h2></section>` +
+    `<div class="direct-ad direct-ad_in-article" id="direct" ${R(16, 2200, 408, 302)}><div class="direct-ad__label" ${R(16, 2200, 408, 20)}>ADVERTISEMENT</div><a rel="nofollow sponsored" href="https://bi.cybernews.com/x/" ${R(70, 2230, 300, 250)}></a></div>` +
+    `<div class="cta-badge a-label__wrapper" id="offer" ${R(16, 2600, 408, 200)}><span class="a-label" ${R(380, 2604, 30, 16)}>Ad</span><a rel="nofollow sponsored" href="https://bi.cybernews.com/y/" ${R(100, 2740, 240, 44)}>Get it</a></div>` +
+    `<article class="category-article-card" id="card" ${R(16, 3000, 408, 333)}><span class="category-article-card__label" ${R(24, 3240, 100, 16)}>Partner content</span></article>` +
+    `<section class="editorial-partner-content" id="side" ${R(16, 3400, 300, 259)}><a class="editorial-partner-content__meta-item" href="/partner-content/" ${R(24, 3600, 100, 16)}>Partner content</a></section>` +
+    `<div id="top" ${R(16, 3700, 408, 182)}><h1 ${R(16, 3700, 408, 120)}>A sponsored article</h1><div class="compliance-note" ${R(16, 3830, 408, 40)}><span class="compliance-note__text" ${R(16, 3830, 408, 20)}>This article is <a class="compliance-note__link" href="#disclaimer" ${R(110, 3830, 70, 20)}>sponsored</a> and contains advertising.</span></div></div></main>`;
+  it("covers each of them, and leaves the news card", () => {
+    const PV = loadVeil({ host: "cybernews.com", width: 440, height: 796 });
+    expect(detect(PV, home).map((o) => o.id).sort()).toEqual(["card", "ces", "direct", "offer", "partner", "side", "topics"]);   // and never the top of a sponsored article
+  });
+  it("leaves the cards of the section's own pages, where a person went to read them", () => {
+    const PV = loadVeil({ host: "cybernews.com", width: 440, height: 796 });
+    window.happyDOM.setURL("https://cybernews.com/partner-content/");
+    try { expect(detect(PV, home).map((o) => o.id).sort()).toEqual(["ces", "direct", "offer", "topics"]); } finally { window.happyDOM.setURL("https://cybernews.com/"); }
+  });
+  // B-724, desktop takeover: aside[aria-label="Advertisement"].a-takeover holds top + fixed left/right rails outside its 240px box
+  it("covers all three takeover slots (top banner and fixed left/right rails) at desktop width and bleeds them across the campaign gutters", () => {
+    const PV = loadVeil({ host: "cybernews.com", width: 2560, height: 1266 });
+    const takeover = `<aside id="outer" aria-label="Advertisement" class="a-takeover" data-footer=".home-page-footer" ${R(0, 64, 2560, 240)}>` +
+      `<div id="t-top" class="a-takeover__slot a-takeover__slot_top" ${R(588, 64, 1384, 240)}><a class="a-takeover__creative" rel="nofollow sponsored" href="https://bi.cybernews.com/x/" ${R(588, 64, 1384, 240)}></a></div>` +
+      `<div id="t-left" class="a-takeover__slot a-takeover__slot_left" data-rail="left" style="position:fixed" ${R(388, 304, 200, 600)}><a class="a-takeover__creative" rel="nofollow sponsored" href="https://bi.cybernews.com/x/" ${R(388, 304, 200, 600)}></a></div>` +
+      `<div id="t-right" class="a-takeover__slot a-takeover__slot_right" data-rail="right" style="position:fixed" ${R(1972, 304, 200, 600)}><a class="a-takeover__creative" rel="nofollow sponsored" href="https://bi.cybernews.com/x/" ${R(1972, 304, 200, 600)}></a></div>` +
+      `</aside><main id="content" class="page-content" ${R(588, 304, 1384, 3000)}><article id="story" ${R(604, 320, 644, 400)}>News</article></main>` +
+      `<footer class="home-page-footer" ${R(0, 3304, 2560, 400)}></footer>`;
+    expect(detect(PV, takeover).map((o) => o.id).sort()).toEqual(["t-left", "t-right", "t-top"]);
+    const topEl = document.getElementById("t-top"), leftEl = document.getElementById("t-left"), rightEl = document.getElementById("t-right");
+    expect(topEl.__prismBleed(topEl.getBoundingClientRect())).toEqual({ l: 588, r: 588, t: 0, b: 0 });
+    expect(leftEl.__prismBleed(leftEl.getBoundingClientRect())).toEqual({ l: 388, r: 0, t: 0, b: 362 });
+    expect(rightEl.__prismBleed(rightEl.getBoundingClientRect())).toEqual({ l: 0, r: 388, t: 0, b: 362 });
+    expect(leftEl.__prismKeepCover).toBe(true);
+    expect(rightEl.__prismKeepCover).toBe(true);
   });
 });

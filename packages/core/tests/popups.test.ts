@@ -60,6 +60,24 @@ describe("automatic tier", () => {
     expect(p.evaluate({ site: "shop.com", url: "about:blank", gesture: { windowsThisGesture: 1 } }).reason).toBe("blank window (bounce)");
     expect(p.evaluate({ site: "shop.com", url: "https://x.example/" }).reason).toBe("opened without a click");
   });
+  it("honors Allow on (blank) for blank, blob, and data windows on that site only, and allows clicked PDF data URLs (2026-12-30)", () => {
+    const p = new PopupPolicy(null);
+    const g = { windowsThisGesture: 1 };
+    // Clicked PDF data URL is allowed without needing an allowance; unclicked is still stopped
+    expect(p.evaluate({ site: "portal.example", url: "data:application/pdf;base64,JVBERi0=", gesture: g })).toEqual({ action: "allow", reason: "a PDF you opened" });
+    expect(p.evaluate({ site: "portal.example", url: "data:application/pdf;base64,JVBERi0=" }).action).toBe("intercept");
+    // Blank / blob recorded under "(blank)"; Allow on "(blank)" is honored on that site only
+    const d = p.evaluate({ site: "portal.example", url: "", gesture: g });
+    expect(d.action).toBe("intercept");
+    expect(p.record({ site: "portal.example", url: "", gesture: g }, d)!.dest).toBe("(blank)");
+    p.allow("portal.example", "(blank)");
+    expect(p.evaluate({ site: "portal.example", url: "", gesture: g })).toEqual({ action: "allow", reason: "allowed by you" });
+    expect(p.evaluate({ site: "portal.example", url: "about:blank", gesture: g })).toEqual({ action: "allow", reason: "allowed by you" });
+    expect(p.evaluate({ site: "portal.example", url: "blob:https://portal.example/1234", gesture: g })).toEqual({ action: "allow", reason: "allowed by you" });
+    expect(p.evaluate({ site: "other.example", url: "", gesture: g }).action).toBe("intercept");
+    p.remove("portal.example", "(blank)");
+    expect(p.evaluate({ site: "portal.example", url: "", gesture: g }).action).toBe("intercept");
+  });
   it("names the attributed list whose rule matched (spec section 5)", () => {
     const p = new PopupPolicy(null, { listMatch: (h) => (h === "ads.example" ? "EasyList" : null) });
     const d = p.evaluate({ site: "shop.com", url: "https://ads.example/pop", gesture: { url: "https://shop.com/", windowsThisGesture: 1 } });

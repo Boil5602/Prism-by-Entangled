@@ -21,6 +21,7 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
 
   var SKIP_UI = /^\s*skip(\s*(ad|ads|intro|recap))?\s*$/i;
   var MAX_VIDEO_BREAK_MS = 300000;  // 5 min: no break is trusted past this
@@ -467,7 +468,7 @@
           for (var ti = 0; ti < all.length; ti++) {
             var tt = PV.ownText(all[ti]); if (!tt || tt.length > 24) continue;
             var rr = all[ti].getBoundingClientRect(); if (rr.width <= 0 || rr.height <= 0) continue;
-            if (all[ti].closest && all[ti].closest("[data-prism-veil],[data-prism-ui]")) continue;
+            if (all[ti].closest && all[ti].closest("[" + PV.A("veil") + "],[" + PV.A("ui") + "]")) continue;
             var topLeft = (rr.top - cr.top) < cr.height * 0.25 && (rr.left - cr.left) < cr.width * 0.35;
             // Reported 2026-08-29: the top-left break counter is a BARE number
             // ("90, 89, 88"); a colon clock elsewhere read a static "0:30".
@@ -735,7 +736,7 @@
     for (var i = 0; i < all.length; i++) {
       var el = all[i], tt = PV.ownText(el); if (!tt || tt.length > 24) continue;
       var rr = el.getBoundingClientRect(); if (rr.width <= 0 || rr.height <= 0) continue;
-      if (el.closest && el.closest("[data-prism-veil],[data-prism-ui]")) continue;
+      if (el.closest && el.closest("[" + PV.A("veil") + "],[" + PV.A("ui") + "]")) continue;
       var fx = (rr.left - cr.left) / Math.max(1, cr.width), fy = (rr.top - cr.top) / Math.max(1, cr.height);
       var inRegion = fx >= region.left && fx < region.left + region.width && fy >= region.top && fy < region.top + region.height;
       var pc = -1, bare = /^\d{1,3}$/.test(tt);
@@ -951,7 +952,7 @@
     var elapsed = NaN, remaining = NaN;
     for (var i = 0; i < els.length && i < 5000; i++) {
       var e = els[i];
-      if (e.childElementCount || (e.hasAttribute && e.hasAttribute("data-prism-veil"))) continue;
+      if (e.childElementCount || (e.hasAttribute && e.hasAttribute(PV.A("veil")))) continue;
       var txt = PV.ownText(e); if (!txt || txt.length > 9) continue;
       var m = txt.match(/^(-)?(\d{1,2}:\d{2}(?::\d{2})?)$/);
       if (!m) continue;
@@ -981,7 +982,7 @@
         var r = e.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) continue;
         if (r.right < b.left - 20 || r.left > b.right + 20) continue;
         if (r.top < b.top || r.top > b.bottom + 320) continue;
-        if (e.closest && e.closest("[data-prism-veil],[data-prism-ui]")) continue;
+        if (e.closest && e.closest("[" + PV.A("veil") + "],[" + PV.A("ui") + "]")) continue;
         var score = (/time|uptime|duration|elapsed|live/i.test((e.id || "") + " " + PV.classStr(e) + " " + PV.classStr(e.parentElement)) ? 10 : 0) + (r.top > b.bottom ? 1 : 0);
         if (score > bestScore) { bestScore = score; best = t; }
       }
@@ -1204,7 +1205,7 @@
     var card = cover.__card;
     if (card && !cover.__showAd) {
       var sa = document.createElement("button");
-      sa.setAttribute("data-prism-veil", "1"); sa.type = "button"; sa.textContent = "Show ad";
+      sa.setAttribute(PV.A("veil"), "1"); sa.type = "button"; sa.textContent = "Show ad";
       sa.title = "Shows this break as it plays. The veil can be brought back from the corner.";
       sa.style.cssText = "pointer-events:auto;cursor:pointer;margin:12px 0 0 10px;font:600 14px -apple-system,Segoe UI,Roboto,sans-serif;color:#D7DCE3;background:transparent;border:1.5px solid #5A6270;border-radius:9px;padding:7px 14px";
       sa.addEventListener("click", function (ev) { ev.stopPropagation(); try { PV.dismissVideo(0); } catch (e) {} });
@@ -1215,7 +1216,7 @@
       var nb = cover.__notBreak;
       if (!nb && on) {
         nb = document.createElement("button");
-        nb.setAttribute("data-prism-veil", "1"); nb.type = "button"; nb.textContent = "Not a break";
+        nb.setAttribute(PV.A("veil"), "1"); nb.type = "button"; nb.textContent = "Not a break";
         nb.title = "Lifts the cover now. PRISM's break watch takes it as the show.";
         nb.style.cssText = "pointer-events:auto;cursor:pointer;margin-top:12px;font:600 14px -apple-system,Segoe UI,Roboto,sans-serif;color:#F0A83C;background:transparent;border:1.5px solid #F0A83C;border-radius:9px;padding:7px 14px";
         nb.addEventListener("click", function (ev) { ev.stopPropagation(); try { if (PV.spottedDismiss) PV.spottedDismiss(); } catch (e) {} uncover("not a break"); });
@@ -1223,7 +1224,7 @@
         // the way out (2026-11-07): a spotted veil is PRISM's own judgement, so its card links straight to the two switches that turn the
         // live TV detection off, opened in the panel's page with those rows lit
         var off = document.createElement("button");
-        off.setAttribute("data-prism-veil", "1"); off.type = "button"; off.textContent = "Turn this detection off";
+        off.setAttribute(PV.A("veil"), "1"); off.type = "button"; off.textContent = "Turn this detection off";
         off.title = "Opens PRISM's options at the live TV switches";
         off.style.cssText = "pointer-events:auto;cursor:pointer;margin:12px 0 0 10px;font:500 13px -apple-system,Segoe UI,Roboto,sans-serif;color:#9AA4B2;background:transparent;border:1.5px solid #5A6270;border-radius:9px;padding:7px 12px";
         off.addEventListener("click", function (ev) { ev.stopPropagation(); try { chrome.runtime.sendMessage({ type: "pv:open-options", highlight: "live" }, function () { void chrome.runtime.lastError; }); } catch (e) {} });
@@ -1246,10 +1247,10 @@
     var box = cover.__muteBox;
     if (!box && mute) {
       box = document.createElement("div");
-      box.setAttribute("data-prism-veil", "1");
+      box.setAttribute(PV.A("veil"), "1");
       box.style.cssText = "position:absolute;left:14px;top:14px;display:flex;align-items:center;gap:10px;pointer-events:auto;font:600 14px -apple-system,Segoe UI,Roboto,sans-serif;color:#F0A83C;background:rgba(10,12,15,.85);padding:8px 10px 8px 14px;border-radius:10px";
-      var lbl = document.createElement("span"); lbl.setAttribute("data-prism-veil", "1"); lbl.textContent = "Ad muted";
-      var un = document.createElement("button"); un.setAttribute("data-prism-veil", "1"); un.type = "button"; un.textContent = "Unmute";
+      var lbl = document.createElement("span"); lbl.setAttribute(PV.A("veil"), "1"); lbl.textContent = "Ad muted";
+      var un = document.createElement("button"); un.setAttribute(PV.A("veil"), "1"); un.type = "button"; un.textContent = "Unmute";
       un.style.cssText = "pointer-events:auto;cursor:pointer;font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;color:#0A0C0F;background:#F0A83C;border:0;border-radius:8px;padding:6px 12px";
       un.addEventListener("click", function (ev) { ev.stopPropagation(); try { PV.dismissVideo(0); } catch (e) {} }, true);
       box.appendChild(lbl); box.appendChild(un);
@@ -1283,7 +1284,7 @@
     vidVeil.artAt = Date.now();
     var cover = vidVeil.cover, prev = cover.__art;
     var nl = document.createElement("div");
-    nl.setAttribute("data-prism-veil", "1");
+    nl.setAttribute(PV.A("veil"), "1");
     nl.style.cssText = "position:absolute;inset:0;background:#0A0C0F center/cover no-repeat;opacity:0;transition:opacity 1.6s ease;will-change:transform";
     if (PV.artOnto) PV.artOnto(nl, PV.pickArt()); else nl.style.backgroundImage = "url('" + PV.pickArt() + "')";
     cover.insertBefore(nl, cover.__card || null);
@@ -1312,7 +1313,7 @@
     if (!fr) fr = frames[0]; if (!fr) return null;
     var fb = fr.getBoundingClientRect(), r = imaSkip.rect;
     if (!imaProxy) {
-      imaProxy = document.createElement("div"); imaProxy.setAttribute("data-prism-ui", "1"); imaProxy.className = "prism-ima-skip-proxy";
+      imaProxy = document.createElement("div"); imaProxy.setAttribute(PV.A("ui"), "1");
       imaProxy.style.cssText = "position:fixed;pointer-events:none;opacity:0;z-index:0;font-size:0";
       imaProxy.textContent = "Skip";
       (document.fullscreenElement || document.documentElement).appendChild(imaProxy);
@@ -1330,7 +1331,7 @@
     var bestSkip = null, bestArea = Infinity;
     for (var i = 0; i < s.length; i++) {
       var se = s[i];
-      if (se.hasAttribute("data-prism-veil") || !PV.elVisible(se)) continue;
+      if (se.hasAttribute(PV.A("veil")) || !PV.elVisible(se)) continue;
       if (/(^|[\s_-])disabled([\s_-]|$)/i.test(PV.classStr(se)) || se.disabled || se.getAttribute("aria-disabled") === "true") continue;
       var sre = se.getBoundingClientRect();
       if (sre.width <= 0 || sre.width > 300 || sre.height <= 0 || sre.height > 160) continue;
@@ -1344,7 +1345,7 @@
     if (bestSkip) {
       try {
         var outer = bestSkip.closest ? bestSkip.closest("button,[role='button'],a[href]") : null;
-        if (outer && outer !== bestSkip && !outer.hasAttribute("data-prism-veil") && PV.elVisible(outer) && !outer.disabled && outer.getAttribute("aria-disabled") !== "true") {
+        if (outer && outer !== bestSkip && !outer.hasAttribute(PV.A("veil")) && PV.elVisible(outer) && !outer.disabled && outer.getAttribute("aria-disabled") !== "true") {
           var orc = outer.getBoundingClientRect();
           if (orc.width > 0 && orc.width <= 300 && orc.height > 0 && orc.height <= 160) bestSkip = outer;
         }
@@ -1354,7 +1355,7 @@
     var all = document.body.querySelectorAll("button,[role=button],[aria-label]");
     for (var j = 0; j < all.length && j < 3000; j++) {
       var e = all[j];
-      if (e.hasAttribute("data-prism-veil") || e.children.length > 2) continue;
+      if (e.hasAttribute(PV.A("veil")) || e.children.length > 2) continue;
       var t = (e.innerText || e.getAttribute("aria-label") || "").trim();
       if (SKIP_UI.test(t)) { var r = e.getBoundingClientRect(); if (r.width > 0 && r.width < 260 && PV.elVisible(e)) return e; }
     }
@@ -1384,7 +1385,7 @@
         var stack = document.elementsFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
         for (var si = 0; si < stack.length; si++) {
           var se2 = stack[si];
-          if (se2.hasAttribute && se2.hasAttribute("data-prism-veil")) continue;
+          if (se2.hasAttribute && se2.hasAttribute(PV.A("veil"))) continue;
           reachable = (se2 === sk || sk.contains(se2));
           break;
         }
@@ -1492,7 +1493,7 @@
   var AFTER_TIP = "What happens when the break ends. Play: your show carries on by itself. Pause: PRISM holds it on a Paused card until you press Resume - handy if you stepped away.";
   function buildAfterControl(scale) {
     var k = scale || 1, wrap = document.createElement("div");
-    wrap.setAttribute("data-prism-veil", "1"); wrap.title = AFTER_TIP;
+    wrap.setAttribute(PV.A("veil"), "1"); wrap.title = AFTER_TIP;
     wrap.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:" + Math.round(6 * k) + "px;pointer-events:auto";
     var cap = document.createElement("div"); cap.textContent = "After the break";
     cap.style.cssText = "font:500 " + Math.round(13 * k) + "px -apple-system,Segoe UI,Roboto,sans-serif;color:#D7DCE3;letter-spacing:.02em";
@@ -1519,17 +1520,17 @@
   }
   function buildCover(instant) {
     var cover = document.createElement("div");
-    cover.setAttribute("data-prism-veil", "1");
+    cover.setAttribute(PV.A("veil"), "1");
     cover.style.cssText = "position:fixed;z-index:2147483000;overflow:hidden;background:#0A0C0F;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .45s ease;pointer-events:auto";
     var art = document.createElement("div");
-    art.setAttribute("data-prism-veil", "1");
+    art.setAttribute(PV.A("veil"), "1");
     art.style.cssText = "position:absolute;inset:0;background:#0A0C0F center/cover no-repeat;will-change:transform";
     if (PV.artOnto) PV.artOnto(art, PV.pickArt()); else art.style.backgroundImage = "url('" + PV.pickArt() + "')";
     cover.appendChild(art);
     cover.__art = art;
     kenBurns(art);
     var msg = document.createElement("div");
-    msg.setAttribute("data-prism-veil", "1");
+    msg.setAttribute(PV.A("veil"), "1");
     msg.style.cssText = "position:relative;font:600 26px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;color:#F0A83C;text-align:center;text-shadow:0 2px 12px #000;padding:18px 28px;background:rgba(10,12,15,.5);border-radius:16px;backdrop-filter:blur(3px);box-shadow:0 8px 40px rgba(0,0,0,.4)";
     // The card's own glyph + "Intermission" title row is HIDDEN (kept in the
     // DOM so the mode painter's text updates stay harmless): the corner glyph
@@ -1548,7 +1549,7 @@
     // Minimal HUD: a chip top-left over the art; click expands a small
     // popover holding only what is actionable right now.
     var chip = document.createElement("div");
-    chip.setAttribute("data-prism-veil", "1");
+    chip.setAttribute(PV.A("veil"), "1");
     chip.style.cssText = "position:absolute;left:14px;top:14px;display:none;align-items:center;gap:6px;pointer-events:auto;cursor:pointer;font:600 14px -apple-system,Segoe UI,Roboto,sans-serif;color:#F0A83C;text-shadow:0 1px 8px #000;background:rgba(10,12,15,.55);padding:7px 12px;border-radius:10px;backdrop-filter:blur(3px);font-variant-numeric:tabular-nums";
     // The ◐ glyph is itself a HUD-mode toggle (full card ↔ corner chip); the
     // rest of the chip opens the popover.
@@ -1557,15 +1558,15 @@
     chip.appendChild(chipMoon); chip.appendChild(chipLbl);
     cover.__chipMoon = chipMoon;
     var pop = document.createElement("div");
-    pop.setAttribute("data-prism-veil", "1");
+    pop.setAttribute(PV.A("veil"), "1");
     pop.style.cssText = "position:absolute;left:14px;top:52px;display:none;flex-direction:column;gap:10px;pointer-events:auto;font:500 14px -apple-system,Segoe UI,Roboto,sans-serif;color:#D7DCE3;background:rgba(20,23,28,.92);padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 30px rgba(0,0,0,.5);min-width:220px";
-    var popPos = document.createElement("div"); popPos.setAttribute("data-prism-veil", "1"); popPos.style.cssText = "color:#9AA4B2;font-size:13px;display:none";
+    var popPos = document.createElement("div"); popPos.setAttribute(PV.A("veil"), "1"); popPos.style.cssText = "color:#9AA4B2;font-size:13px;display:none";
     var popPause = buildAfterControl(0.8); popPause.style.display = "none";
     var popBox = null;
-    var popResume = document.createElement("button"); popResume.setAttribute("data-prism-veil", "1"); popResume.type = "button";
+    var popResume = document.createElement("button"); popResume.setAttribute(PV.A("veil"), "1"); popResume.type = "button";
     popResume.style.cssText = "display:none;cursor:pointer;font:600 14px -apple-system,Segoe UI,Roboto,sans-serif;color:#0A0C0F;background:#F0A83C;border:0;border-radius:9px;padding:8px 16px";
     popResume.textContent = "▶ Resume";
-    var popFs = document.createElement("button"); popFs.setAttribute("data-prism-veil", "1"); popFs.type = "button";
+    var popFs = document.createElement("button"); popFs.setAttribute(PV.A("veil"), "1"); popFs.type = "button";
     popFs.style.cssText = "display:none;cursor:pointer;font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;color:#F0A83C;background:transparent;border:1.5px solid #F0A83C;border-radius:9px;padding:7px 12px;margin-left:8px";
     popFs.textContent = "\u26F6 Full screen"; popFs.title = "Uses the player\u2019s own full-screen control";
     popFs.addEventListener("click", function (ev) { ev.stopPropagation(); toggleFullscreen(); });
@@ -1579,16 +1580,16 @@
     // page's own video is drawn small inside it, put back as it was when the pointer leaves. data-prism-ui: pressing the panel is
     // not the press-and-hold on the veil.
     var peep = document.createElement("div");
-    peep.setAttribute("data-prism-ui", "1");
+    peep.setAttribute(PV.A("ui"), "1");
     peep.style.cssText = "position:absolute;left:14px;top:52px;display:none;flex-direction:column;gap:8px;pointer-events:auto;font:500 13px -apple-system,Segoe UI,Roboto,sans-serif;color:#D7DCE3;background:rgba(20,23,28,.92);padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 30px rgba(0,0,0,.5)";
     var peepVideo = document.createElement("video");
-    peepVideo.setAttribute("data-prism-ui", "1"); peepVideo.muted = true; peepVideo.autoplay = true; peepVideo.playsInline = true;
+    peepVideo.setAttribute(PV.A("ui"), "1"); peepVideo.muted = true; peepVideo.autoplay = true; peepVideo.playsInline = true;
     peepVideo.style.cssText = "display:none;width:320px;height:180px;background:#000;border-radius:6px;object-fit:contain";
     var peepHole = document.createElement("div");
-    peepHole.setAttribute("data-prism-ui", "1");
+    peepHole.setAttribute(PV.A("ui"), "1");
     peepHole.style.cssText = "display:none;width:320px;height:180px;border-radius:6px;background:transparent";
-    var peepNote = document.createElement("div"); peepNote.setAttribute("data-prism-ui", "1"); peepNote.style.cssText = "color:#9AA4B2;font-size:12px;max-width:320px";
-    var peepReveal = document.createElement("button"); peepReveal.setAttribute("data-prism-ui", "1"); peepReveal.type = "button";
+    var peepNote = document.createElement("div"); peepNote.setAttribute(PV.A("ui"), "1"); peepNote.style.cssText = "color:#9AA4B2;font-size:12px;max-width:320px";
+    var peepReveal = document.createElement("button"); peepReveal.setAttribute(PV.A("ui"), "1"); peepReveal.type = "button";
     peepReveal.style.cssText = "cursor:pointer;font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;color:#0A0C0F;background:#F0A83C;border:0;border-radius:9px;padding:7px 14px;align-self:flex-start";
     peepReveal.textContent = "Reveal 15 s"; peepReveal.title = "Shows the video for fifteen seconds, then the veil comes back";
     peepReveal.addEventListener("click", function (ev) { ev.stopPropagation(); peepStop(cover); try { PV.dismissVideo(15000); } catch (e) {} });
@@ -1751,7 +1752,7 @@
       if (!vr.width || !vr.height) throw new Error("no video box");
       var k = Math.min(hr.width / vr.width, hr.height / vr.height);
       var tx = hr.left + (hr.width - vr.width * k) / 2 - vr.left, ty = hr.top + (hr.height - vr.height * k) / 2 - vr.top;
-      c.__peepSaved = { transform: v.style.getPropertyValue("transform"), transformP: v.style.getPropertyPriority("transform"), origin: v.style.getPropertyValue("transform-origin"), originP: v.style.getPropertyPriority("transform-origin"), opacity: v.style.getPropertyValue("opacity"), opacityP: v.style.getPropertyPriority("opacity"), hidden: v.hasAttribute("data-prism-hidden") };
+      c.__peepSaved = { transform: v.style.getPropertyValue("transform"), transformP: v.style.getPropertyPriority("transform"), origin: v.style.getPropertyValue("transform-origin"), originP: v.style.getPropertyPriority("transform-origin"), opacity: v.style.getPropertyValue("opacity"), opacityP: v.style.getPropertyPriority("opacity"), hidden: v.hasAttribute(PV.A("hidden")) };
       v.style.setProperty("transform-origin", "0 0", "important");
       v.style.setProperty("transform", "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + k.toFixed(4) + ")", "important");
       // the veil keeps YouTube's video at opacity 0 (video[data-prism-hidden]) and sets that again every look: an inline opacity, marked
@@ -1763,7 +1764,7 @@
       // 2026-11-07): every other veil element over the player's box is hidden while the peep is open, put back after
       c.__peepHidden = [];
       try {
-        var pr = cr; document.querySelectorAll("[data-prism-veil]").forEach(function (el) {
+        var pr = cr; document.querySelectorAll("[" + PV.A("veil") + "]").forEach(function (el) {
           if (el === c || c.contains(el)) return;
           var er = el.getBoundingClientRect(); if (!er.width || !er.height) return;
           if (er.right < pr.left || er.left > pr.right || er.bottom < pr.top || er.top > pr.bottom) return;
@@ -1777,7 +1778,7 @@
       // page scrolls, as the layer does not move with it.
       try {
         var sh = document.createElement("div");
-        sh.setAttribute("data-prism-ui", "1");
+        sh.setAttribute(PV.A("ui"), "1");
         sh.style.cssText = "position:fixed;z-index:2147483001;background:transparent;pointer-events:auto;left:" + hr.left.toFixed(1) + "px;top:" + hr.top.toFixed(1) + "px;width:" + hr.width.toFixed(1) + "px;height:" + hr.height.toFixed(1) + "px";
         ["click", "auxclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend", "contextmenu"].forEach(function (ty) {
           sh.addEventListener(ty, function (e) { try { if (c.__peepKeep) c.__peepKeep(e.type !== "contextmenu" && (e.pointerType === "touch" || e.pointerType === "pen" || e.type.indexOf("touch") === 0)); if (e.cancelable) e.preventDefault(); e.stopPropagation(); } catch (x) {} }, true);
@@ -1854,7 +1855,7 @@
     var cands = root.querySelectorAll("button,[role=button]");
     for (var i = 0; i < cands.length; i++) {
       var c = cands[i];
-      if (c.hasAttribute("data-prism-veil") || c.hasAttribute("data-prism-ui")) continue;
+      if (c.hasAttribute(PV.A("veil")) || c.hasAttribute(PV.A("ui"))) continue;
       var name = (c.getAttribute("aria-label") || c.getAttribute("title") || "").trim();
       var cls = PV.classStr(c) + " " + (c.getAttribute("data-a-target") || "") + " " + (c.getAttribute("data-testid") || "");
       if (/full\s*-?screen|fullscreen/i.test(name) || /fullscreen|full-screen/i.test(cls)) return c;
@@ -1916,7 +1917,7 @@
     var cands = root.querySelectorAll("button,[role=button]");
     for (var i = 0; i < cands.length; i++) {
       var c = cands[i];
-      if (c.hasAttribute("data-prism-veil")) continue;
+      if (c.hasAttribute(PV.A("veil"))) continue;
       var name = (c.getAttribute("aria-label") || c.getAttribute("title") || "").trim();
       var cls = (c.className && c.className.toString) ? c.className.toString() : "";
       var exact = /^(play|pause|play\/pause|play or pause|play\/pause toggle|resume|pause or play)(\s*\(.*\))?$/i.test(name);   // "Play (space/k)" - Twitch
@@ -2041,7 +2042,7 @@
     // the site's floating video was tucked to a speck of 6 px behind the PRISM button, an ad played in it, and the cover took
     // the whole window for as long as the ad ran, over the story being read). Its cover is the speck, never the window.
     try {
-      var put = (video && video.closest && video.closest("[data-prism-held]")) || (box && box.closest && box.closest("[data-prism-held]"));
+      var put = (video && video.closest && video.closest("[" + PV.A("held") + "]")) || (box && box.closest && box.closest("[" + PV.A("held") + "]"));
       if (put) { r = (video || box).getBoundingClientRect(); if (r && r.width > 0 && r.height > 0) return r; }
     } catch (e5) {}
     return { left: 0, top: 0, width: innerWidth, height: innerHeight };
@@ -2194,7 +2195,7 @@
         if (lx > 1 && ly > 1 && lx < innerWidth - 1 && ly < innerHeight - 1 && ly < vr.top + vr.height - 2) {
           var oursAt = function () {
             var e = document.elementFromPoint(lx, ly);
-            return !e || e === c || c.contains(e) || (!!c.__holeEl && (e === c.__holeEl || c.__holeEl.contains(e))) || !!(e.closest && e.closest("[data-prism-ui],[data-prism-veil]"));
+            return !e || e === c || c.contains(e) || (!!c.__holeEl && (e === c.__holeEl || c.__holeEl.contains(e))) || !!(e.closest && e.closest("[" + PV.A("ui") + "],[" + PV.A("veil") + "]"));
           };
           if (!oursAt()) {
             c.style.zIndex = "2147483647";
@@ -2217,7 +2218,7 @@
   function findReturn() {
     var cands = document.querySelectorAll(".pause-panel-return-button, button, [role=button]");
     for (var i = 0; i < cands.length && i < 3000; i++) {
-      var e = cands[i]; if (e.hasAttribute("data-prism-veil") || e.hasAttribute("data-prism-ui")) continue;
+      var e = cands[i]; if (e.hasAttribute(PV.A("veil")) || e.hasAttribute(PV.A("ui"))) continue;
       var t = (e.innerText || e.textContent || e.getAttribute("aria-label") || "").trim();
       if (!RETURN_UI.test(t) && !/pause-panel-return/.test(PV.classStr(e))) continue;
       var r = e.getBoundingClientRect();
@@ -2237,16 +2238,16 @@
   // <video> is a state other players may not tolerate (Hulu load timeouts
   // reported 2026-08-29; YouTube itself answers it with a page reload).
   var HIDE_VIDEO_HOSTS = /(^|\.)youtube\.com$/i;
-  function hideVideo(v) { try { if (v && v.tagName === "VIDEO" && HIDE_VIDEO_HOSTS.test(location.hostname)) v.setAttribute("data-prism-hidden", "1"); } catch (e) {} }
-  function showVideos() { try { document.querySelectorAll("video[data-prism-hidden]").forEach(function (o) { o.removeAttribute("data-prism-hidden"); }); } catch (e) {} }
+  function hideVideo(v) { try { if (v && v.tagName === "VIDEO" && HIDE_VIDEO_HOSTS.test(location.hostname)) v.setAttribute(PV.A("hidden"), "1"); } catch (e) {} }
+  function showVideos() { try { document.querySelectorAll("video[" + PV.A("hidden") + "]").forEach(function (o) { o.removeAttribute(PV.A("hidden")); }); } catch (e) {} }
   (function () {
     try {
-      var st = document.createElement("style"); st.setAttribute("data-prism-ui", "1");
+      var st = document.createElement("style"); st.setAttribute(PV.A("ui"), "1");
       // opacity:0 (0.7.40) is the only thing that stopped the ad's first
       // frames showing; a tiny rotation (0.7.42) did not. KNOWN ISSUE: YouTube
       // occasionally treats the transparent ad video as hidden and recovers
       // with a full page reload mid-ad. Chosen over the flash (2026-08-29).
-      st.textContent = "video[data-prism-hidden]{opacity:0 !important}";
+      st.textContent = "video[" + PV.A("hidden") + "]{opacity:0 !important}";
       (document.head || document.documentElement).appendChild(st);
     } catch (e) {}
   })();
@@ -2527,7 +2528,7 @@
   function showRestoreChip() {
     if (restoreChip) return;
     restoreChip = document.createElement("div");
-    restoreChip.setAttribute("data-prism-veil", "1");
+    restoreChip.setAttribute(PV.A("veil"), "1");
     restoreChip.textContent = String.fromCharCode(0x25D0) + " Intermission";
     restoreChip.title = "Bring the PRISM intermission back";
     restoreChip.style.cssText = "position:fixed;left:14px;top:14px;z-index:2147483000;pointer-events:auto;cursor:pointer;font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;color:#F0A83C;background:rgba(10,12,15,.7);padding:7px 12px;border-radius:10px;border:1px solid rgba(240,168,60,.5);box-shadow:0 4px 18px rgba(0,0,0,.5);backdrop-filter:blur(3px)";
@@ -2992,7 +2993,7 @@
       var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       if (r.width > 0 && cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight) {
         var top = document.elementFromPoint(cx, cy);
-        if (top && top !== c && !c.contains(top) && !(top.hasAttribute && (top.hasAttribute("data-prism-ui") || top.hasAttribute("data-prism-veil"))) && top !== document.documentElement && top !== document.body) why.push("over=" + top.tagName + "#" + (top.id || "") + "." + PV.classStr(top).slice(0, 50) + " z=" + getComputedStyle(top).zIndex);
+        if (top && top !== c && !c.contains(top) && !(top.hasAttribute && (top.hasAttribute(PV.A("ui")) || top.hasAttribute(PV.A("veil")))) && top !== document.documentElement && top !== document.body) why.push("over=" + top.tagName + "#" + (top.id || "") + "." + PV.classStr(top).slice(0, 50) + " z=" + getComputedStyle(top).zIndex);
       }
       var vv = vidVeil.video; if (vv) why.push("|v paused=" + vv.paused + " rs=" + vv.readyState + " dur=" + Math.round(vv.duration) + " t=" + Math.round(vv.currentTime));
     } catch (e) { why.push("err " + e); }

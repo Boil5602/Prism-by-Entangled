@@ -8,6 +8,7 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; }; if (!PV.TAG) PV.TAG = function () { return "prism-popup-button"; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
   // A PAGE THAT REFUSES INLINE STYLES (2026-12-01, seen on entangled.world in Safari on an iPhone: the button was bare words and
   // a triangle the size of the page). A page's `style-src 'self'` policy has no word for a <style> element made by a script.
   // Chrome and Firefox do not hold an extension's elements to it; Safari does, so the style element is there and gives no sheet.
@@ -48,7 +49,7 @@
     return SYM.ad;
   };
   function styleCover(cover, art, glyph) {
-    cover.setAttribute("data-prism-veil", "1");
+    cover.setAttribute(PV.A("veil"), "1");
     hardBox(cover);
     cover.style.background = "#0A0C0F center/cover no-repeat";
     cover.__artUrl = art;
@@ -84,7 +85,7 @@
     // an ad, four-point star for platform-labelled AI content (0.7.148's
     // glyphs), passed in by the sweep.
     var lbl = document.createElement("div");
-    lbl.setAttribute("data-prism-veil", "1");
+    lbl.setAttribute(PV.A("veil"), "1");
     lbl.textContent = glyph || String.fromCharCode(0x25D0);
     // The four-point star is drawn small in its font, about half the half-moon's size (2026-11-22, a picture from an iPhone: the star
     // was hard to see in its box). It is drawn larger inside the same box, so the box and the place a finger hits stay as they are.
@@ -260,7 +261,7 @@
   };
   function lookScrim() {
     var s = document.createElement("div");
-    s.setAttribute("data-prism-ui", "1"); s.setAttribute("aria-hidden", "true");
+    s.setAttribute(PV.A("ui"), "1"); s.setAttribute("aria-hidden", "true");
     hardBox(s);
     var ss = { position: "fixed", left: "0", top: "0", right: "0", bottom: "0", "z-index": "2147483647", "pointer-events": "auto",
       display: "block", opacity: "1", visibility: "visible", background: "transparent", cursor: "pointer", "-webkit-tap-highlight-color": "transparent" };
@@ -303,9 +304,45 @@
   function lookMovers(el, depth) {
     var out = [];
     Array.prototype.forEach.call(el.children, function (c) {
-      if (c.hasAttribute("data-prism-veil") || c.hasAttribute("data-prism-ui")) return;
+      if (c.hasAttribute(PV.A("veil")) || c.hasAttribute(PV.A("ui"))) return;
       var contents = false; try { contents = getComputedStyle(c).display === "contents"; } catch (e) {}
       if (contents && depth < 6) out = out.concat(lookMovers(c, depth + 1)); else out.push(c);
+    });
+    return out;
+  }
+  // ...and of a card that keeps its parts in a shadow root (B-715, 2026-12-27, a report from reddit.com on an iPhone: a covered ad of
+  // the feed had no small view). Reddit's ad card is a shadow host: its words and picture are its own children, each shown through a
+  // slot, and its row of buttons is in the shadow root. The parts are taken as the page lays them out: what the shadow root holds,
+  // a slot's place taken by what is shown through it. A box with no box of its own is opened, and so is one that holds the cover,
+  // which must stay where it is.
+  function lookFlatKids(n) {
+    try {
+      if (n.shadowRoot) return [].slice.call(n.shadowRoot.children);
+      if (n.tagName === 'SLOT') { var a = n.assignedElements ? n.assignedElements({ flatten: true }) : []; return a.length ? a : [].slice.call(n.children); }
+    } catch (e) {}
+    return [].slice.call(n.children || []);
+  }
+  // the boxes the cover is drawn in, from the cover out: the slot that shows it, that slot's box, and so on to the page
+  // the slot that shows an element, where the browser does not say it (assignedSlot): asked of the slots of its parent's shadow root
+  function lookSlotOf(n) {
+    try {
+      var par = n.parentElement, sr = par && par.shadowRoot; if (!sr || n.assignedSlot !== undefined) return null;
+      var slots = sr.querySelectorAll('slot');
+      for (var i = 0; i < slots.length; i++) { if (slots[i].assignedElements && slots[i].assignedElements().indexOf(n) >= 0) return slots[i]; }
+    } catch (e) {}
+    return null;
+  }
+  function lookOver(cover) {
+    var out = [];
+    try { for (var n = cover, d = 0; n && d < 40; d++) { var up = n.assignedSlot || lookSlotOf(n) || n.parentElement || (n.getRootNode && n.getRootNode().host) || null; if (up) out.push(up); n = up; } } catch (e) {}
+    return out;
+  }
+  function lookMoversFlat(el, cover, depth) {
+    var out = [];
+    lookFlatKids(el).forEach(function (c) {
+      if (c === cover || /^(STYLE|SCRIPT|LINK|TEMPLATE)$/.test(c.tagName) || c.hasAttribute(PV.A("veil")) || c.hasAttribute(PV.A("ui"))) return;
+      var open = c.tagName === 'SLOT'; try { open = open || getComputedStyle(c).display === 'contents' || lookOver(cover).indexOf(c) >= 0; } catch (e) {}
+      if (open) { if (depth < 8) out = out.concat(lookMoversFlat(c, cover, depth + 1)); } else if (out.indexOf(c) < 0) out.push(c);
     });
     return out;
   }
@@ -316,7 +353,7 @@
     var target = cover.__target, tr = null, movers = null, note = "";
     try {
       tr = target.getBoundingClientRect();
-      if (cover.__mode === "inside") movers = target.shadowRoot ? null : lookMovers(target, 0);
+      if (cover.__mode === "inside") movers = target.shadowRoot ? lookMoversFlat(target, cover, 0) : lookMovers(target, 0);
       else movers = [target];
     } catch (e0) { movers = null; }
     var vis = tr ? { left: Math.max(tr.left, 0), top: Math.max(tr.top, 0), right: Math.min(tr.right, innerWidth), bottom: Math.min(tr.bottom, innerHeight) } : null;
@@ -344,13 +381,13 @@
     var hole = movers ? PV.lookHole(tr, vis, Math.min(LOOK_W, vis.right - vis.left - 24), Math.min(LOOK_H, vis.bottom - vis.top - 24), lr0.left - vis.left + 10, lr0.bottom - vis.top + 18) : null;
 
     var host = document.createElement("div");
-    host.setAttribute("data-prism-ui", "1"); host.setAttribute("data-prism-look", "1"); host.setAttribute("aria-hidden", "true");
+    host.setAttribute(PV.A("ui"), "1"); host.setAttribute(PV.A("look"), "1"); host.setAttribute("aria-hidden", "true");
     hardBox(host);
     var hs = { position: "fixed", left: "0", top: "0", "z-index": "2147483647", "pointer-events": "auto", display: "block", opacity: "1", visibility: "visible", background: "none" };
     for (var k in hs) host.style.setProperty(k, hs[k], "important");
     var root = host.attachShadow({ mode: "closed" });
     var st = document.createElement("style"); st.textContent = LOOK_CSS; root.appendChild(st); cssKeep(root, st, LOOK_CSS);
-    var w = PV.coverWhy(cover.getAttribute("data-prism-why"), ai);
+    var w = PV.coverWhy(PV.coverWhyOf(cover), ai);
     var card = mk("div", "card"), t = mk("div", "t");
     var pre = mk("div", "pre"), win = null, frame = null, shade = null;
     if (hole) {
@@ -467,7 +504,7 @@
     try {
       var inside = [], walkIn = function (el, d) { Array.prototype.slice.call(el.children, 0, 6).forEach(function (k) { if (inside.length >= 24) return; var kr = k.getBoundingClientRect(), ks = getComputedStyle(k); inside.push({ d: d, tag: k.tagName, box: [Math.round(kr.left), Math.round(kr.top), Math.round(kr.width), Math.round(kr.height)], lay: [k.offsetWidth || 0, k.offsetHeight || 0], position: ks.position, overflow: ks.overflow, transform: ks.transform === "none" ? 0 : 1, bgFixed: ks.backgroundAttachment === "fixed" ? 1 : 0, clip: ks.clipPath !== "none" || ks.clip !== "auto" ? 1 : 0 }); if (d < 6) walkIn(k, d + 1); }); };
       (movers || []).slice(0, 2).forEach(function (el) { walkIn(el, 1); });
-      PV.__lastLook = { at: Date.now(), why: String(cover.getAttribute("data-prism-why") || "").slice(0, 60), mode: cover.__mode, look: cover.__lookDiag, inside: inside };
+      PV.__lastLook = { at: Date.now(), why: PV.coverWhyOf(cover).slice(0, 60), mode: cover.__mode, look: cover.__lookDiag, inside: inside };
     } catch (eLL) {}
     // The page may put something in above the element while the view is open: the element moves with no scroll, and the hole and the
     // ad in it go with it, so the panel goes too (B-704); where it would leave the screen the view closes.
@@ -525,6 +562,15 @@
   // content. Measured when the cover is made and again when the element's size or content changes.
   function bleed(cover, target) {
     try {
+      if (typeof target.__prismBleed === "function") {
+        var tr0 = target.getBoundingClientRect();
+        var pad = target.__prismBleed(tr0) || {};
+        cover.style.left = (-Math.round(Math.max(0, pad.l || 0))) + "px";
+        cover.style.top = (-Math.round(Math.max(0, pad.t || 0))) + "px";
+        cover.style.right = (-Math.round(Math.max(0, pad.r || 0))) + "px";
+        cover.style.bottom = (-Math.round(Math.max(0, pad.b || 0))) + "px";
+        return;
+      }
       var tr = target.getBoundingClientRect(), all = target.getElementsByTagName("*");
       var key = Math.round(tr.width) + "x" + Math.round(tr.height) + "/" + all.length + "/" + target.scrollWidth;
       if (cover.__bleedKey === key) return;
@@ -569,7 +615,7 @@
   // does. One box, for the one cover on the screen whose symbol the page lies over; gone when there is none.
   var raised = null;   // { el, cover }
   function raisedBox() {
-    var b = document.createElement("div"); b.setAttribute("data-prism-ui", "1");
+    var b = document.createElement("div"); b.setAttribute(PV.A("ui"), "1");
     b.style.cssText = "position:fixed;z-index:2147483646;width:44px;height:44px;background:transparent;pointer-events:auto;cursor:help;-webkit-tap-highlight-color:transparent";
     var open = function () { var c = raised && raised.cover, l = c && c.firstElementChild; if (!c || !l || (look && look.cover === c)) return; try { lookOpen(c, l, !!c.__isAi); } catch (e) {} };
     b.addEventListener("pointerup", function (ev) { if (ev.pointerType === "touch" || ev.pointerType === "pen") { var l = raised && raised.cover && raised.cover.firstElementChild; if (l) l.__touchAt = Date.now(); b.__touchAt = Date.now(); open(); } }, true);
@@ -590,7 +636,7 @@
         var r = lbl.getBoundingClientRect();
         if (r.width < 8 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return;   // wholly on the screen
         var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        if (!top || cover.contains(top) || (top.closest && top.closest("[data-prism-ui],[data-prism-veil]"))) return;
+        if (!top || cover.contains(top) || (top.closest && top.closest("[" + PV.A("ui") + "],[" + PV.A("veil") + "]"))) return;
         // what is met there is the ad's own X, through its opening: the press is the X's, and no box goes over it (B-688)
         if ((cover.__holeBoxes || []).some(function (b) { return b.el && (b.el === top || b.el.contains(top)); })) return;
         // a fixed bar of the page's over the symbol: the symbol goes below it
@@ -713,7 +759,7 @@
       try { stack = deepStack(x, y); } finally { if (cv) cv.style.pointerEvents = pe; }
       for (var i = 0; i < stack.length; i++) {
         var e = stack[i];
-        if (e.hasAttribute && (e.hasAttribute("data-prism-veil") || e.hasAttribute("data-prism-ui"))) continue;
+        if (e.hasAttribute && (e.hasAttribute(PV.A("veil")) || e.hasAttribute(PV.A("ui")))) continue;
         if (inBar(e)) return true;
         if (e === target || PV.deepContains(target, e) || (PV.deepContains(e, target) && !holdsBar(e))) return false;
       }
@@ -833,6 +879,10 @@
   // Which copy of the extension made a cover (its extension id; the same after a reload of the same copy)
   var OWN_ID = "";
   try { OWN_ID = String(chrome.runtime.id || ""); } catch (eId) {}
+  // on a store install the mark on a cover is a word of this load, not the extension's id, which a page could know (2026-12-29)
+  function ownMark() { if (PV.plainValues && !PV.plainValues() && !ownMark.v) { try { var ob = new Uint32Array(1); crypto.getRandomValues(ob); ownMark.v = ob[0].toString(36); } catch (eO) { ownMark.v = Math.random().toString(36).slice(2, 9); } } return (PV.plainValues && !PV.plainValues()) ? ownMark.v : OWN_ID; }
+  // a cover's reason: the words are kept on the cover in this world; the attribute carries them only where the checks read them
+  PV.coverWhyOf = function (c) { try { return String((c && (c.__why || c.getAttribute(PV.A("why")))) || ""); } catch (e) { return ""; } };
   // A cover made again where one just was keeps that one's picture (2026-11-22, Facebook's mobile layout on an iPhone: a video ad
   // showed for a couple of frames and its cover came back with another picture, so the cover had been made anew). Each pass notes
   // where every cover is and what it shows; a new cover in that place within two seconds takes the same picture.
@@ -889,7 +939,7 @@
     // frame late; inside the card the page's own header paints over the cover with no lag)
     var slotted = false;
     if (target.shadowRoot) { try { slotted = !!target.shadowRoot.querySelector("slot:not([name])"); } catch (e0) {} }
-    if (!target.__prismForceOverlay && target.tagName !== "IFRAME" && (!target.shadowRoot || slotted) && getComputedStyle(target).display !== "contents") {
+    if (!target.__prismForceOverlay && !target.__prismNoInside && target.tagName !== "IFRAME" && (!target.shadowRoot || slotted) && getComputedStyle(target).display !== "contents") {
       try {
         if (getComputedStyle(target).position === "static") target.style.position = "relative";
         // Cage the cover's z-index INSIDE the slot (same fix as the host,
@@ -938,7 +988,7 @@
     // the page is drawn over the earlier (B-645: the cover of a screen-high ad passed in front of the PRISM button). The
     // cover goes in ahead of the first of them.
     var ui0 = null;
-    try { for (var hc = document.documentElement.firstElementChild; hc && !ui0; hc = hc.nextElementSibling) { if (hc.hasAttribute("data-prism-ui") || /^PRISM-/.test(hc.tagName)) ui0 = hc; } } catch (eU) {}
+    try { for (var hc = document.documentElement.firstElementChild; hc && !ui0; hc = hc.nextElementSibling) { if (hc.hasAttribute(PV.A("ui")) || hc.localName === PV.TAG()) ui0 = hc; } } catch (eU) {}
     if (ui0) document.documentElement.insertBefore(cover, ui0); else document.documentElement.appendChild(cover);
     cover.__mode = "overlay";
     return cover;
@@ -1003,6 +1053,11 @@
       for (var i = 0; i < kids.length && i < 80; i++) {
         var k = kids[i][0], kd = kids[i][1], kr = k.getBoundingClientRect();
         if (getComputedStyle(k).display === "contents") { add(k, kd); continue; }   // a wrapper with no box of its own (Reddit's action-items)
+        // ... or strips of its width, one under another, each with a ground (B-716, 2026-12-27, a second report from reddit.com on
+        // an iPhone, signed in: the fixed header is 97 px high and clear, and holds the 48 px row of buttons with the strip of
+        // the post's names under it; no child is of the header's size, no bar was seen at all, and the covers rode over both).
+        // One such strip of a fair height is enough: where the bar ends is asked of the page (drawnFoot).
+        if (kr.width >= r.width * 0.9 && kr.height < r.height * 0.8 && kr.height >= Math.max(20, r.height * 0.3) && ownGround(k)) return true;
         if (kr.width < r.width * 0.9 || kr.height < r.height * 0.8) continue;
         var kc = getComputedStyle(k), km = /rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*([\d.]+))?\s*\)/.exec(kc.backgroundColor || "");
         if (km && (km[1] === undefined || parseFloat(km[1]) >= 0.5)) return true;
@@ -1023,7 +1078,7 @@
   var barCands = [], learned = new Set();
   function scanBarCandidates() {
     barCands = [];
-    learned.forEach(function (e) { if (e.isConnected) barCands.push(e); else learned.delete(e); });   // strips the self-check found (B-585)
+    learned.forEach(function (e) { if (!e.isConnected) learned.delete(e); else if (barCands.indexOf(e) < 0) barCands.push(e); });   // strips the self-check found (B-585)
     if (!document.body) return;
     // Walk the light tree AND every open shadow root: MSN's sticky search bar
     // lives inside a shadow root, so a body-only walk never found it and the
@@ -1036,7 +1091,7 @@
       var all; try { all = roots[ri].querySelectorAll("*"); } catch (e) { continue; }
       for (var i = 0; i < all.length && budget-- > 0; i++) {
         var e = all[i];
-        if (e.hasAttribute("data-prism-veil") || e.hasAttribute("data-prism-ui")) continue;
+        if (e.hasAttribute(PV.A("veil")) || e.hasAttribute(PV.A("ui"))) continue;
         var cs = getComputedStyle(e);
         if (cs.position !== "fixed" && cs.position !== "sticky") continue;
         var r = e.getBoundingClientRect();
@@ -1047,7 +1102,7 @@
         // opaque background (nothing to hide under).
         if (AD_BAND_CLS.test(PV.classStr(e) + " " + (e.id || ""))) continue;
         if (!paintsOpaque(e)) continue;
-        barCands.push(e);
+        if (barCands.indexOf(e) < 0) barCands.push(e);   // once: a strip the self-check found is in the list already
         if (barCands.length >= 12) break;
       }
     }
@@ -1061,7 +1116,7 @@
           var n = deepHit(innerWidth * fx, y), d = 0;
           for (; n && d < 40; n = PV.parentAcross(n), d++) {
             if (n === document.body || n === document.documentElement || n.nodeType !== 1) break;
-            if (n.hasAttribute("data-prism-veil") || n.hasAttribute("data-prism-ui")) break;
+            if (n.hasAttribute(PV.A("veil")) || n.hasAttribute(PV.A("ui"))) break;
             var cs = getComputedStyle(n);
             if (cs.position !== "fixed" && cs.position !== "sticky") continue;
             var r = n.getBoundingClientRect();
@@ -1073,11 +1128,12 @@
         });
       });
     } catch (eD) {}
+    barCands.forEach(findBarParts);
   }
   // The topmost page element at a point, through open shadow roots, PRISM's
   // own layers skipped at every level.
   function deepHit(x, y) {
-    var pick = function (list) { for (var i = 0; i < list.length; i++) { if (list[i].hasAttribute && (list[i].hasAttribute("data-prism-veil") || list[i].hasAttribute("data-prism-ui"))) continue; return list[i]; } return null; };
+    var pick = function (list) { for (var i = 0; i < list.length; i++) { if (list[i].hasAttribute && (list[i].hasAttribute(PV.A("veil")) || list[i].hasAttribute(PV.A("ui")))) continue; return list[i]; } return null; };
     var el = pick(document.elementsFromPoint(x, y)), guard = 0;
     while (el && el.shadowRoot && guard++ < 30) {
       var inner = pick(el.shadowRoot.elementsFromPoint(x, y));
@@ -1107,12 +1163,17 @@
     var foot = r.bottom;
     try {
       if (!ownGround(e)) {
+        var unseen = false;
         var part = function (y) {
           for (var i = 0; i < 3; i++) {
             var x = r.left + r.width * [0.5, 0.15, 0.85][i], h = deepHit(x, y);
             if (!h || h === e || !(e.contains(h) || PV.deepContains(e, h))) continue;
             // a part of the bar: a box inside it that is less high than the bar, or has a ground of its own. A clear box of the
             // bar's own size is its holder again (NBC's `layout-header`), and says nothing.
+            // a part nobody sees is no part: a strip that has faded out is still under the finger (B-716)
+            var seen = true;
+            for (var q = h, qd = 0; q && q !== e && qd < 30; q = PV.parentAcross(q), qd++) { if (q.nodeType === 1 && !barShows(q)) { seen = false; break; } }
+            if (!seen) { unseen = true; continue; }
             for (var n = h, d = 0; n && n !== e && d < 30; n = PV.parentAcross(n), d++) {
               if (n.nodeType !== 1) continue;
               var nr = n.getBoundingClientRect();
@@ -1125,6 +1186,7 @@
         if (!part(y)) {
           for (y -= 6; y >= lo; y -= 6) { if (part(y)) { found = y; break; } }
           if (found >= 0) { for (var up = found + 5; up > found; up--) { if (part(up)) { found = up; break; } } foot = Math.min(r.bottom, found + 1); }
+          else if (unseen) foot = Math.max(r.top, 0);   // all that is under the finger there has faded out: no bar
         }
       }
     } catch (x) { foot = r.bottom; }
@@ -1137,12 +1199,54 @@
   function barShows(e) {
     try { var cs = getComputedStyle(e); return cs.visibility !== "hidden" && cs.display !== "none" && !(parseFloat(cs.opacity) < 0.05); } catch (x) { return true; }
   }
+  // A BAR IS AS LARGE AS WHAT IT DRAWS (B-716, 2026-12-27, a report from reddit.com in Safari on an iPhone: covers went over the strip
+  // with the community's and the writer's names that stays at the top of a post). That strip, `#pdp-credit-bar`, is a part of
+  // Reddit's fixed header placed outside the header's own box, and it stays on the screen while the header itself slides off it.
+  // The bar was the header's box only: nothing with the header off the screen, 48 px with it on. The parts of a strip that are
+  // placed by themselves (absolute or fixed) are kept with it at the search; a part that is shown, wide, has a ground and lies
+  // outside the strip's box carries the strip's box out to it.
+  var barParts = new WeakMap(), partGround = new WeakMap(), learnedParts = new WeakMap();
+  function findBarParts(e) {
+    var out = [], seen = 0;
+    try {
+      var level = [].slice.call(e.children || []); if (e.shadowRoot) level = level.concat([].slice.call(e.shadowRoot.children || []));
+      for (var d = 0; d < 2 && level.length && seen < 80; d++) {
+        var next = [];
+        for (var i = 0; i < level.length && seen < 80; i++) {
+          var k = level[i]; seen++;
+          if (k.hasAttribute(PV.A("veil")) || k.hasAttribute(PV.A("ui"))) continue;
+          var pos = getComputedStyle(k).position;
+          if (pos === 'absolute' || pos === 'fixed') { if (out.length < 6) out.push(k); } else next = next.concat([].slice.call(k.children || []));
+        }
+        level = next;
+      }
+    } catch (x) {}
+    (learnedParts.get(e) || []).forEach(function (k) { if (k.isConnected && out.indexOf(k) < 0) out.push(k); });
+    barParts.set(e, out);
+  }
+  function barBox(e) {
+    var r = e.getBoundingClientRect(), parts = barParts.get(e);
+    if (!parts || !parts.length) return r;
+    var top = r.top, bottom = r.bottom, grew = false;
+    for (var i = 0; i < parts.length; i++) {
+      var k = parts[i]; if (!k.isConnected) continue;
+      var kr = k.getBoundingClientRect();
+      if (kr.width < innerWidth * 0.5 || kr.height <= 0 || kr.height > innerHeight * 0.4) continue;
+      if (kr.bottom <= bottom + 1 && kr.top >= top - 1) continue;          // inside the strip's box: nothing to add
+      if (kr.bottom <= 0 || kr.top > innerHeight * 0.3 || !barShows(k)) continue;
+      var g = partGround.get(k); if (g === undefined) { g = ownGround(k); partGround.set(k, g); }   // its own ground: the strip's ground behind a clear part says nothing
+      if (!g) continue;
+      top = Math.min(top, kr.top); bottom = Math.max(bottom, kr.bottom); grew = true;
+    }
+    if (!grew) return r;
+    return { left: r.left, right: r.right, width: r.width, top: top, bottom: bottom, height: bottom - top };
+  }
   function pickTopBar() {
     // Strips held one under another are one bar (B-538, CBS News on a phone: its live strip holds under the nav, at the nav's foot,
     // and only a strip at the very top was taken, so covers rode over the live strip). Taken from the top down: a strip that starts
     // at or above the foot of the bar so far carries the bar down to its own foot, to half the window at most.
     var t = 0, from = 0, el = null, els = [], meas = [];
-    for (var i0 = 0; i0 < barCands.length; i0++) { if (barCands[i0].isConnected && barShows(barCands[i0])) meas.push({ e: barCands[i0], r: barCands[i0].getBoundingClientRect() }); }
+    for (var i0 = 0; i0 < barCands.length; i0++) { if (barCands[i0].isConnected && barShows(barCands[i0])) meas.push({ e: barCands[i0], r: barBox(barCands[i0]) }); }
     meas.sort(function (a, b) { return a.r.top - b.r.top; });
     for (var i = 0; i < meas.length; i++) {
       var e = meas[i].e, r = meas[i].r;
@@ -1313,6 +1417,34 @@
     var fr = fe.getBoundingClientRect(), dx = fr.left + fe.clientLeft, dy = fr.top + fe.clientTop;
     return { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy, width: r.width, height: r.height };
   }
+  // Facebook's story viewer, mobile layout (2026-12-29, a report from Safari on an iPhone: the person asked that the viewer's
+  // next and previous stay in reach under the cover of a sponsored story). The layout names none of its controls, so they are
+  // known by size and place: a round control of 24 to 72 px at the left or right edge at half the story's height (previous,
+  // next), or in the top band on the right (the menu, the close X). An opening lets the press reach the page below it.
+  function storyControls(story) {
+    var sr = story.getBoundingClientRect(), out = [], list = story.querySelectorAll("*");
+    for (var i = 0; i < list.length && i < 1500 && out.length < MAX_HOLES; i++) {
+      var e = list[i];
+      if (e.hasAttribute(PV.A("veil")) || e.hasAttribute(PV.A("ui"))) continue;
+      var r = e.getBoundingClientRect();
+      if (r.width < 24 || r.width > 72 || r.height < 24 || r.height > 72 || Math.abs(r.width - r.height) > 12) continue;
+      var cx = r.left + r.width / 2 - sr.left, cy = r.top + r.height / 2 - sr.top;
+      var nav = (cx < sr.width * 0.16 || cx > sr.width * 0.84) && Math.abs(cy - sr.height / 2) < sr.height * 0.12;
+      var top = cy < 110 && cx > sr.width * 0.6;
+      if (!nav && !top) continue;
+      if (!PV.elVisible(e)) continue;
+      // one opening for one control: a part that lies on a control already taken is not a second one, child of it or not
+      // (2026-12-29, a report: the arrow is two boxes side by side in the tree, a ring of 44 and a picture of 32 on it; the
+      // second opening inside the first drew the cover back in its middle, and the four taken left none for "next")
+      var nested = false;
+      for (var k = 0; k < out.length; k++) {
+        var q = out[k].getBoundingClientRect();
+        if (out[k].contains(e) || (r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top)) { nested = true; if (r.width * r.height > q.width * q.height) { out[k] = e; e.__prismRound = true; } break; }
+      }
+      if (!nested) { e.__prismRound = true; out.push(e); }
+    }
+    return out;
+  }
   function closeControls(target) {
     var out = [], all, unit = target, outer = new Set();
     try { unit = unitAround(target); } catch (eU) {}
@@ -1336,11 +1468,12 @@
       var rt = ud.getRootNode && ud.getRootNode();
       if (rt && rt.host) [].slice.call(rt.children || [], 0, 60).forEach(function (x) { if (!seen.has(x) && x !== ud && !PV.deepContains(x, ud)) { all.push(x); outer.add(x); } });
     } catch (eS) {}
+    if (target.__prismStory) { try { storyControls(unit).forEach(function (x) { if (out.length < MAX_HOLES) { x.__prismNav = "nav"; out.push(x); } }); } catch (eSt) {} }
     var jetpack = false;
     try { jetpack = unit.id === "jpmasthead" || !!(unit.closest && unit.closest("#jpmasthead")) || !!unit.querySelector("#jpmasthead, .jpstage"); } catch (eJ) {}
     for (var i = 0; i < all.length && i < 1800 && out.length < MAX_HOLES; i++) {
       var e = all[i];
-      if (e.hasAttribute("data-prism-veil") || e.hasAttribute("data-prism-ui")) continue;
+      if (e.hasAttribute(PV.A("veil")) || e.hasAttribute(PV.A("ui"))) continue;
       var r = e.getBoundingClientRect();
       var nk = "";
       try { nk = navKind(e); } catch (eN) {}
@@ -1388,7 +1521,7 @@
       var hit = null, fe = frameOf(e), pr = pageRect(e);
       try {
         var st = document.elementsFromPoint(pr.left + pr.width / 2, pr.top + pr.height / 2);
-        for (var s = 0; s < st.length; s++) { if (st[s].hasAttribute && st[s].hasAttribute("data-prism-veil")) continue; hit = st[s]; break; }
+        for (var s = 0; s < st.length; s++) { if (st[s].hasAttribute && st[s].hasAttribute(PV.A("veil"))) continue; hit = st[s]; break; }
         if (fe) hit = (hit === fe) ? e.ownerDocument.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
       } catch (e2) {}
       if (hit && (hit === e || e.contains(hit))) out.push(e);
@@ -1444,6 +1577,7 @@
           // showed the ad at its four corners)
           var rad = 0;
           try { var csx = getComputedStyle(x), brx = parseFloat(csx.borderTopLeftRadius); if (isFinite(brx) && brx > 0) rad = /%$/.test(csx.borderTopLeftRadius) ? brx / 100 * Math.min(x1 - x0, y1 - y0) : brx + pad; } catch (eR) {}
+          if (x.__prismRound) rad = Math.min(x1 - x0, y1 - y0) / 2;   // the story viewer's controls are round pictures with no corner of their own
           boxes.push({ x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1), el: x, py: py, rad: Math.min((x1 - x0) / 2, (y1 - y0) / 2, rad) });
         }
       });
@@ -1480,8 +1614,8 @@
       var els = document.elementsFromPoint(x, y);
       for (var i = 0; i < els.length; i++) {
         var e = els[i];
-        if (e === cover || (e.closest && e.closest("[data-prism-why],[data-prism-veil],[data-prism-ui]"))) continue;
-        if (e === target || PV.deepContains(target, e) || PV.deepContains(e, target)) return false;
+        if (e === cover || (e.closest && e.closest("[" + PV.A("why") + "],[" + PV.A("veil") + "],[" + PV.A("ui") + "]"))) continue;
+        if (e === target || PV.deepContains(target, e) || PV.deepContains(e, target)) break;
         // A layer of the ad's own unit is no modal of the page (2026-12-06, two reports from vice.com in Safari on an iPhone,
         // 0.9.131: the top slot held a unit as tall as the window, a frame of 398 by 796 from bighappy.co in one wrapper and the
         // unit's click layer `bh-click-wrapper` beside it, the same size; the click layer, being as big as the window, was taken
@@ -1490,9 +1624,33 @@
         // box about the ad's size.
         if (sharesUnit(e, target, r)) return false;
         var b = e.getBoundingClientRect();
-        return b.width >= innerWidth * 0.8 && b.height >= innerHeight * 0.8;
+        if (b.width >= innerWidth * 0.8 && b.height >= innerHeight * 0.8) return true;
+        break;
       }
+      if (!scrollHeld()) return false;
+      return [y, r.top + 6, r.bottom - 6].some(function (py) { return py > 0 && py < innerHeight && sheetAt(x, py, cover, target); });
     } catch (e) {}
+    return false;
+  }
+  // A MENU OF THE PAGE OVER PART OF THE SCREEN (B-711, 2026-12-26, a report from reddit.com on an iPhone: the profile menu came up from
+  // the foot, 440x618 on a screen 796 high, and the cover on the ad behind it lay over the menu's rows). What lies over the ad there
+  // is a row of the menu, 48 px high, so the test above never saw the menu. Read outward from that row: a fixed box that does not hold
+  // the ad, as wide as the screen and 30% of its height or more, while the page's own scroll is stopped. The stopped scroll is what
+  // tells a menu from a bar or a floating player, which leave the page free. The ad's top and foot are asked too, as a menu may reach
+  // over only a part of it.
+  function scrollHeld() {
+    return [document.body, document.documentElement].some(function (n) { try { return /hidden|clip/.test(getComputedStyle(n).overflowY || ""); } catch (e) { return false; } });
+  }
+  function sheetAt(x, y, cover, target) {
+    var e = document.elementsFromPoint(x, y).filter(function (n) { return n !== cover && !(n.closest && n.closest("[" + PV.A("why") + "],[" + PV.A("veil") + "],[" + PV.A("ui") + "]")); })[0];
+    for (var n = e, d = 0; n && d < 40; d++) {
+      if (n === target || PV.deepContains(target, n) || PV.deepContains(n, target) || n === document.body || n === document.documentElement) return false;
+      if (getComputedStyle(n).position === "fixed") {
+        var b = n.getBoundingClientRect();
+        if (b.width >= innerWidth * 0.8 && b.height >= innerHeight * 0.3) return true;
+      }
+      n = n.assignedSlot || n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
+    }
     return false;
   }
   function sharesUnit(e, target, r) {
@@ -1535,7 +1693,7 @@
   // bar over the cover and the cover still over its ad; otherwise the cover keeps its place and the cut by script stays.
   function topAt(x, y) {
     // through open shadow roots: a cover inside one (MSN's cards) is not in the document's own list, its host is
-    var pick = function (st) { for (var i = 0; i < st.length; i++) { if (st[i].hasAttribute && st[i].hasAttribute("data-prism-ui")) continue; return st[i]; } return null; };
+    var pick = function (st) { for (var i = 0; i < st.length; i++) { if (st[i].hasAttribute && st[i].hasAttribute(PV.A("ui"))) continue; return st[i]; } return null; };
     var el = pick(document.elementsFromPoint(x, y)), guard = 0;
     while (el && el.shadowRoot && guard++ < 30) {
       var inner = pick(el.shadowRoot.elementsFromPoint(x, y));
@@ -1663,12 +1821,15 @@
   }
   function selfCheck(cover, target, r) {
     var now = Date.now();
-    if (now < (cover.__scAt || 0) || cover.__fixed || cover.__lookOn || cover.style.zIndex === "2147483647") return false;
+    // A cover in the top layer is asked too (B-716, 2026-12-27): it lies over the page's strip by its place alone, and what the page
+    // draws under it is in the list all the same. Not the one put over a floating ad, which is over everything by the page's doing.
+    if (now < (cover.__scAt || 0) || cover.__fixed || cover.__lookOn || (cover.style.zIndex === "2147483647" && target && target.__prismForceOverlay)) return false;
     if (r.bottom <= 2 || r.top > innerHeight * 0.45 || r.width < 40 || r.height < 20) return false;
     cover.__scAt = now + 400;
     var t0 = performance.now(), got = false;
     try {
-      var y0 = Math.max(r.top, 0) + 4, ys = [y0, y0 + 26], xs = [0.2, 0.5, 0.8];
+      // asked at the top of the part of the cover that shows: under a bar that cuts it already, a second strip may lie (B-716)
+      var y0 = Math.max(r.top + (cover.__under > 0 ? cover.__under : 0), 0) + 4, ys = [y0, y0 + 26], xs = [0.2, 0.5, 0.8];
       for (var yi = 0; yi < ys.length && !got; yi++) {
         if (ys[yi] > Math.min(r.bottom, innerHeight) - 3) continue;
         for (var xi = 0; xi < xs.length && !got; xi++) {
@@ -1677,8 +1838,8 @@
           for (var k = 0; k < st.length; k++) {
             var e = st[k];
             if (e === cover || cover.contains(e)) { ci = k; continue; }
-            if (e.hasAttribute && (e.hasAttribute("data-prism-veil") || e.hasAttribute("data-prism-ui"))) continue;
-            if (e.closest && e.closest("[data-prism-veil],[data-prism-ui]")) continue;
+            if (e.hasAttribute && (e.hasAttribute(PV.A("veil")) || e.hasAttribute(PV.A("ui")))) continue;
+            if (e.closest && e.closest("[" + PV.A("veil") + "],[" + PV.A("ui") + "]")) continue;
             if (ci < 0) break;   // the page is over the cover here already
             p = e; break;
           }
@@ -1697,6 +1858,24 @@
           if (!opaqueUpTo(p, strip)) continue;   // a clear layer hides nothing
           got = true;
           if (!learned.has(strip)) { learned.add(strip); if (barCands.indexOf(strip) < 0) barCands.push(strip); }
+          // ...and the part of the strip that was met is kept as a part of it, whatever its place in the strip (B-716): the page
+          // draws it over the ad, and it has a ground
+          try {
+            var part = null;
+            // the box placed by itself that holds what was met; with none, the strip's own child on the way
+            var placed = null;
+            for (var pn = p, pd = 0; pn && pn !== strip && pd < 40; pn = PV.parentAcross(pn), pd++) {
+              if (pn.nodeType !== 1) continue;
+              part = pn;
+              if (!placed) { var pp = getComputedStyle(pn).position; if (pp === 'absolute' || pp === 'fixed') placed = pn; }
+            }
+            if (placed) part = placed;
+            if (part && pn === strip) {
+              var have = barParts.get(strip) || [];
+              if (have.indexOf(part) < 0) { have = have.concat([part]).slice(-8); barParts.set(strip, have); }
+              partGround.set(part, true); learnedParts.set(strip, (learnedParts.get(strip) || []).filter(function (x) { return x !== part; }).concat([part]).slice(-4));
+            }
+          } catch (eP) {}
           // what was read before about this cover and the bar is read again
           cover.__unitOverEl = null; cover.__barOverEl = null; cover.__barOver = undefined; cover.__tuckRetry = 0; cover.__preRetry = 0; cover.__seenUnder = strip;
         }
@@ -1713,6 +1892,7 @@
     if (found) pickTopBar();
     veils.forEach(function (cover, target) {
       stepBack(cover, target);
+      if (cover.__mode === "inside" && typeof target.__prismBleed === "function" && target.isConnected && !cover.__lookOn) { bleed(cover, target); placeGlyph(cover); }
       if (cover.__sticky && cover.__mode === "overlay" && target.isConnected && !cover.__lookOn) positionOverlay(cover, target);
       if (cover.__fixed) { cover.__under = 0; cover.__over = 0; paintClip(cover); if (!(cover.__fadeUntil > Date.now())) cover.style.opacity = "1"; return; }   // a fixed cover rides the viewport - it IS the sticky bar, never clip it under one
       // "inside" covers (MSN cards) sit at a huge z-index INSIDE the card, so
@@ -1786,7 +1966,23 @@
     burstUntil = performance.now() + 1500;
     if (!bursting) { bursting = true; requestAnimationFrame(burst); }
   }, { passive: true, capture: true }); });
-  setInterval(function () { if (anyOverlay && !document.hidden) clipOverlays(); }, 1000);
+  // A BAR THAT SLIDES IS FOLLOWED (B-714, 2026-12-27, a report from reddit.com in Safari on an iPhone: a cover lay over the page's top
+  // bar). Reddit's small header slides off the screen on a scroll down and back on a scroll up, a move of 0.3 s that goes on after
+  // the last scroll. The bar was measured at a scroll only: the last one found the bar off the screen, and the cover stayed whole
+  // over the bar that came back. A known strip that starts or ends a move of its own has the bar measured again at every frame
+  // for as long as it moves, and the bar is measured with the look taken once a second.
+  var slideUntil = 0, sliding = false;
+  function slide() { if (!sliding) return; pickTopBar(); clipOverlays(); if (performance.now() < slideUntil) requestAnimationFrame(slide); else sliding = false; }
+  ['transitionrun', 'transitionstart', 'transitionend', 'transitioncancel', 'animationstart', 'animationend'].forEach(function (ty) { addEventListener(ty, function (ev) {
+    if (!anyOverlay || !barCands.length) return;
+    var t = ev.target, mine = false;
+    if (!t || t.nodeType !== 1) return;
+    for (var i = 0; i < barCands.length && !mine; i++) mine = barCands[i] === t || PV.deepContains(t, barCands[i]) || (barParts.get(barCands[i]) || []).indexOf(t) >= 0;
+    if (!mine) return;
+    slideUntil = performance.now() + (/end$|cancel$/.test(ty) ? 80 : 1200);
+    if (!sliding) { sliding = true; requestAnimationFrame(slide); }
+  }, { passive: true, capture: true }); });
+  setInterval(function () { if (anyOverlay && !document.hidden) { pickTopBar(); clipOverlays(); } }, 1000);
   ["fullscreenchange", "webkitfullscreenchange"].forEach(function (t) { document.addEventListener(t, function () { try { sweep(); } catch (e) {} }, true); });
 
   // ---- sound under a cover (Reddit/Instagram video ads): mute while covered,
@@ -1943,7 +2139,7 @@
     // column) each took the other's cover away as a stray and made its own again, a new picture twice a second without end.
     try {
       var live = new Set(); veils.forEach(function (c) { live.add(c); });
-      document.querySelectorAll("[data-prism-why]").forEach(function (c) { if (!live.has(c) && c.getAttribute("data-prism-own") === OWN_ID) c.remove(); });
+      document.querySelectorAll("[" + PV.A("why") + "]").forEach(function (c) { if (!live.has(c) && c.getAttribute(PV.A("own")) === ownMark()) c.remove(); });
     } catch (eO) {}
     // While a look is open its element is shrunk into the cover's hole, so the element's own wrapper can read as an ad with nothing
     // covered in it and get a cover of its own behind the hole (2026-11-12, reported on CNN: a second cover came up behind the one
@@ -1952,7 +2148,7 @@
     targets.forEach(function (t) {
       if (veils.has(t)) return;
       if (lookT && t !== lookT && (PV.deepContains(t, lookT) || PV.deepContains(lookT, t))) return;
-      var cv = makeCover(t, PV.coverSymbol(why.get(t) || "")); veils.set(t, cv); cv.setAttribute("data-prism-why", String(why.get(t) || "").slice(0, 60)); cv.setAttribute("data-prism-own", OWN_ID); raisePager(t, cv); muteUnder(t); if (PV.reclaimDisplaySlot) PV.reclaimDisplaySlot(t);
+      var cv = makeCover(t, PV.coverSymbol(why.get(t) || "")); veils.set(t, cv); cv.__why = String(why.get(t) || "").slice(0, 60); cv.setAttribute(PV.A("why"), (PV.plainValues && !PV.plainValues()) ? "1" : cv.__why); cv.setAttribute(PV.A("own"), ownMark()); raisePager(t, cv); muteUnder(t); if (PV.reclaimDisplaySlot) PV.reclaimDisplaySlot(t);
       watchGrowth(t, cv); keepInside(t, cv); logCover("made", t, cv.__mode || "");
       // Trace any cover that takes more than half the viewport (MSN: a full-
       // screen veil for a moment at load, 2026-08-29) - rule + target, once.
@@ -1982,6 +2178,17 @@
       } else if (cover.__mode === "overlay") {
         positionOverlay(cover, t);
       } else if (cover.__mode === "inside") {
+        // An inside cover that has lost its box (B-720, 2026-12-29, an ad of a comments page on reddit.com stood bare with its
+        // cover still in it, 0x0): the page drew the element's own tree again and the cover, a child of the element, was no
+        // longer drawn through it. Seen at two passes in a row, the cover is taken out and the next pass makes one that does
+        // not go inside this element.
+        var lostBox = false;
+        try { var tr9 = t.getBoundingClientRect(), cr9 = cover.getBoundingClientRect(); lostBox = cover.parentNode === t && tr9.width >= 60 && tr9.height >= 20 && (cr9.width < tr9.width * 0.5 || cr9.height < tr9.height * 0.5); } catch (e9) {}
+        if (lostBox && cover.__lostBox) {
+          t.__prismNoInside = true; logCover("gone", t, "no-box");
+          lowerPager(cover); cover.remove(); veils.delete(t); freeHeight(t); return;
+        }
+        cover.__lostBox = lostBox;
         bleed(cover, t);
       }
       // Trace a cover that has GROWN past half the viewport since creation
@@ -1989,7 +2196,7 @@
       try {
         if (!cover.__prismBigLogged) {
           var cr2 = cover.getBoundingClientRect();
-          if (PV.pageSized(cr2) && !(PV.creativeFrame && PV.creativeFrame(t) && cr2.height <= innerHeight * 3)) {
+          if (PV.pageSized(cr2) && !t.__prismBleed && !(PV.creativeFrame && PV.creativeFrame(t) && cr2.height <= innerHeight * 3)) {
             cover.__prismBigLogged = true;
             var w2 = why.get(t) || "?";
             if (PV.recordError) PV.recordError("cover grew " + Math.round(cr2.width) + "x" + Math.round(cr2.height) + " mode=" + cover.__mode + " why=" + w2 + " " + t.tagName + "#" + (t.id || "") + "." + PV.classStr(t).slice(0, 60));
@@ -2032,7 +2239,29 @@
   PV.veils = veils;
   PV.closeControl = closeControl;   // tests
   PV.__styleCover = styleCover;     // tests
+  // what a report says of the strips (B-716): shapes and names of classes only, never the page's text
+  PV.barsDiag = function () {
+    var B = function (n) { var r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','); };
+    var one = function (n) { var cs = getComputedStyle(n); return n.tagName + '#' + String(n.id || '').slice(0, 24) + '.' + PV.classStr(n).slice(0, 60) + ' ' + B(n) + ' ' + cs.position + ' o' + cs.opacity + ' ' + cs.visibility + ' pe-' + cs.pointerEvents + (cs.transform && cs.transform !== 'none' ? ' tf' : '') + (ownGround(n) ? ' ground' : ''); };
+    var out = { cands: [], top: [] };
+    barCands.slice(0, 8).forEach(function (e) { try { if (e.isConnected) out.cands.push({ el: one(e), learned: learned.has(e), parts: (barParts.get(e) || []).slice(0, 6).map(one) }); } catch (x) {} });
+    // what the page draws near the top of the window, from the first thing there out to its fixed or sticky holder
+    [8, 30, 60, 90].forEach(function (y) {
+      try {
+        var n = deepHit(innerWidth * 0.5, y), line = [];
+        for (var d = 0; n && n.nodeType === 1 && d < 40 && line.length < 5; n = PV.parentAcross(n), d++) {
+          if (n === document.body || n === document.documentElement) break;
+          var pos = getComputedStyle(n).position;
+          if (!line.length || pos !== 'static') line.push(one(n));
+          if (pos === 'fixed' || pos === 'sticky') break;
+        }
+        out.top.push({ y: y, line: line });
+      } catch (x) {}
+    });
+    return out;
+  };
   PV.__clipOverlays = clipOverlays; // tests
+  PV.__overlays = function (v) { anyOverlay = !!v; }; // tests
   PV.closeControls = closeControls; // tests
   PV.paintClip = paintClip;         // tests
   PV.findTopBar = findTopBar;     // tests

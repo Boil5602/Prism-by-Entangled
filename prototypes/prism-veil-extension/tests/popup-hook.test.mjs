@@ -227,6 +227,35 @@ describe("popup hook (main world)", () => {
     expect(opened.length).toBe(1);
   });
 
+  it("honors Allow on (blank) for blank/PDF windows and passes late blob/PDF addresses through lateWindow (2026-12-30)", () => {
+    vi.useFakeTimers();
+    try {
+      const { opened, reports } = loadHook();
+      document.body.innerHTML = '<button id="pdf">View PDF</button>';
+      // Before Allow: late data:application/pdf opens automatically; late blob: is reported with its blob URL
+      document.getElementById("pdf").dispatchEvent(new Event("touchstart", { bubbles: true }));
+      const w1 = window.open("", "_blank");
+      w1.location.href = "data:application/pdf;base64,JVBERi0=";
+      expect(opened).toEqual([{ url: "data:application/pdf;base64,JVBERi0=", name: "_blank" }]);
+      expect(reports).toEqual([]);
+
+      document.getElementById("pdf").dispatchEvent(new Event("touchstart", { bubbles: true }));
+      const w2 = window.open("", "_blank");
+      w2.location.href = "blob:https://shop.com/pdf-123";
+      expect(opened.length).toBe(1);
+      expect(reports.length).toBe(1);
+      expect(reports[0].attempt.url).toBe("blob:https://shop.com/pdf-123");
+
+      // After Allow on (blank): blank window opens natively immediately
+      const state = { global: "intercept", sites: { "shop.com": { allowed: { "(blank)": { since: "2026-12-30T00:00:00Z" } } } } };
+      document.dispatchEvent(new CustomEvent("prism-popup-policy", { detail: { state: JSON.stringify(state) } }));
+      document.getElementById("pdf").dispatchEvent(new Event("touchstart", { bubbles: true }));
+      const w3 = window.open("", "pdfWin");
+      expect(w3).toEqual({ real: true });
+      expect(opened[1]).toEqual({ url: "", name: "pdfWin" });
+    } finally { vi.useRealTimers(); }
+  });
+
   it("wraps a same-origin frame's open() too (the popunder trick: createElement(iframe) -> contentWindow.open)", () => {
     const { opened, reports } = loadHook();
     const f = document.createElement("iframe");

@@ -311,7 +311,7 @@ and channels by the teams' names. An adapter never ranks or filters; it names wh
   (section 19/22); every number is ESPN's (section 5). Read when the bar is drawn and every two minutes while the tab is open in
   Sports mode, never otherwise.
   - Decision: ESPN's per-league scoreboard addresses answer 403 to PRISM's own agent (they take a handful of known clients and refuse
-    the rest, a browser string from a non-browser included); PRISM does not disguise itself (third-party policy), so the header feed,
+    the rest, a browser string from a non-browser included); PRISM's own requests go out under its own name (third-party policy: the masking of rule 7 is for what PRISM puts on a page, not for its requests), so the header feed,
     which answers PRISM as itself, is the source.
 - Known: a pop-up channel with no schedule listed (Paramount+'s Dana White's Contender Series) has a blank row that says so; it still tunes.
 - Not done: Paramount+'s channel logos are inline drawings, not images with an address; its rows keep the service's mark.

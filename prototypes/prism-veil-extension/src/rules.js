@@ -14,6 +14,7 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
   // a setting as it holds on this page: the site's own answer where there is one (report.js, PV.prefHere), else the setting for
   // all sites; read straight from the settings where report.js is not loaded
   function prefHere(k) { return PV.prefHere ? PV.prefHere(k) : (k === "promotedVeil" ? !(PV.uiPrefs && PV.uiPrefs[k] === false) : !!(PV.uiPrefs && PV.uiPrefs[k])); }
@@ -33,6 +34,7 @@
   // full-screen interstitial has its own close and its own handling.
   PV.creativeFrame = function (el) {
     try {
+      if (celtraScroller(el)) return true;
       // A frame in a sticky box is not in a layer over the page: the box holds for a stretch of the scroll and then goes with the
       // page (B-619, 2026-11-27, a report from a video page on usatoday.com on an iPhone: the ad server's frame of 300x600 in a
       // sticky box, on a screen of 440x796, read as page-sized and stood bare). Only a fixed layer is left to the page-size rule.
@@ -57,6 +59,15 @@
       return false;
     } catch (e) { return false; }
   };
+  // Celtra's "Interscroller" (B-712, 2026-12-26, a report from theguardian.com on an iPhone): the ad is as high as the screen and is
+  // drawn at the top level of the page, `.celtra-unit-wrapper`; the ad's slot in the story holds only the empty window it shows
+  // through. The two carry one number (`gci-...`), and only a unit whose window is on the page is read this way: a full-screen ad
+  // of Celtra's with no window is an overlay, with a close control of its own.
+  function celtraScroller(el) {
+    if (el.tagName !== "DIV" || !/(^|\s)celtra-clipper(\s|$)/.test(PV.classStr(el))) return false;
+    var box = el.closest("[class*='interstitial-banner'][class*='gci-']"), id = box && /gci-\d+/.exec(PV.classStr(box));
+    return !!(id && document.querySelector("[class*='celtra-inline-placement-element-" + id[0] + "']"));
+  }
   PV.pageSizedEl = function (el, r) {
     r = r || el.getBoundingClientRect();
     if (!PV.pageSized(r)) return false;
@@ -240,6 +251,10 @@
     ".TopAd > div",
     "#leftad",
     "#rightad",
+    // reuters.com's banner for LSEG Workspace (B-719, 2026-12-28, a report from an article on an iPhone: a picture of 402x117
+    // among the story's ad slots, bare). Traceable source: the site's own module for it, `workspace-article-banner`, in a link
+    // out to lseg.com, another company's paid product.
+    "a[href*='lseg.com'] > [class*='workspace-article-banner']",
     // Wunderkind / BounceX VPAID video ad (bx-*), seen in CNN ad-slot-header
     "[class*='bx-vpaid']",
     "[class*='bx-creative']",
@@ -324,6 +339,7 @@
     // the ad is a fixed box that stands still behind the page and shows through a window of 300x500 in the story, which has
     // clip-path: inset(0). The window is the ad's place, whatever size the ad behind it is, and is covered whole.
     { stack: "Freestar (flying carpet)", sel: ".fs-flying-carpet-v3-content", whole: true },
+    { stack: "Celtra (interscroller)", sel: ".celtra-unit-wrapper .celtra-clipper", whole: true },   // theguardian.com (B-712), see celtraScroller
     { stack: "Snigel (AdEngine)", sel: "[id^='adngin-'], [class*='adngin-']" },
     { stack: "Publift (Fuse)", sel: "[data-fuse]" },
     { stack: "Hashtag Labs", sel: ".htl-ad" },
@@ -405,6 +421,7 @@
   function stackFilled(el) {
     var r = el.getBoundingClientRect();
     if (r.width < 60 || r.height < 40) return false;
+    if (/celtra-clipper/.test(PV.classStr(el)) && !celtraScroller(el)) return false;
     if (el.querySelector("iframe,img,video,canvas,ins,a,svg")) return true;
     // between two ads the carpet's slot is empty for a moment; Google's mark on it says an ad was served there (B-700)
     return /fs-flying-carpet-v3-content/.test(PV.classStr(el)) && !!el.querySelector("[data-google-query-id]");
@@ -658,12 +675,23 @@
   // tall and as wide as the screen at an address under /stories/; the unit is the nearest block around the label that fills the
   // screen. null at any other address, and null when no block around the label is that size.
   function fbmStory(el) {
-    if (!/^\/stories\//.test(location.pathname)) return null;
+    // 2026-12-29, a report from Safari on an iPhone (0.9.142): a story labelled Sponsored had a cover on its header alone, made
+    // by the general label rule. The report did not carry the address. So the viewer is also known by the page itself: a page of
+    // the mobile layout that is one screen tall and is not the pager of the reels, with the label in the top band of the block.
+    var byPath = /^\/stories\//.test(location.pathname);
     var root = document.getElementById("screen-root"), n = el.parentElement;
     if (!root || !root.contains(el)) return null;
+    if (!byPath) {
+      try { var sh = document.documentElement.scrollHeight; if (!(sh > 0) || sh > innerHeight * 1.1 || el.closest(".vscroller-snap")) return null; } catch (e) { return null; }
+    }
     while (n && n !== root) {
       var r = n.getBoundingClientRect();
-      if (r.width >= innerWidth * 0.8 && r.height >= innerHeight * 0.6) return r.height <= innerHeight * 1.1 ? n : null;
+      if (r.width >= innerWidth * 0.8 && r.height >= innerHeight * 0.6) {
+        if (r.height > innerHeight * 1.1) return null;
+        if (!byPath && el.getBoundingClientRect().top - r.top > 150) return null;
+        n.__prismStory = true;   // covers.js: openings over the viewer's own next, previous and close
+        return n;
+      }
       n = n.parentElement;
     }
     return null;
@@ -865,7 +893,7 @@
     for (var i = 0; i < parent.children.length; i++) {
       var ce = parent.children[i];
       if (ce === el || ce.tagName !== el.tagName) continue;
-      if (ce.hasAttribute && ce.hasAttribute("data-prism-veil")) continue;
+      if (ce.hasAttribute && ce.hasAttribute(PV.A("veil"))) continue;
       var s = ce.getBoundingClientRect(), sa = s.width * s.height;
       if (s.width >= 150 && s.height >= 80 && sa >= ca * 0.5 && sa <= ca * 2.2) return true;
     }
@@ -1115,7 +1143,7 @@
         root.querySelectorAll("iframe").forEach(function (f) {
           var src = (f.getAttribute("src") || "").trim();
           if (src && !/^about:blank/i.test(src)) return;
-          if (f.closest && f.closest("[data-prism-veil], [data-prism-ui]")) return;
+          if (f.closest && f.closest("[" + PV.A("veil") + "], [" + PV.A("ui") + "]")) return;
           try { if (f.matches(SLOT_QUERY) || (f.parentElement && f.parentElement.closest(SLOT_QUERY))) return; } catch (eQ) {}   // the slot pass has it
           var r = f.getBoundingClientRect();
           if (r.width < 100 || r.height < 40) return;
@@ -1397,6 +1425,75 @@
       },
     },
     {
+      // cybernews.com (B-722, 2026-12-29, two reports from its home page on an iPhone, 0.9.142, and a walk of eight kinds of its
+      // pages the same day: every paid block the site sells itself stood bare). Each is known by the site's own name for it:
+      //   a card with the site's label "Partner content" (the home page's `home-hero__card_partner`, a `category-article-card`
+      //     of a list), covered as one card; the section's own pages under /partner-content/ are left, a person went there
+      //   `section.partner-content`, headed "Sponsored topics" with the sponsor's logo (440x440 on a phone)
+      //   `section.sponsored-content`, a sponsor's block of the home page whose button is a rel="sponsored" link (440x530)
+      //   `.direct-ad`, a banner the site sells itself, with its own line "ADVERTISEMENT" and a rel="sponsored" link (408x302)
+      //   `.cta-badge.a-label__wrapper`, an offer box with the site's label "Ad" and a rel="sponsored" button
+      // An article marked as sponsored is the page a person opened, and its lists of products are the site's own writing: left.
+      id: "cybernews",
+      host: /(^|\.)cybernews\.com$/i,
+      run: function (root, ctx) {
+        var own = /^\/([a-z]{2}\/)?partner-content(\/|$)/i.test(location.pathname);
+        var box = function (el, why, minW, minH) {
+          var r = el.getBoundingClientRect();
+          if (r.width < minW || r.height < minH || r.height > innerHeight * 2.6) return;
+          ctx.add(el, why, true);
+        };
+        if (!own) {
+          root.querySelectorAll("article [class$='__category'], article [class$='__label']").forEach(function (lb) {
+            if (lb.children.length || (lb.textContent || "").trim().toLowerCase() !== "partner content") return;
+            var card = lb.closest("article");
+            if (card) box(card, "cybernews: the site's own label Partner content on a card", 120, 60);
+          });
+          root.querySelectorAll("article.home-hero__card_partner").forEach(function (c) { box(c, "cybernews: the site's own label Partner content on a card", 120, 60); });
+          // an article's side column at desktop width: `section.editorial-partner-content`, one paid piece with the same label (300x259)
+          root.querySelectorAll("section.editorial-partner-content").forEach(function (c) { box(c, "cybernews: the site's own label Partner content on a card", 120, 60); });
+        }
+        root.querySelectorAll("section.partner-content").forEach(function (b) { box(b, "cybernews: the site's block of sponsored topics", 200, 100); });
+        root.querySelectorAll("section.sponsored-content").forEach(function (b) {
+          if (!b.querySelector("a[rel~='sponsored']")) return;
+          box(b, "cybernews: the site's block of sponsored content", 200, 100);
+        });
+        root.querySelectorAll(".direct-ad").forEach(function (b) { box(b, "cybernews: a banner the site sells itself, marked ADVERTISEMENT", 120, 50); });
+        root.querySelectorAll(".cta-badge.a-label__wrapper").forEach(function (b) {
+          if (!b.querySelector("a[rel~='sponsored']")) return;
+          box(b, "cybernews: an offer box the site marks Ad", 120, 50);
+        });
+        // takeover campaign (B-724, 2026-12-30, desktop): aside[aria-label="Advertisement"].a-takeover holds the top banner plus
+        // fixed left and right side rails (140-200x600) outside the aside's 240 px box, while body carries the campaign's own
+        // background color in the outer margins. Covering each slot supersedes the outer aside; the side rails keep their art
+        // covers (__prismKeepCover) rather than being tucked away as popups, and each takeover slot bleeds into its empty outer
+        // campaign margin (__prismBleed) while staying clear of the page column, header and footer.
+        root.querySelectorAll("aside.a-takeover .a-takeover__slot").forEach(function (b) {
+          var aside = b.closest("aside.a-takeover");
+          if (!aside || (aside.getAttribute("aria-label") !== "Advertisement" && !b.querySelector("a[rel~='sponsored']"))) return;
+          var cls = PV.classStr(b), rail = b.getAttribute("data-rail") || (/a-takeover__slot_left/.test(cls) ? "left" : (/a-takeover__slot_right/.test(cls) ? "right" : ""));
+          if (rail) {
+            b.__prismKeepCover = true;
+            b.__prismBleed = function (tr) {
+              var topBound = aside.isConnected ? Math.max(0, aside.getBoundingClientRect().bottom) : 0;
+              var ftSel = aside.getAttribute("data-footer") || ".home-page-footer, footer";
+              var ft = null; try { ft = document.querySelector(ftSel); } catch (eF) {}
+              var botBound = ft ? Math.min(innerHeight, Math.max(topBound, ft.getBoundingClientRect().top)) : innerHeight;
+              return {
+                l: rail === "left" ? Math.max(0, tr.left) : 0,
+                r: rail === "right" ? Math.max(0, innerWidth - tr.right) : 0,
+                t: Math.max(0, tr.top - topBound),
+                b: Math.max(0, botBound - tr.bottom),
+              };
+            };
+          } else {
+            b.__prismBleed = function (tr) { return { l: Math.max(0, tr.left), r: Math.max(0, innerWidth - tr.right), t: 0, b: 0 }; };
+          }
+          box(b, "cybernews: a takeover ad slot (aside.a-takeover)", 120, 50);
+        });
+      },
+    },
+    {
       // Sam's Club and Walmart, one shop platform (B-684, 2026-12-23, a report from samsclub.com's search on a phone: a video ad
       // played above a product marked Sponsored; the label rule covered the product's tile alone). Traceable source: the shop's
       // own Sponsored tag. The unit is the first box around the shop's video player that also holds that tag, and it is covered
@@ -1593,7 +1690,7 @@
         // YouTube tiles judged by src/ai-tiles.js (the watch page's own "How
         // this was made" disclosure, looked up per video id and cached): the
         // whole tile, like an in-feed ad - art over it, link not clickable.
-        root.querySelectorAll("[data-prism-ai='1']").forEach(function (t) { ctx.add(t, "ai-lookup: YouTube How this was made", true); });
+        root.querySelectorAll("[" + PV.A("ai") + "='1']").forEach(function (t) { ctx.add(t, "ai-lookup: YouTube How this was made", true); });
         // YouTube's watch page is video.js's (a full intermission with the
         // position readout and "Watch anyway"); the walker below still serves
         // Shorts reels and any other on-screen label.
@@ -1607,7 +1704,7 @@
           var host = tn.parentElement; if (!host) continue;
           var hr = host.getBoundingClientRect();
           if (hr.width <= 0 || hr.height <= 0 || hr.width > 400) continue;
-          if (host.closest && host.closest("[data-prism-ui],[data-prism-veil]")) continue;
+          if (host.closest && host.closest("[" + PV.A("ui") + "],[" + PV.A("veil") + "]")) continue;
           if (inSearchUi(host)) continue;
           if (/(^|\.)youtube\.com$/i.test(location.hostname)) {
             var meta = host.closest("ytd-watch-metadata, #description, ytd-watch-info-text, #info-container, ytd-reel-video-renderer");
@@ -1798,7 +1895,7 @@
           var tt = tn.nodeValue && tn.nodeValue.trim();
           if (!tt || tt.length > 32 || !AD_MENU.test(tt)) continue;
           var host = tn.parentElement; if (!host) continue;
-          if (host.closest && host.closest("[data-prism-ui],[data-prism-veil]")) continue;
+          if (host.closest && host.closest("[" + PV.A("ui") + "],[" + PV.A("veil") + "]")) continue;
           var an = host.parentElement, media = null;
           for (var d = 0; an && d < 10 && an !== document.body && an !== document.documentElement; d++, an = an.parentElement) {
             var ar = an.getBoundingClientRect();
@@ -1956,7 +2053,7 @@
       if ([].some.call(d.body.querySelectorAll(MEDIA), sized)) return false;
       if (String(d.body.innerText || "").trim()) return false;
       // nothing of the page's own beside the frame either (PRISM's cover and button are not the page's)
-      if (el !== f && [].some.call(el.querySelectorAll(MEDIA), function (n) { return n !== f && !(n.closest && n.closest("[data-prism-veil], [data-prism-ui]")) && sized(n); })) return false;
+      if (el !== f && [].some.call(el.querySelectorAll(MEDIA), function (n) { return n !== f && !(n.closest && n.closest("[" + PV.A("veil") + "], [" + PV.A("ui") + "]")) && sized(n); })) return false;
       return true;
     } catch (e) { return false; }
   }
@@ -2015,7 +2112,7 @@
       var at = document.elementsFromPoint(x, y) || [];
       for (var j = 0; j < at.length; j++) {
         var n = at[j];
-        if (n.hasAttribute && (n.hasAttribute("data-prism-veil") || n.hasAttribute("data-prism-ui"))) continue;
+        if (n.hasAttribute && (n.hasAttribute(PV.A("veil")) || n.hasAttribute(PV.A("ui")))) continue;
         if (n === over) return true;
         if (n === el || el.contains(n)) return false;
       }
@@ -2063,6 +2160,7 @@
   }
   function collectTargets() {
     var targets = new Set(), why = new Map(), wholeCovers = new Set();
+    var inUnit = [];   // [the ad server's container, the unit named in it]: nothing else of the container is a target (B-717)
     if (!document.body) return { targets: targets, why: why };
     if (hostIs(NO_ADS_HOSTS) || updHost(UPD.noAds)) return { targets: targets, why: why };
     var mySites = UPD.sites.length ? updSites() : [], never = [];
@@ -2075,9 +2173,9 @@
         if (promotedShown && PROMOTED_WHY.test(reason)) return;
         // an update's (or the person's) "never cover this here": the element, or anything inside one that matches
         if (neverQuery) { try { if (el.closest && el.closest(neverQuery)) return; } catch (eN) {} }
-        if (el.closest && el.closest("[data-prism-ui]")) return;   // PRISM's own cards: the look under a cover holds a copy of the covered element (covers.js)
+        if (el.closest && el.closest("[" + PV.A("ui") + "]")) return;   // PRISM's own cards: the look under a cover holds a copy of the covered element (covers.js)
         // an in-page pop held clear (src/inpage-pops.js, spec section 30): nothing in it is covered, so a cover made before it was held goes
-        if (el.closest && el.closest("[data-prism-held='clear']")) return;
+        if (el.closest && el.closest("[" + PV.A("held") + "='clear']")) return;
         if (underPlayingVideo(el)) return;   // a player's ad part left under its story's playing video (B-630)
         if (el.__prismTooBigAt && Date.now() - el.__prismTooBigAt < 15000) return;   // a cover the sweep just dropped for growing to page/column size (any rule)
         targets.add(el); why.set(el, reason);
@@ -2211,6 +2309,35 @@
           ctx.add(mb, "mobkoi-creative: the ad's own element in the ad server's container", true);
         });
       } catch (eK) {}
+      // ClipCentric's screen-high creative (B-717, 2026-12-28, five reports from an article on reuters.com on an iPhone: a still ad
+      // and a video ad, each the height of the screen, stood bare, and on the video a cover came and went again and again). The
+      // source is the vendor's own mark, `data-cc-id`, on the elements it puts in the ad server's container beside the server's
+      // frame; its media comes from aka.clipcentric.com. The container is 300 wide; the ad's box in it is the width of the screen
+      // and is a window onto a layer fixed to the screen. The cover went by turns on the server's frame and on the container, for
+      // the frame is inside the container and the inner of two wins. The unit is the ad's box at its widest outside the fixed
+      // layer, covered over the page as Mobkoi's is; the container and the frame beside the box are then no targets of their own.
+      try {
+        root.querySelectorAll("div[id^='google_ads_iframe'] > div").forEach(function (own) {
+          var box = own.parentElement;
+          if (own.hasAttribute(PV.A("why")) || own.hasAttribute(PV.A("ui")) || own.hasAttribute("data-ura-button")) return;
+          if (!(own.hasAttribute("data-cc-id") || own.querySelector("[data-cc-id]"))) return;
+          if (fixedLayer(own, true)) return;
+          var unit = own, ur = unit.getBoundingClientRect();
+          if (ur.width < 100 || ur.height < 250 || ur.height > innerHeight * 3) return;
+          for (var d = 0; d < 5; d++) {
+            var wider = null, wr = null;
+            for (var k = 0; k < unit.children.length; k++) {
+              var c = unit.children[k], cr = c.getBoundingClientRect();
+              if (cr.width > ur.width + 4 && cr.width <= innerWidth + 4 && cr.height >= ur.height * 0.9 && cr.height <= ur.height * 1.1 && getComputedStyle(c).position !== "fixed") { wider = c; wr = cr; break; }
+            }
+            if (!wider) break;
+            unit = wider; ur = wr;
+          }
+          unit.__prismForceOverlay = true; unit.__prismTuckable = true;
+          ctx.add(unit, "clipcentric-creative: the ad's own box in the ad server's container", true);
+          if (targets.has(unit)) inUnit.push([box, unit]);
+        });
+      } catch (eCc) {}
       // Paid items of a recommendation feed that is taller than the screen, so no cover takes the feed whole. Each network marks
       // an item with a class of its own and sends its paid links through its own click address; that address is the source, so an
       // item that links elsewhere (the site's own story in the same feed) is never covered. One search of the page for all of them.
@@ -2303,6 +2430,16 @@
         var hr = host.getBoundingClientRect();
         if (hr.width <= 0 || hr.height <= 0) continue;
         if (huluHousePromo(host)) continue;
+        // cybernews.com's line under the title of a sponsored article ("This article is sponsored and contains advertising",
+        // `.compliance-note`): the word is a link in a sentence about the page a person opened, not a label on a unit (B-722: at
+        // desktop width the article's top, 980x182, was covered for it)
+        if (host.closest && host.closest(".compliance-note")) continue;
+        // Facebook's story viewer, mobile layout: a label its own rule did not read (not in a span, or marked hidden from
+        // readers) still takes the whole story, not the header around the label (2026-12-29)
+        if (/(^|\.)facebook\.com$/i.test(location.hostname)) {
+          var fst = null; try { fst = fbmStory(host); } catch (eFs) {}
+          if (fst) { ctx.add(fst, "facebook-sponsored: " + t + " label on a story (mobile layout)", true); continue; }
+        }
         var unit = sponsoredOnly ? amazonItem(host) : null;
         unit = unit || badgeUnit(host, false, isSection);
         if (unit) ctx.add(unit, (isSection ? "section-label: " : "badge-label: ") + t, isSection);
@@ -2315,6 +2452,7 @@
       el.__prismForceOverlay = true;
       ctx.add(el, "in-page pop: " + rec.reason, true);
     });
+    inUnit.forEach(function (bu) { targets.forEach(function (t) { if (t !== bu[1] && (t === bu[0] || bu[0].contains(t)) && !bu[1].contains(t)) targets.delete(t); }); });
     // Innermost-only dedupe, whole-covers winning.
     // Every pair is asked, so the question is kept to one call of the browser's own contains() where it can be: a target that is
     // in no shadow tree is inside another only if that one contains it (2026-11-27, the survey's profile).
@@ -2368,7 +2506,7 @@
         if (cs.position === "fixed" || cs.position === "sticky") f.push(cs.position);
         if (cs.opacity !== "1") f.push("o" + cs.opacity);
         if (cs.display === "contents") f.push("contents");
-        if (n.getAttribute && n.getAttribute("data-prism-held")) f.push("held-" + n.getAttribute("data-prism-held"));
+        if (n.getAttribute && n.getAttribute(PV.A("held"))) f.push("held-" + n.getAttribute(PV.A("held")));
         if (n.__prismTooBigAt) f.push("big " + Math.round((Date.now() - n.__prismTooBigAt) / 1000) + "s");
         try { if (PV.pageSizedEl(n, r)) f.push("page"); } catch (e3) {}
         try { if (underPlayingVideo(n)) f.push("video"); } catch (e4) {}

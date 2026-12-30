@@ -1,4 +1,4 @@
-/* GENERATED from packages/core/src/popups.ts by npm run build:veil - do not edit. */
+/* GENERATED from packages/core/src/popups.ts by npm run build:veil - do not edit. In the page's own world: kept in a function, handed to popup-hook.js on a name it takes away again. */ (function () {
 "use strict";
 var PrismPopups = (() => {
   var __defProp = Object.defineProperty;
@@ -212,9 +212,10 @@ var PrismPopups = (() => {
       var _a, _b;
       const dest = popupHost(a.url);
       const site = this.state.sites[a.site];
-      if (site == null ? void 0 : site.allowed[dest]) return { action: "allow", reason: "allowed by you" };
+      if (site == null ? void 0 : site.allowed[dest || "(blank)"]) return { action: "allow", reason: "allowed by you" };
       if (site == null ? void 0 : site.blockAll) return { action: "intercept", reason: "you block all popups here" };
       if (a.gesture && a.gesture.windowsThisGesture > 1) return { action: "intercept", reason: `burst: window ${a.gesture.windowsThisGesture} from one click` };
+      if (a.gesture && /^data:application\/pdf\b/i.test(a.url)) return { action: "allow", reason: "a PDF you opened" };
       if (!dest) return { action: "intercept", reason: "blank window (bounce)" };
       const fn = FUNCTIONAL_POPUPS.find((f) => f.test.test(dest));
       if (fn) return { action: "allow", reason: `functional: ${fn.name}` };
@@ -403,4 +404,4 @@ var PrismPopups = (() => {
   };
   return __toCommonJS(popups_exports);
 })();
-try { window.PrismPopups = PrismPopups; } catch (e) {}
+try { Object.defineProperty(window, 'PrismPopups', { value: PrismPopups, configurable: true, writable: true }); } catch (e) {} })();

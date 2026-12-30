@@ -8,8 +8,8 @@ not listed here.
 
 - **The Quick play search sends a service only the words typed** (2026-11-04, docs/features/music-search.md): the same search pages and Apple's catalog route the playlist lookup already uses, now with the person's own words in place of the playing song's title; the services' own answers come back as rows and nothing is sent anywhere else.
 - **Dev tooling is not PRISM.** The scripts under `scripts/` run on the developer's own machine: the publish scripts talk to the bucket and
-  the stores with the developer's keys, and the doctor (`scripts/doctor/`, docs/doctor.md) sends a page's structure dump to the Claude API with
-  the developer's own key from `~/.prism/claude.env`. No shipped build of the PRISM app or the PRISM extension calls a model or carries such a key (2026-11-03).
+  the stores with the developer's keys, and the doctor (`scripts/doctor/`, docs/doctor.md) sends a page's structure dump to the Gemini API with
+  the developer's own key from `~/.prism/gemini.env` (switched from the Claude API 2026-12-30). No shipped build of the PRISM app or the PRISM extension calls a model or carries such a key (2026-11-03).
 - **One listener, your home network only.** The host listens on port 8471 (Services/RemoteServer.cs), on every interface of the
   machine, for the phone remote (§6): the pairing page, the keyboard, private listening. Every route but the pairing page needs a
   token the phone gets from the QR code on the wall; a phone forgets the pairing itself (DELETE /pairing). The routes the host answers
@@ -44,6 +44,9 @@ not listed here.
   title. The PC makes no request for it, and nothing about the PC or the person is in the address.
 - **The phone opens a title's own address when asked.** With the Video tab's switch on On this phone, a tapped title is a link to the
   service's own page for it, opened by the phone (its app or its browser) with no referrer. The PC makes no request for it.
+- **The iPhone app is the same page (2026-12-28, docs/features/ios-remote.md).** The PRISM remote as an app shows the PC's `/remote`
+  page in a web view and connects to the paired PC alone, on this port, on the home network. It makes no connection of its own
+  to anywhere else; a link that is not the PC's is handed to the phone, as below.
 - **The phone opens the support page in its own browser.** The Options menu's support line (2026-10-21, donations live) is a plain
   link to entangled.world/support, opened by the phone's browser outside the companion page, so the page and Ko-fi's run there and
   never inside PRISM. The PC makes no request for it.

@@ -87,7 +87,7 @@ const FILM_URL = "http://127.0.0.1:" + server.address().port + "/";
 // ---- the walk
 const checks = [], errors = [];
 const check = (name, ok, got) => { checks.push({ name, ok: !!ok, got }); };
-const HOST = 'function () { var s = document.querySelector("div[data-prism-settings-h]"); var all = [].filter.call(document.documentElement.children, function (e) { return e.tagName === "DIV" && e.hasAttribute("data-prism-ui") && !e.childElementCount; }); return JSON.stringify({ height: s ? s.getAttribute("data-prism-settings-h") : null, hosts: all.length }); }';
+const HOST = 'function () { var s = document.querySelector(("div[" + (JSON.parse(document.documentElement.getAttribute("data-prism-names") || "{}")["settings-h"] || "data-prism-settings-h") + "]")); var all = [].filter.call(document.documentElement.children, function (e) { return e.tagName === "DIV" && e.hasAttribute((JSON.parse(document.documentElement.getAttribute("data-prism-names") || "{}")["ui"] || "data-prism-ui")) && !e.childElementCount; }); return JSON.stringify({ height: s ? s.getAttribute((JSON.parse(document.documentElement.getAttribute("data-prism-names") || "{}")["settings-h"] || "data-prism-settings-h")) : null, hosts: all.length }); }';
 const ff = await launchFirefox({});
 let failed = null;
 try {

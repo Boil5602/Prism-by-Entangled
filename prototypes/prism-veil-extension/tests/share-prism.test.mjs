@@ -48,7 +48,37 @@ describe("Share PRISM", () => {
     document.querySelectorAll("prism-popup-button").forEach((h) => h.remove());
   });
 
-  it("is the last row for all sites: an icon, two words, one Share button", async () => {
+  it("has Rate PRISM under it: a press asks the background for the store, and gives no address of its own", async () => {
+    const m = await openAllSites({ touch: false }), sent = [];
+    window.chrome.runtime.sendMessage = (x) => { sent.push(x); };
+    const rows = [...m.row().parentElement.querySelectorAll(".qrow")], rate = rows[rows.length - 1];
+    expect(rows.indexOf(m.row())).toBe(rows.length - 2);
+    expect(rate.querySelector(".l").textContent).toBe("Rate PRISM");
+    expect(rate.querySelector("svg.qi")).not.toBeNull();
+    rate.click();
+    expect(sent).toEqual([{ type: "pv:rate" }]);
+  });
+  it("the background opens the store this copy came from, beside the tab the menu was on", async () => {
+    const vm = await import("node:vm");
+    const open = (base, id, ua, sender) => {
+      const fs = [], made = [];
+      const deep = () => new Proxy(function () {}, { get: (_t, k) => (k === "then" ? undefined : deep()), apply: () => undefined });
+      const rest = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : deep()) });
+      const chrome = rest({ runtime: rest({ onMessage: { addListener: (f) => fs.push(f) }, lastError: undefined, id, getURL: (p) => base + p }), tabs: rest({ create: (o) => { made.push(o); } }) });
+      try { vm.runInContext(readFileSync(join(here, "..", "bg.js"), "utf8"), vm.createContext({ chrome, navigator: { userAgent: ua }, setTimeout, clearTimeout, Promise, console: { log() {}, warn() {}, error() {} }, fetch: async () => ({ ok: false }), self: {} })); } catch { /* only the listener matters here */ }
+      fs.forEach((f) => f({ type: "pv:rate", url: "https://evil.example/" }, sender || { tab: { id: 4, index: 2 } }, () => {}));
+      return made;
+    };
+    const CHROME = "Mozilla/5.0 Chrome/140.0.0.0 Safari/537.36", EDGE = CHROME + " Edg/140.0.0.0";
+    expect(open("safari-web-extension://ABC/", "x", "Safari")).toEqual([{ url: "https://apps.apple.com/app/id6837872114?action=write-review", active: true, index: 3 }]);
+    expect(open("moz-extension://abc/", "prism-veil@entangled.world", "Firefox")[0].url).toBe("https://addons.mozilla.org/firefox/addon/prism-by-entangled/reviews/");
+    expect(open("chrome-extension://dhdlohmmnplaadhpafnbmamjciapcnfj/", "dhdlohmmnplaadhpafnbmamjciapcnfj", EDGE)[0].url).toMatch(/^https:\/\/chromewebstore\.google\.com\/detail\/dhdlohmmnplaadhpafnbmamjciapcnfj\/reviews$/);
+    expect(open("chrome-extension://gknihggmfffmpocbfakckhkdlnhlegcb/", "gknihggmfffmpocbfakckhkdlnhlegcb", EDGE)[0].url).toBe("https://microsoftedge.microsoft.com/addons/detail/gknihggmfffmpocbfakckhkdlnhlegcb");
+    expect(open("chrome-extension://devdevdev/", "devdevdev", EDGE)[0].url).toMatch(/microsoftedge/);
+    expect(open("chrome-extension://devdevdev/", "devdevdev", CHROME, {})).toEqual([{ url: "https://chromewebstore.google.com/detail/dhdlohmmnplaadhpafnbmamjciapcnfj/reviews", active: true }]);
+  });
+
+  it("is the row before the last for all sites: an icon, two words, one Share button", async () => {
     const m = await openAllSites({ touch: false });
     expect(m.row().querySelector("svg.qi")).not.toBeNull();
     expect(m.button().textContent).toBe("Share");

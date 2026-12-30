@@ -2,12 +2,14 @@
   Observe-only hook for Google IMA / IMA-DAI ad-break events. Installed at
   document_start (main world) so it wraps the SDK before the player subscribes.
   Logs PRISMAD start/end — covers nothing — to validate the signal is exactly
-  the ad boundary. Sets window.__prismAdActive as the reliable flag for later.
+  the ad boundary. Sets adActive as the reliable flag for later.
 */
 (function () {
   if (window.__prismImaHook) return;
   window.__prismImaHook = true;
-  window.__prismAdActive = false;
+  // kept in this script alone (2026-12-29, masking): the page reads no flag of PRISM on its window, and no mark on the SDK's objects
+  var adActive = false;
+  var hookedSet = new WeakSet(), attachedSet = new WeakSet(), wrappedSet = new WeakSet();
 
   // Ad-state watchdog. Some players (notably server-stitched / SSAI ones like
   // CNN) fire an ad STARTED but never a matching end event, which would leave
@@ -23,11 +25,11 @@
     ms = Math.min(ms || DEFAULT_BREAK_MS, MAX_BREAK_MS);
     adWatchdog = setTimeout(function () {
       adWatchdog = 0;
-      if (window.__prismAdActive) { setAdRaw(false); log("watchdog cleared stuck ad-active after " + Math.round(ms / 1000) + "s"); }
+      if (adActive) { setAdRaw(false); log("watchdog cleared stuck ad-active after " + Math.round(ms / 1000) + "s"); }
     }, ms);
   }
   function setAdRaw(on) {
-    window.__prismAdActive = on;
+    adActive = on;
     try { document.documentElement.setAttribute("data-prism-ad", on ? "active" : "idle"); } catch (e) {}
     if (!on) { try { document.documentElement.removeAttribute("data-prism-adpod"); document.documentElement.removeAttribute("data-prism-adrem"); } catch (e) {} }
   }
@@ -66,12 +68,12 @@
 
   function hookDai(ima) {
     var dai = ima.dai && ima.dai.api;
-    if (!dai || !dai.StreamManager || dai.StreamManager.__prismHooked) return;
+    if (!dai || !dai.StreamManager || hookedSet.has(dai.StreamManager)) return;
     var proto = dai.StreamManager.prototype;
     var origAdd = proto.addEventListener;
     proto.addEventListener = function (type, listener, opts) {
-      if (!this.__prismAttached) {
-        this.__prismAttached = true;
+      if (!attachedSet.has(this)) {
+        attachedSet.add(this);
         try {
           var T = dai.StreamEvent.Type;
           var self = this;
@@ -107,7 +109,7 @@
       }
       return origAdd.call(this, type, listener, opts);
     };
-    dai.StreamManager.__prismHooked = true;
+    hookedSet.add(dai.StreamManager);
     log("DAI prototype patched");
   }
 
@@ -123,8 +125,8 @@
   // site's own getAdsManager() call on ADS_MANAGER_LOADED, and attach our
   // listeners to the real manager it returns.
   function attachManager(ima, mgr) {
-    if (!mgr || mgr.__prismAttached) return;
-    mgr.__prismAttached = true;
+    if (!mgr || attachedSet.has(mgr)) return;
+    attachedSet.add(mgr);
     try {
       var T = ima.AdEvent.Type;
       mgr.addEventListener(T.CONTENT_PAUSE_REQUESTED, function () { setAd(true); log("IMA CONTENT_PAUSE_REQUESTED cover"); });
@@ -155,7 +157,7 @@
   }
 
   function hookIma(ima) {
-    if (!ima.AdsLoader || ima.AdsLoader.__prismHooked) return;
+    if (!ima.AdsLoader || hookedSet.has(ima.AdsLoader)) return;
     var proto = ima.AdsLoader.prototype;
     var origAdd = proto.addEventListener;
     if (!origAdd) return;
@@ -167,8 +169,8 @@
         if (LT && type === LT && typeof listener === "function") {
           use = function (e) {
             try {
-              if (e && e.getAdsManager && !e.__prismWrapped) {
-                e.__prismWrapped = true;
+              if (e && e.getAdsManager && !wrappedSet.has(e)) {
+                wrappedSet.add(e);
                 var origGet = e.getAdsManager;
                 e.getAdsManager = function () { var mgr = origGet.apply(this, arguments); try { attachManager(ima, mgr); } catch (x) {} return mgr; };
               }
@@ -179,7 +181,7 @@
       } catch (e) {}
       return origAdd.call(this, type, use, opts);
     };
-    ima.AdsLoader.__prismHooked = true;
+    hookedSet.add(ima.AdsLoader);
     log("IMA AdsLoader hooked");
   }
 
@@ -196,8 +198,8 @@
     }
     // stop only once BOTH paths are hooked; otherwise keep watching up to ~20 min
     var g = window.google && window.google.ima;
-    var daiDone = g && g.dai && g.dai.api && g.dai.api.StreamManager && g.dai.api.StreamManager.__prismHooked;
-    var imaDone = g && g.AdsLoader && g.AdsLoader.__prismHooked;
+    var daiDone = g && g.dai && g.dai.api && g.dai.api.StreamManager && hookedSet.has(g.dai.api.StreamManager);
+    var imaDone = g && g.AdsLoader && hookedSet.has(g.AdsLoader);
     if ((daiDone && imaDone) || tries > 4000) clearInterval(iv);
   }, 300);
 })();

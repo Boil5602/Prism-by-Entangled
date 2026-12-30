@@ -15,9 +15,11 @@
 */
 (function () {
   "use strict";
+  // read once and taken away (2026-12-29, masking): the page finds no PrismPopups on its window
+  var core = window.PrismPopups;
+  try { delete window.PrismPopups; } catch (x0) {}
   if (window.__prismPopupHook) return;
   window.__prismPopupHook = true;
-  var core = window.PrismPopups;
   if (!core) return;
 
   var policy = new core.PopupPolicy(null);
@@ -163,7 +165,7 @@
     function go(u) {
       if (real) { try { real.location.href = u; } catch (x) {} return; }
       var abs = resolveUrl(u);
-      if (used || !/^https?:/i.test(abs)) return;
+      if (used || !/^(https?:|blob:|data:)/i.test(abs)) return;
       used = true; clearTimeout(timer);
       var attempt = { site: site, url: abs };
       if (Date.now() - at <= 5500) attempt.gesture = { url: g.url, names: g.names, bare: g.bare, windowsThisGesture: 1 };

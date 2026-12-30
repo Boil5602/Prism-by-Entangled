@@ -290,9 +290,11 @@ export class PopupPolicy {
   evaluate(a: PopupAttempt): PopupDecision {
     const dest = popupHost(a.url);
     const site = this.state.sites[a.site];
-    if (site?.allowed[dest]) return { action: "allow", reason: "allowed by you" };
+    if (site?.allowed[dest || "(blank)"]) return { action: "allow", reason: "allowed by you" };
     if (site?.blockAll) return { action: "intercept", reason: "you block all popups here" };
     if (a.gesture && a.gesture.windowsThisGesture > 1) return { action: "intercept", reason: `burst: window ${a.gesture.windowsThisGesture} from one click` };
+    // A PDF opened inline as a data URL after a press cannot run page scripts or bounce to an ad (2026-12-30).
+    if (a.gesture && /^data:application\/pdf\b/i.test(a.url)) return { action: "allow", reason: "a PDF you opened" };
     if (!dest) return { action: "intercept", reason: "blank window (bounce)" };
     const fn = FUNCTIONAL_POPUPS.find((f) => f.test.test(dest));
     if (fn) return { action: "allow", reason: `functional: ${fn.name}` };

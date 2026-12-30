@@ -174,3 +174,40 @@ describe("app banners", () => {
     document.head.innerHTML = "";
   });
 });
+
+describe("first-use timestamp for the 30-day Quiet button suggestion", () => {
+  it("stamps firstUsedAt once when missing and preserves an existing timestamp", () => {
+    const store = {};
+    let writes = 0;
+    const origChrome = window.chrome;
+    const mockChrome = {
+      storage: {
+        local: {
+          get: (k, cb) => cb(typeof k === "string" ? { [k]: store[k] } : { ...store }),
+          set: (obj) => { writes++; Object.assign(store, obj); },
+        },
+        onChanged: { addListener: () => {} },
+      },
+      runtime: { lastError: null, onMessage: { addListener: () => {} }, sendMessage: () => {} },
+    };
+    try {
+      const PV1 = load("news.example");
+      window.chrome = mockChrome;
+      PV1.loadUiPrefs();
+      expect(typeof PV1.uiPrefs.firstUsedAt).toBe("number");
+      expect(store["pv:ui"].firstUsedAt).toBe(PV1.uiPrefs.firstUsedAt);
+      const stamped = PV1.uiPrefs.firstUsedAt;
+
+      // Second load preserves the existing timestamp and does not rewrite pv:ui
+      writes = 0;
+      store["pv:hudReset164"] = 1;
+      const PV2 = load("other.example");
+      window.chrome = mockChrome;
+      PV2.loadUiPrefs();
+      expect(PV2.uiPrefs.firstUsedAt).toBe(stamped);
+      expect(writes).toBe(0);
+    } finally {
+      window.chrome = origChrome;
+    }
+  });
+});

@@ -9,10 +9,11 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; }; if (!PV.TAG) PV.TAG = function () { return "prism-popup-button"; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
 
   function prismReport(el, pt) {
     var out_card = null;
-    function inVeil(n) { while (n) { if (n.hasAttribute && n.hasAttribute("data-prism-veil")) return true; n = PV.parentAcross(n); } return false; }
+    function inVeil(n) { while (n) { if (n.hasAttribute && n.hasAttribute(PV.A("veil"))) return true; n = PV.parentAcross(n); } return false; }
     function host(n) { try { return (n.tagName === "IFRAME" && n.src) ? new URL(n.src).host : ""; } catch (e) { return ""; } }
     function desc(n) {
       var r = n.getBoundingClientRect(), attrs = [];
@@ -85,7 +86,7 @@
         var st = document.elementsFromPoint(pt.x, pt.y), stack = [];
         for (var si = 0; si < st.length && stack.length < 10; si++) {
           var sn = st[si]; if (sn === document.documentElement || sn === document.body) continue;
-          if (sn.hasAttribute("data-prism-veil") || sn.hasAttribute("data-prism-ui") || (sn.closest && sn.closest("[data-prism-veil],[data-prism-ui]"))) continue;
+          if (sn.hasAttribute(PV.A("veil")) || sn.hasAttribute(PV.A("ui")) || (sn.closest && sn.closest("[" + PV.A("veil") + "],[" + PV.A("ui") + "]"))) continue;
           var sd = desc(sn); try { var ss = sn.currentSrc || sn.src || sn.getAttribute("src") || ""; if (ss) sd.srcHost = /^data:/.test(ss) ? "data:" : new URL(ss, location.href).host; } catch (e9) {}
           stack.push(sd);
         }
@@ -175,7 +176,7 @@
     } catch (eIg) {}
     // Engine diagnostics (any site): did detection see this element, and why not.
     try {
-      var d = { ua: /Firefox\/(\d+)/.test(navigator.userAgent) ? "firefox" : "chromium", errors: document.documentElement.getAttribute("data-prism-errors") || "",
+      var d = { ua: /Firefox\/(\d+)/.test(navigator.userAgent) ? "firefox" : "chromium", errors: PV.__errs || document.documentElement.getAttribute(PV.A("errors")) || "",
                 veils: PV.veils ? PV.veils.size : -1, roots: PV.collectRoots ? PV.collectRoots().length : -1,
                 isVisible: !!(PV.isVisible && PV.isVisible(el)), inViewport: (function () { var r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; })(),
                 slotMatch: null, inTargets: null, targetsTotal: null };
@@ -190,7 +191,7 @@
           var cr = ct2.getBoundingClientRect(), ccs = getComputedStyle(ct2);
           d.cover = { levelsUp: up2, mode: ct2.__mode, fixed: !!ct2.__fixed, connected: ct2.isConnected, rect: { x: Math.round(cr.left), y: Math.round(cr.top), w: Math.round(cr.width), h: Math.round(cr.height) },
                       display: ccs.display, opacity: ccs.opacity, clipPath: ct2.style.clipPath || ccs.clipPath, z: ccs.zIndex, position: ccs.position, parent: ct2.parentElement && ct2.parentElement.tagName,
-                      bg: (ccs.backgroundImage || "").slice(0, 40), atPoint: (function () { var m = document.elementFromPoint(cr.left + cr.width / 2, cr.top + Math.min(cr.height / 2, innerHeight / 2)); return m ? (m.tagName + (m.hasAttribute("data-prism-veil") ? "#veil" : "")) : null; })() };
+                      bg: (ccs.backgroundImage || "").slice(0, 40), atPoint: (function () { var m = document.elementFromPoint(cr.left + cr.width / 2, cr.top + Math.min(cr.height / 2, innerHeight / 2)); return m ? (m.tagName + (m.hasAttribute(PV.A("veil")) ? "#veil" : "")) : null; })() };
           d.cover.look = ct2.__lookDiag || null;   // the last small view of this cover: what it scaled and where (covers.js)
         } else d.cover = null;
         // Every PRISM cover that lies over the reported element, whoever's it is (B-630, 2026-11-28, a report of a cover stuck on
@@ -202,15 +203,15 @@
           var er = el.getBoundingClientRect(), over = [], vvc = null;
           try { var vvn = PV.vidVeil && PV.vidVeil(); vvc = vvn ? vvn.cover : null; } catch (eVv) {}
           var mine = []; try { PV.veils.forEach(function (cv) { mine.push(cv); }); } catch (eMi) {}
-          var all = document.querySelectorAll("[data-prism-veil]");
+          var all = document.querySelectorAll("[" + PV.A("veil") + "]");
           for (var oi = 0; oi < all.length && over.length < 6; oi++) {
             var oc = all[oi], or = oc.getBoundingClientRect();
-            if (or.width < 100 || or.height < 50 || oc.parentElement && oc.parentElement.closest && oc.parentElement.closest("[data-prism-veil]")) continue;
+            if (or.width < 100 || or.height < 50 || oc.parentElement && oc.parentElement.closest && oc.parentElement.closest("[" + PV.A("veil") + "]")) continue;
             var ix = Math.min(er.right, or.right) - Math.max(er.left, or.left), iy = Math.min(er.bottom, or.bottom) - Math.max(er.top, or.top);
             if (!(ix > 0 && iy > 0 && ix * iy >= er.width * er.height * 0.3)) continue;
-            var os = getComputedStyle(oc), ot = oc.__target || null, o = { why: String(oc.getAttribute("data-prism-why") || "").slice(0, 60), mode: oc.__mode || "",
+            var os = getComputedStyle(oc), ot = oc.__target || null, o = { why: (PV.coverWhyOf ? PV.coverWhyOf(oc) : String(oc.getAttribute(PV.A("why")) || "")).slice(0, 60), mode: oc.__mode || "",
               rect: Math.round(or.left) + "," + Math.round(or.top) + " " + Math.round(or.width) + "x" + Math.round(or.height), opacity: os.opacity, z: os.zIndex, position: os.position,
-              known: oc === vvc ? "video cover" : mine.indexOf(oc) >= 0 ? "display cover" : "none", own: oc.getAttribute("data-prism-own") || "" };
+              known: oc === vvc ? "video cover" : mine.indexOf(oc) >= 0 ? "display cover" : "none", own: oc.getAttribute(PV.A("own")) || "" };
             if (ot && ot.getBoundingClientRect) {
               var tr = ot.getBoundingClientRect(), ts = getComputedStyle(ot);
               o.on = ot.tagName + "." + String(ot.className && ot.className.baseVal !== undefined ? ot.className.baseVal : ot.className || "").slice(0, 50) + " " + Math.round(tr.width) + "x" + Math.round(tr.height) +
@@ -232,6 +233,7 @@
         try { if (PV.whyNot && !d.inTargets) { d.whyNot = PV.whyNot(el); var er = JSON.parse(d.errors || "[]"); var kept = []; er.forEach(function (x) { var m = /^cover (?:grew|dropped [(]grew[)]) [0-9]+x[0-9]+(?: mode=[a-z]+)?(?: why=[a-z-]+)?/.exec(String(x)); if (m) kept.push(m[0]); }); if (kept.length) d.errs = kept.slice(-4); } } catch (eWN) {}   // why a bare ad is no target (B-642); of the error list (an attribute the page could write) only a dropped cover's size, mode and rule name are sent, never an id, a class or an address
         try { var bd = PV.bannerDiag && PV.bannerDiag(); if (bd) d.banner = bd; } catch (eBD) {}   // the app banner's tag (B-640)   // what bears on the page's scroll (B-636)
         d.topBar = PV.topBar ? { top: PV.topBar.top, from: PV.topBar.from || 0, el: PV.topBar.el && (PV.topBar.el.tagName + "." + PV.classStr(PV.topBar.el).slice(0, 40)), containsTarget: !!(PV.topBar.el && PV.deepContains(PV.topBar.el, el)) } : null;
+        try { if (PV.barsDiag) d.bars = PV.barsDiag(); } catch (eBR) {}   // the strips and what is drawn at the top (B-716)
         if (PV.bottomBar && PV.bottomBar.el) d.bottomBar = { top: Math.round(PV.bottomBar.top), el: PV.bottomBar.el.tagName + "#" + String(PV.bottomBar.el.id || "").slice(0, 30) + "." + PV.classStr(PV.bottomBar.el).slice(0, 40) };   // what cuts a cover at the foot (B-697)
       } catch (e5) { d.coverErr = "" + e5; }
       // iframes on the page (host + path only) and which of them said hello
@@ -319,7 +321,7 @@
   function toast(msg, color) {
     clearToast();
     var t = document.createElement("div"); curToast = t;
-    t.setAttribute("data-prism-ui", "1");
+    t.setAttribute(PV.A("ui"), "1");
     t.textContent = msg;
     t.addEventListener("click", function (e) { e.stopPropagation(); if (curToast === t) curToast = null; t.remove(); }, true);
     t.style.cssText = "position:fixed;left:12px;bottom:46px;z-index:2147483647;background:#12131aee;color:" +
@@ -335,8 +337,8 @@
   function coversClickThrough(on) {
     if (on) {
       if (pickStyle) return;
-      pickStyle = document.createElement("style"); pickStyle.setAttribute("data-prism-ui", "1");
-      pickStyle.textContent = "[data-prism-why],[data-prism-why] *{pointer-events:none!important}";
+      pickStyle = document.createElement("style"); pickStyle.setAttribute(PV.A("ui"), "1");
+      pickStyle.textContent = "[" + PV.A("why") + "],[" + PV.A("why") + "] *{pointer-events:none!important}";
       (document.head || document.documentElement).appendChild(pickStyle);
     } else if (pickStyle) { try { pickStyle.remove(); } catch (e) {} pickStyle = null; }
   }
@@ -395,7 +397,7 @@
   // The element's own diagnostics that say nothing about the page beyond the ad itself.
   // lastLook and coversOver were built and never sent (found 2026-11-28: the list below is what leaves, and neither was on it, so
   // no report could carry the small view's facts asked for under B-617). Both are tags, classes, sizes and states only.
-  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "bottomBar", "family", "vidVeil", "frameHosts", "coverLog", "pops", "wins", "perf", "lastLook", "coversOver", "scroll", "banner", "whyNot", "errs", "taps", "players"];
+  var DIAG_KEEP = ["isVisible", "inViewport", "slotMatch", "slotQueryOk", "targetsTotal", "inTargets", "ancestorTargetLevels", "ancestorWhy", "cover", "topBar", "bottomBar", "bars", "family", "vidVeil", "frameHosts", "coverLog", "pops", "wins", "perf", "lastLook", "coversOver", "scroll", "banner", "whyNot", "errs", "taps", "players"];
   function sendable(report, opt, version) {
     var d = (report && report.diag) || {}, diag = {};
     DIAG_KEEP.forEach(function (k) { if (d[k] !== undefined) diag[k] = d[k]; });
@@ -455,7 +457,7 @@
   });
   function offerSend(report, json, headline) {
     var t = document.createElement("div");
-    t.setAttribute("data-prism-ui", "1");
+    t.setAttribute(PV.A("ui"), "1");
     t.style.cssText = "position:fixed;left:12px;bottom:46px;z-index:2147483647;background:#12131aee;color:#c9cbd6;font:12px/1.45 system-ui,sans-serif;padding:10px 12px;border-radius:8px;border:1px solid #ffffff22;max-width:62vw;min-width:320px;";
     var h = document.createElement("div"); h.style.cssText = "color:#7fd08a;font-weight:600;margin-bottom:6px"; h.textContent = headline;
     var ctl = "background:#1c1e27;color:#e8ecf2;border:1px solid #ffffff33;border-radius:6px;padding:4px 6px;font:12px system-ui,sans-serif;";
@@ -578,7 +580,7 @@
     // PRISM's own under the window, over the page, takes the press; it goes with the window however the window closes, and stays
     // to the end of a press still going on (the guard's press shield).
     var scrim = document.createElement("div");
-    scrim.setAttribute("data-prism-ui", "1"); scrim.setAttribute("aria-hidden", "true");
+    scrim.setAttribute(PV.A("ui"), "1"); scrim.setAttribute("aria-hidden", "true");
     scrim.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483646;background:transparent;cursor:pointer;margin:0;padding:0;border:0;-webkit-tap-highlight-color:transparent";
     scrim.addEventListener("click", function (e) {
       e.preventDefault(); e.stopPropagation();
@@ -640,8 +642,8 @@
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
       if (el === document.documentElement || el === document.body) break;
-      if (el.closest && el.closest("[data-prism-ui],[data-prism-veil]")) {
-        if (el.tagName === "PRISM-POPUP-BUTTON" || (el.closest("prism-popup-button"))) return el;   // PRISM's button: a way out
+      if (el.closest && el.closest("[" + PV.A("ui") + "],[" + PV.A("veil") + "]")) {
+        if (el.localName === PV.TAG() || (el.closest(PV.TAG()))) return el;   // PRISM's button: a way out
         continue;
       }
       if (clearLayer(el)) continue;
@@ -661,7 +663,7 @@
     c.style.pointerEvents = "";
     exitPick();
     // A click on PRISM's own UI (pill, chip, panel) is a way OUT, not a pick.
-    if (el && el.closest && el.closest("[data-prism-ui],prism-popup-button")) { toast("Report cancelled", "#A3ABB7"); return; }
+    if (el && el.closest && el.closest("[" + PV.A("ui") + "]," + PV.TAG())) { toast("Report cancelled", "#A3ABB7"); return; }
     if (el) doReport(el, { x: x, y: y }); else toast("Couldn't read that spot - try again", "#F0A83C");
   }
   PV.reportPickPress = pickPress;
@@ -671,7 +673,7 @@
   function enterPick() {
     if (pick) { exitPick(); return; }
     var c = document.createElement("div");
-    c.setAttribute("data-prism-ui", "1");
+    c.setAttribute(PV.A("ui"), "1");
     // Above everything the page draws, three ways (2026-11-22): in the browser's top layer as a popover, which no z-index reaches;
     // where that is missing, the highest z-index, kept last on the page by keepOnTop so a layer added later loses the tie (Fox News on
     // an iPhone: GumGum's banner at 2147483647 took the tap; aether.ist adds its click-catcher again at every move); and the guard
@@ -726,7 +728,7 @@
   // the site follows the setting for all sites again.
   // promotedVeil (a shop's paid products, rules.js) is the one that is on until switched off: PV.prefAll is the setting for all sites
   // with that read in.
-  var SITE_CHOICES = { aiVeil: 1, suggestedVeil: 1, promotedVeil: 1, appBannerHide: 1 }, ON_UNLESS_OFF = { promotedVeil: 1 };
+  var SITE_CHOICES = { aiVeil: 1, suggestedVeil: 1, promotedVeil: 1, appBannerHide: 1, quietButton: 1 }, ON_UNLESS_OFF = { promotedVeil: 1 };
   PV.prefAll = function (k) { var v = PV.uiPrefs ? PV.uiPrefs[k] : undefined; return ON_UNLESS_OFF[k] === 1 ? v !== false : !!v; };
   PV.siteChoice = function (k) {
     try {
@@ -812,12 +814,23 @@
     if (PV.restyleRings) { try { PV.restyleRings(); } catch (e) {} }   // the button glow's choice reaches rings already up
     if (PV.relookCovers) { try { PV.relookCovers(); } catch (e) {} }   // black or frosted reaches covers already up
     if (PV.applyPillPos) { try { PV.applyPillPos(); } catch (e) {} }   // the place the button was moved to
+    if (PV.applyPillQuiet) { try { PV.applyPillQuiet(); } catch (e) {} }   // the quiet button's choice (popups-ui.js)
   }
+  var pendingUi = null;
   PV.setUiPref = function (k, v) {
     PV.uiPrefs[k] = v; applyUiPrefs();
     // Not read yet: merge into what is stored rather than write our defaults.
     if (!PV.uiPrefsLoaded) {
-      try { chrome.storage.local.get("pv:ui", function (r) { if (chrome.runtime.lastError || !r) return; var cur = r["pv:ui"] || {}; cur[k] = v; chrome.storage.local.set({ "pv:ui": cur }); }); } catch (e0) {}
+      if (!pendingUi) pendingUi = {};
+      pendingUi[k] = v;
+      try {
+        chrome.storage.local.get("pv:ui", function (r) {
+          if (chrome.runtime.lastError || !r || !pendingUi) return;
+          var cur = r["pv:ui"] || {};
+          Object.keys(pendingUi).forEach(function (pk) { cur[pk] = pendingUi[pk]; });
+          chrome.storage.local.set({ "pv:ui": cur });
+        });
+      } catch (e0) {}
       return;
     }
     try { chrome.storage.local.set({ "pv:ui": PV.uiPrefs }); } catch (e) {}
@@ -838,8 +851,19 @@
             if (++tries < 6) setTimeout(readUi, 250 * tries);
             return;
           }
-          if (!PV.uiPrefsLoaded) PV.uiPrefs = r["pv:ui"] || {};
+          if (!PV.uiPrefsLoaded) {
+            PV.uiPrefs = r["pv:ui"] || {};
+            if (pendingUi) Object.keys(pendingUi).forEach(function (pk) { PV.uiPrefs[pk] = pendingUi[pk]; });
+          }
           PV.uiPrefsLoaded = true;
+          var dirty = false;
+          if (pendingUi) { pendingUi = null; dirty = true; }
+          // Stamp first use once (local-only) so the one-time Quiet button suggestion waits 30 days (2026-12-30).
+          if (window === window.top && !(typeof PV.uiPrefs.firstUsedAt === "number" && PV.uiPrefs.firstUsedAt > 0)) {
+            PV.uiPrefs.firstUsedAt = Date.now();
+            dirty = true;
+          }
+          if (dirty) { try { chrome.storage.local.set({ "pv:ui": PV.uiPrefs }); } catch (eD) {} }
           // One-time (0.7.164): the "Corner chip" HUD had been switched on by a
           // click on the card's glyph and read as a regression (
           // 2026-09-12). Back to the full card once; the popup's Intermission
@@ -852,7 +876,7 @@
           applyUiPrefs();
         });
       })();
-      chrome.storage.onChanged.addListener(function (ch, area) { if (area === "local" && ch["pv:ui"]) { PV.uiPrefs = ch["pv:ui"].newValue || {}; PV.uiPrefsLoaded = true; applyUiPrefs(); } });
+      chrome.storage.onChanged.addListener(function (ch, area) { if (area === "local" && ch["pv:ui"]) { PV.uiPrefs = ch["pv:ui"].newValue || {}; PV.uiPrefsLoaded = true; pendingUi = null; applyUiPrefs(); } });
     } catch (e) {}
   }
 

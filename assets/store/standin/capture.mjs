@@ -211,11 +211,11 @@ async function main() {
     }
     // The covers the extension has on the page now: its reason for each, the box, and whether the picture has loaded.
     const COVERS = `(function () {
-      return Promise.all(Array.from(document.querySelectorAll("[data-prism-why]")).map(function (c) {
+      return Promise.all(Array.from(document.querySelectorAll(("[" + (JSON.parse(document.documentElement.getAttribute("data-prism-names") || "{}")["why"] || "data-prism-why") + "]"))).map(function (c) {
         var r = c.getBoundingClientRect(), bg = "";
         var all = [c].concat(Array.from(c.querySelectorAll("*")));
         for (var i = 0; i < all.length && !bg; i++) { var m = /url\\(["']?([^"')]+)/.exec(getComputedStyle(all[i]).backgroundImage || ""); if (m) bg = m[1]; }
-        var out = { why: c.getAttribute("data-prism-why"), box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], picture: bg.replace(/^chrome-extension:\\/\\/[^/]+\\//, ""), loaded: false };
+        var out = { why: c.getAttribute((JSON.parse(document.documentElement.getAttribute("data-prism-names") || "{}")["why"] || "data-prism-why")), box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], picture: bg.replace(/^chrome-extension:\\/\\/[^/]+\\//, ""), loaded: false };
         if (!bg) return out;
         return new Promise(function (ok) { var im = new Image(); im.onload = function () { out.loaded = true; ok(out); }; im.onerror = function () { ok(out); }; im.src = bg; });
       }));
@@ -262,7 +262,7 @@ async function main() {
 
     // The video veil: the big cover over the player, what its card says, and its picture.
     const VEIL = `(function () {
-      var a = Array.from(document.querySelectorAll("[data-prism-veil]")).filter(function (e) { var r = e.getBoundingClientRect(); return e.tagName !== "PRISM-POPUP-BUTTON" && r.width > 400 && r.height > 200; });
+      var a = Array.from(document.querySelectorAll(("[" + (JSON.parse(document.documentElement.getAttribute("data-prism-names") || "{}")["veil"] || "data-prism-veil") + "]"))).filter(function (e) { var r = e.getBoundingClientRect(); return e.localName !== (JSON.parse(document.documentElement.getAttribute("data-prism-names") || "{}")["tag"] || "prism-popup-button") && r.width > 400 && r.height > 200; });
       if (!a.length) return null;
       var r = a[0].getBoundingClientRect(), bg = "", all = [a[0]].concat(Array.from(a[0].querySelectorAll("*")));
       for (var i = 0; i < all.length && !bg; i++) { var m = /url\\(["']?([^"')]+)/.exec(getComputedStyle(all[i]).backgroundImage || ""); if (m) bg = m[1]; }

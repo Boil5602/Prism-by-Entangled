@@ -816,6 +816,28 @@ describe("in-page pops", () => {
     await q.pass(1600);
     expect(held(other)).toBe(null); expect(held(bar)).toBe(null); expect(held(head)).toBe(null);
   });
+  // B-723 (2026-12-30, x.com in Safari on an iPhone): the prompt is a dialog the size of the window with a small panel in its middle
+  function middle(words) {
+    const d = document.createElement("div"); d.setAttribute("role", "dialog"); d.setAttribute("data-box", "0,0,390,800"); d.style.cssText = "position:fixed;top:0;left:0;z-index:50";
+    d.innerHTML = '<div data-box="0,0,390,800"></div><div data-box="20,257,350,286"><div><div>Get the full app experience</div><div>Unlock more features and see what people are talking about right now.</div></div><div><a id="go" href="https://m.watch.example/someone?launch=true"><span>' + words + '</span></a></div></div><button aria-label="Dismiss" data-box="342,16,32,32"></button>';
+    document.body.appendChild(d); return d;
+  }
+  it("tucks away a prompt drawn as a dialog over the whole window, when the page has its own words behind it", async () => {
+    const p = load(); p.PV.appBannerWant = () => true; await p.pass(0);
+    Array.from(document.body.children).forEach((x) => x.remove());   // what the tests before left on the page
+    const d = middle("Open X"); await p.pass(1600);
+    expect(held(d)).toBe(null);                                       // a page of nothing but the box is the page itself
+    const text = document.createElement("p"); text.textContent = "A post of the page. ".repeat(20); document.body.appendChild(text);
+    await p.pass(1600);
+    expect(held(d)).toBe("clear");
+    expect(p.PV.popupPolicy.ledger("watch.example")[0].dest).toBe("app-prompt.invalid");
+    d.remove(); text.remove();
+    const q = load(); q.PV.appBannerWant = () => true; await q.pass(0);
+    const text2 = document.createElement("p"); text2.textContent = "A post of the page. ".repeat(20); document.body.appendChild(text2);
+    const other = middle("Open settings"); other.querySelector("div div div").textContent = "Your account"; await q.pass(1600);
+    expect(held(other)).toBe(null);                                   // no words of an app: not a prompt
+    other.remove(); text2.remove();
+  });
   // B-650 (2026-11-29, reddit.com in Safari on an iPhone): the prompt's button is handed to a sheet component through a slot, the
   // fixed panel is in the component's own tree with a fixed box of the window's size around it, and the page's scroll is stopped
   function sheet(words) {
@@ -862,6 +884,14 @@ describe("in-page pops", () => {
     want = false; await p.pass(1600);
     expect(held(f)).toBe(null); expect(document.body.style.marginTop).toBe("76px");
     f.remove(); document.body.style.marginTop = "";
+  });
+  // B-718 (2026-12-28, reuters.com in Safari on an iPhone): Singular's banner at the foot stayed
+  it("takes Singular's app banner at the foot by its id", async () => {
+    const p = load(); p.PV.appBannerWant = () => true; await p.pass(0);
+    const b = document.createElement("div"); b.id = "singular-banner"; b.className = "bottom"; b.style.cssText = "position:fixed;bottom:0;left:0"; b.setAttribute("data-box", "0,753,390,91"); document.body.appendChild(b);
+    await p.pass(2200);
+    expect(held(b)).toBe("clear");
+    b.remove();
   });
   // B-710 (2026-12-26): the known prompts are kept from being drawn while the setting is on, and lifted once taken
   it("keeps a known app sheet unseen from the page's start, takes it, and never leaves a still page under an unseen sheet", async () => {
@@ -913,5 +943,18 @@ describe("in-page pops", () => {
     await p.pass(1600);
     expect(held(bar)).toBe("clear");
     bar.remove();
+  });
+  // B-724 (2026-12-30, cybernews.com desktop): fixed takeover side rails sit in the page's gutters, not over content, and keep their art covers
+  it("leaves a fixed ad marked __prismKeepCover covered in place instead of tucking it away as a popup", async () => {
+    const p = load(); await p.pass(0);
+    const rail = document.createElement("div"); rail.setAttribute("data-box", "10,300,140,400"); rail.style.cssText = "position:fixed;top:300px;left:10px";
+    rail.__prismKeepCover = true;
+    const link = document.createElement("a"); link.href = "https://ads.example/rail"; link.setAttribute("data-box", "10,300,140,400"); rail.appendChild(link);
+    document.body.appendChild(rail);
+    p.PV.coveredEls = () => [rail]; p.PV.whyFor = () => "cybernews: a takeover ad slot (aside.a-takeover)";
+    await p.pass(1100);
+    expect(held(rail)).toBe(null);
+    expect(p.PV.popupPolicy.ledger("watch.example").length).toBe(0);
+    rail.remove();
   });
 });

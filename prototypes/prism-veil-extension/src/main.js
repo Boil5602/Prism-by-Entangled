@@ -11,6 +11,7 @@
   if (window !== window.top && /(^|\.)ampproject\.net$/i.test(location.hostname) && !/"type"\s*:\s*"(taboola|outbrain|mgid|zergnet)"/i.test(String(window.name || "").slice(0, 200000))) return;
   window.__prismVeil = true;
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; }; if (!PV.TAG) PV.TAG = function () { return "prism-popup-button"; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
   // ONE COPY A PAGE (B-614, 2026-11-27, a picture from aether.ist in Safari on an iPhone: three PRISM buttons on one page, each
   // working). Safari starts the scripts of an updated extension in the pages already open and leaves the old copy running with
   // its link to the extension intact, so the old copy never saw itself as orphaned (the tab had stayed open over the day's
@@ -25,10 +26,22 @@
   // another page of the same site that was open at the same update. Found by the commit's security review; gone here.)
   var COPY = "", COPY_START = Date.now(), newerCopy = false;
   try { var rnd = new Uint32Array(2); crypto.getRandomValues(rnd); COPY = rnd[0].toString(36) + rnd[1].toString(36); } catch (eR) { COPY = Math.random().toString(36).slice(2, 12); }
+  // No mark is written on the root now (2026-12-29, masking: a fixed attribute on every page named PRISM to the page). A copy
+  // that starts sends one event on the document, its name made from the extension's own id, and a copy already there answers
+  // within that same call by cancelling it; so the new copy knows of the older one, and the older one of the new, with nothing
+  // left on the page. As the mark did, the event decides nothing by itself. A copy of a version before this one is known by its
+  // mark, and there alone the mark is written over, which is how that copy learns of this one.
+  var otherCopy = false, COPY_EV = "";
+  PV.__copy = COPY;   // tests
+  try { COPY_EV = "x" + String(chrome.runtime.id || "").replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 20); } catch (eI) {}
   try {
-    var prevCopy = document.documentElement.getAttribute("data-prism-copy");
-    document.documentElement.setAttribute("data-prism-copy", COPY);
-    if (prevCopy && prevCopy !== COPY) chrome.runtime.sendMessage({ type: "pv:copy-hello", copy: COPY, start: COPY_START }, function () { void chrome.runtime.lastError; });
+    var prevCopy = document.documentElement.getAttribute("data-prism-copy"), heard = false;
+    if (prevCopy && prevCopy !== COPY) document.documentElement.setAttribute("data-prism-copy", COPY);
+    if (COPY_EV.length > 1) {
+      try { heard = !document.dispatchEvent(new CustomEvent(COPY_EV, { cancelable: true, detail: COPY })); } catch (eV) {}
+      document.addEventListener(COPY_EV, function (e) { try { if (e && typeof e.detail === "string" && e.detail !== COPY) { otherCopy = true; e.preventDefault(); } } catch (eH) {} }, true);
+    }
+    if ((prevCopy && prevCopy !== COPY) || heard) chrome.runtime.sendMessage({ type: "pv:copy-hello", copy: COPY, start: COPY_START }, function () { void chrome.runtime.lastError; });
   } catch (eC) {}
   try {
     chrome.runtime.onMessage.addListener(function (msg, sender) {
@@ -51,7 +64,7 @@
     var now = Date.now(); if (newerCopy || linkAsk || now < linkNext || document.visibilityState === "hidden") return;
     if (!linkDead) {
       var mark = null; try { mark = document.documentElement.getAttribute("data-prism-copy"); } catch (e) {}
-      if (!mark || mark === COPY) { linkMiss = 0; return; }
+      if ((!mark || mark === COPY) && !otherCopy) { linkMiss = 0; return; }
     }
     var id = linkAsk = now;
     var over = function () { if (linkAsk !== id) return false; linkAsk = 0; return true; };
@@ -209,7 +222,7 @@
   // the covers already up follow a change of the choice, and the settings when they load after the first covers
   PV.relookCovers = function () {
     var look = PV.coverLook(), list = [];
-    try { list = document.querySelectorAll("[data-prism-veil]"); } catch (e) {}
+    try { list = document.querySelectorAll("[" + PV.A("veil") + "]"); } catch (e) {}
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
       if (typeof c.__artUrl !== "string") continue;   // not a cover that carries a picture
@@ -295,7 +308,7 @@
     try { if (PV.uncoverVideo) PV.uncoverVideo(); } catch (e2) {}
     // replaced by a newer copy: only this copy's own button goes, for the rest in the page is the newer copy's
     if (newer) { try { if (PV.removePill) PV.removePill(); } catch (e4) {} return true; }
-    try { document.querySelectorAll("[data-prism-ui],prism-popup-button").forEach(function (n) { n.remove(); }); } catch (e3) {}
+    try { document.querySelectorAll("[" + PV.A("ui") + "]," + PV.TAG()).forEach(function (n) { n.remove(); }); } catch (e3) {}
     return true;
   }
   function dismissAll(ms) {
@@ -320,8 +333,8 @@
     // PRISM UI (Report chip, pick catcher, toasts, pill) is data-prism-ui, never
     // a veil: pressing it must not start the hold-to-reveal countdown.
     while (n) {
-      if (n.hasAttribute && n.hasAttribute("data-prism-ui")) return false;
-      if (n.hasAttribute && n.hasAttribute("data-prism-veil")) return true;
+      if (n.hasAttribute && n.hasAttribute(PV.A("ui"))) return false;
+      if (n.hasAttribute && n.hasAttribute(PV.A("veil"))) return true;
       n = n.parentElement;
     }
     return false;

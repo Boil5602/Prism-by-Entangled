@@ -12,7 +12,7 @@ Security problems go to **security@entangled.world**, not a public issue. See [S
   model. A behavior question is answered there before any code is written.
 - **Read the services policy.** `docs/third-party-services-policy.md` sets how PRISM treats the
   services it shows: no credential handling, nothing that touches copy protection, page actions
-  only, a person's pace, no disguises. A change that breaks it won't be merged.
+  only, a person's pace, masking of what PRISM puts on a page within three limits. A change that breaks it won't be merged.
 - **One brain, thin hands.** All behavior lives in prism-core (`packages/core`). The Windows app,
   the daemon and the other shells only implement the driver seam and decide nothing.
 

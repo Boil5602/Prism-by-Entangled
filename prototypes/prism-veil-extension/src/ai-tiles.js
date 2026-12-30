@@ -15,12 +15,13 @@
       (credentials omitted); the request carries the video id and nothing else
     - every answer is cached locally (pv:ai:yt, capped), so a video is looked
       up once, ever; a watch page that shows the label also fills the cache
-    - a labelled tile is marked data-prism-ai="1"; rules.js covers it like an
+    - a labelled tile is marked with the attribute PV.A("ai"); rules.js covers it like an
       ad (art over it, link not clickable); nothing is removed or reordered
 */
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
   if (!/(^|\.)youtube\.com$/i.test(location.hostname)) return;
   if (window !== window.top) return;   // page-level feature: top frame only (the veil runs in player embeds too)
 
@@ -63,8 +64,8 @@
   }
   var sweepT = 0;
   function mark(t, val) {
-    var was = t.getAttribute("data-prism-ai") === "1";
-    if (val) t.setAttribute("data-prism-ai", "1"); else t.removeAttribute("data-prism-ai");
+    var was = t.getAttribute(PV.A("ai")) === "1";
+    if (val) t.setAttribute(PV.A("ai"), "1"); else t.removeAttribute(PV.A("ai"));
     // The cover sweep wakes on child-list mutations and a 1.2s timer, not on
     // attributes: kick it now so a judged tile is veiled within a frame or two.
     if (was !== !!val && PV.sweep && !sweepT) sweepT = setTimeout(function () { sweepT = 0; try { PV.sweep(); } catch (e) {} }, 20);
@@ -167,7 +168,7 @@
     for (var i = 0; i < tiles.length; i++) {
       var t = tiles[i], id = tileId(t);
       if (!id) continue;
-      if (t.__prismAiId !== id) { t.__prismAiId = id; t.removeAttribute("data-prism-ai"); }   // recycled tile
+      if (t.__prismAiId !== id) { t.__prismAiId = id; t.removeAttribute(PV.A("ai")); }   // recycled tile
       if (cache[id] !== undefined) { mark(t, cache[id] === 1); continue; }
       if (near(t) && queue.indexOf(t) < 0) queue.push(t);
     }
@@ -184,7 +185,7 @@
   }
   function stop() {
     queue = [];
-    document.querySelectorAll("[data-prism-ai]").forEach(function (t) { t.removeAttribute("data-prism-ai"); });
+    document.querySelectorAll("[" + PV.A("ai") + "]").forEach(function (t) { t.removeAttribute(PV.A("ai")); });
   }
   function apply(prefs) {
     // the site's own answer wins over the setting for all sites (report.js, pv:ui.siteChoice)

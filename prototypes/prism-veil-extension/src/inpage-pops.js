@@ -34,6 +34,7 @@
   "use strict";
   if (window !== window.top) return;
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; }; if (!PV.TAG) PV.TAG = function () { return "prism-popup-button"; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
   var site = location.hostname;
   if (!site) return;
 
@@ -146,10 +147,10 @@
   // a unit at the top of the stack, or null: { dest, reason }
   PV.inpagePopOf = function (el) {
     if (!el || el.nodeType !== 1) return null;
-    if (el.hasAttribute("data-prism-ui") || el.hasAttribute("data-prism-veil") || el.closest("[data-prism-ui],[data-prism-veil]")) return null;
+    if (el.hasAttribute(PV.A("ui")) || el.hasAttribute(PV.A("veil")) || el.closest("[" + PV.A("ui") + "],[" + PV.A("veil") + "]")) return null;
     var cs; try { cs = getComputedStyle(el); } catch (e) { return null; }
     if (cs.position !== "fixed") return null;
-    if (cs.display === "none" || cs.visibility === "hidden" || (parseFloat(cs.opacity) < 0.05 && el.getAttribute("data-prism-held") !== "clear")) return null;
+    if (cs.display === "none" || cs.visibility === "hidden" || (parseFloat(cs.opacity) < 0.05 && el.getAttribute(PV.A("held")) !== "clear")) return null;
     if (!onScreen(el)) return null;
     try { var fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs && (fs === el || el.contains(fs) || fs.contains(el))) return null; } catch (e5) {}
     if (anyMark(el, LEAVE_HARD) || adsAsk(el)) return null;
@@ -185,11 +186,11 @@
     for (var i = 0; i < ds.length && i < 10; i++) {
       var d = ds[i], box = null;
       try {
-        if (d.hasAttribute("data-prism-ui") || d.closest("[data-prism-ui],[data-prism-veil],[data-prism-held]")) continue;
+        if (d.hasAttribute(PV.A("ui")) || d.closest("[" + PV.A("ui") + "],[" + PV.A("veil") + "],[" + PV.A("held") + "]")) continue;
         if (fixedBox(d)) box = d;
         if (!box) { var q = [[d, 0]]; while (q.length && !box) { var it = q.shift(), kids = it[0].children || []; for (var k = 0; k < kids.length && k < 12 && !box; k++) { if (fixedBox(kids[k])) box = kids[k]; else if (it[1] < 2) q.push([kids[k], it[1] + 1]); } } }
         if (!box) { for (var n = d.parentElement, u = 0; n && u < 3 && n !== document.body && n !== document.documentElement; n = n.parentElement, u++) { if (fixedBox(n)) { box = n; break; } } }
-        if (!box || box.getAttribute("data-prism-held")) continue;
+        if (!box || box.getAttribute(PV.A("held"))) continue;
         var r = box.getBoundingClientRect();
         if (r.width * r.height < innerWidth * innerHeight * 0.25) continue;
         if (out.indexOf(box) < 0) out.push(box);
@@ -208,7 +209,7 @@
     for (var i = 0; i < fs.length && i < 40 && out.length < 3; i++) {
       var f = fs[i];
       try {
-        if (f.getAttribute("data-prism-held") || f.closest("[data-prism-ui],[data-prism-veil],[data-prism-held]")) continue;
+        if (f.getAttribute(PV.A("held")) || f.closest("[" + PV.A("ui") + "],[" + PV.A("veil") + "],[" + PV.A("held") + "]")) continue;
         var cs = getComputedStyle(f);
         if (cs.position !== "fixed" || cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) < 0.05) continue;
         var r = f.getBoundingClientRect();
@@ -240,7 +241,7 @@
     for (var i = 0; i < bs.length && i < 4; i++) {
       var b = bs[i];
       try {
-        if (b.getAttribute("data-prism-held") || seen.has(b)) continue;
+        if (b.getAttribute(PV.A("held")) || seen.has(b)) continue;
         if (!b.querySelector(".ab-in-app-message.ab-modal-interactions")) continue;
         var cs = getComputedStyle(b);
         if (cs.position !== "fixed" || cs.display === "none" || cs.visibility === "hidden" || !onScreen(b)) continue;
@@ -325,7 +326,7 @@
     try { fs = document.querySelectorAll(MAIL_FIELD); } catch (e) {}
     for (var i = 0; i < fs.length && i < 40 && out.length < 3; i++) {
       try {
-        if (fs[i].type === "hidden" || fs[i].closest("[data-prism-ui],[data-prism-held]")) continue;
+        if (fs[i].type === "hidden" || fs[i].closest("[" + PV.A("ui") + "],[" + PV.A("held") + "]")) continue;
         var box = null;
         for (var n = fs[i].parentElement, d = 0; n && d < 24 && n !== document.body && n !== document.documentElement; n = n.parentElement, d++) if (getComputedStyle(n).position === "fixed") box = n;   // the outermost: its dark ground goes with it
         if (!box || seen.has(box) || out.indexOf(box) >= 0 || !onScreen(box)) continue;
@@ -392,7 +393,11 @@
   // the setting on): the sheet says `View in Reddit App` in words of its own, and its button says only `Open`, a link to
   // reddit.onelink.me. So a button of a plain word counts when the few words round it name the app, and a link counts by its
   // address when that is a service that opens or gets an app, in any language. The box must still be a prompt as above.
-  var APP_PRESS = /^\s*(open|get|install|download|continue|view|use|go to|launch)( (the )?app)?\s*$/i;
+  // A PROMPT IN THE MIDDLE OF THE WINDOW (B-723, 2026-12-30, a report from x.com in Safari on an iPhone with the setting on: the box
+  // `Get the full app experience` with the one button `Open X` came back each time it was closed). The page draws it as a dialog
+  // the size of the window, a dark ground with a small panel in its middle. So a button of a plain word and one short name counts
+  // as a thing to press, and a fixed box the size of the window counts when the page has more words behind it than the box holds.
+  var APP_PRESS = /^\s*(open|get|install|download|continue|view|use|go to|launch)( (the )?app| [^\s]{1,16})?\s*$/i;
   var APP_SAYS = /\b(add .{0,30}to (your )?home ?screen|(open|view|see|get|use|install|download|continue|read|watch|try|better|best|faster|more)\b[^.!?]{0,40}\bapp)\b/i;
   var APP_HOSTS = /(^|\.)(onelink\.me|app\.link|page\.link|adj\.st|bnc\.lt|smart\.link|sng\.link|apps\.apple\.com|itunes\.apple\.com|play\.google\.com)$/i;
   function appLink(b) { try { return b.tagName === "A" && (/^itms-apps?:/i.test(b.getAttribute("href") || "") || APP_HOSTS.test(b.hostname || "")); } catch (e) { return false; } }
@@ -400,7 +405,9 @@
   // setting on): Branch draws its banner in a frame of its own, `iframe#branch-banner-iframe`, 440x76 at the foot, and no button of
   // it is in the page. Known by the service's own mark: Branch's, and the two common scripts named smartbanner. The room such a
   // banner takes on <body> (a margin of its height at the top) is given back while it is tucked away.
-  var APP_BOXES = "iframe#branch-banner-iframe,#branch-banner,#smartbanner,.smartbanner";
+  // Singular's banner too (B-718, 2026-12-28, a report from reuters.com in Safari on an iPhone with the setting on: `#singular-banner`,
+  // 440x91 at the foot, stayed; the id is the service's own).
+  var APP_BOXES = "iframe#branch-banner-iframe,#branch-banner,#smartbanner,.smartbanner,#singular-banner";
   function appRoom(rec) {
     try {
       var b = document.body, h = rec.el.offsetHeight, m = parseFloat(b.style.getPropertyValue("margin-top"));
@@ -427,24 +434,24 @@
         return;
       }
       if (preStyle || preSheet) return;
-      var css = PREHIDE.split(",").map(function (s) { return s + ":not([data-prism-app-seen])"; }).join(",") + "{visibility:hidden !important}";
-      preStyle = document.createElement("style"); preStyle.setAttribute("data-prism-ui", "1"); preStyle.textContent = css;
+      var css = PREHIDE.split(",").map(function (s) { return s + ":not([" + PV.A("app-seen") + "])"; }).join(",") + "{visibility:hidden !important}";
+      preStyle = document.createElement("style"); preStyle.setAttribute(PV.A("ui"), "1"); preStyle.textContent = css;
       (document.head || document.documentElement).appendChild(preStyle);
       if (!preStyle.sheet) { var sh = new CSSStyleSheet(); sh.replaceSync(css); document.adoptedStyleSheets = Array.prototype.slice.call(document.adoptedStyleSheets || []).concat([sh]); preSheet = sh; }   // a page whose policy refuses the style
     } catch (e) {}
   };
-  function preSeen(el) { try { for (var n = el, i = 0; n && i < 20; n = PV.parentAcross ? PV.parentAcross(n) : n.parentElement, i++) if (n.nodeType === 1 && n.matches(PREHIDE)) { n.setAttribute("data-prism-app-seen", "1"); return; } } catch (e) {} }
+  function preSeen(el) { try { for (var n = el, i = 0; n && i < 20; n = PV.parentAcross ? PV.parentAcross(n) : n.parentElement, i++) if (n.nodeType === 1 && n.matches(PREHIDE)) { n.setAttribute(PV.A("app-seen"), "1"); return; } } catch (e) {} }
   // Reddit's sheets by their name: the box around the panel, as soon as it is laid out and before the panel has slid in
   function xpromoBoxes(out) {
     try {
       Array.prototype.forEach.call(document.querySelectorAll(XPROMO), function (h) {
         if (out.length >= 2 || !h.shadowRoot || !(Array.prototype.some.call(h.querySelectorAll("a"), appLink) || APP_SAYS.test(wordsOf(h).slice(0, 400)))) return;
         var box = null; Array.prototype.some.call(h.shadowRoot.querySelectorAll("*"), function (n) { if (getComputedStyle(n).position === "fixed" && onScreen(n)) box = n; return !!box; });
-        if (box) { if (!box.getAttribute("data-prism-held")) { box.__prismAppWords = "Reddit's own sheet for its app"; out.push(box); } return; }
+        if (box) { if (!box.getAttribute(PV.A("held"))) { box.__prismAppWords = "Reddit's own sheet for its app"; out.push(box); } return; }
       });
       if (scrollLocked()) Array.prototype.forEach.call(document.querySelectorAll(PREHIDE), function (h) {
-        if (h.hasAttribute("data-prism-app-seen")) return;
-        if (!preAt.has(h)) preAt.set(h, Date.now()); else if (Date.now() - preAt.get(h) > 1200) h.setAttribute("data-prism-app-seen", "1");
+        if (h.hasAttribute(PV.A("app-seen"))) return;
+        if (!preAt.has(h)) preAt.set(h, Date.now()); else if (Date.now() - preAt.get(h) > 1200) h.setAttribute(PV.A("app-seen"), "1");
       });
     } catch (e) {}
   }
@@ -489,7 +496,7 @@
     var left = 3000;
     try {
       Array.prototype.forEach.call(document.querySelectorAll(APP_BOXES), function (n) {
-        if (n.getAttribute("data-prism-held") || n.closest("[data-prism-ui],[data-prism-held]") || getComputedStyle(n).position !== "fixed" || !onScreen(n)) return;
+        if (n.getAttribute(PV.A("held")) || n.closest("[" + PV.A("ui") + "],[" + PV.A("held") + "]") || getComputedStyle(n).position !== "fixed" || !onScreen(n)) return;
         var r = n.getBoundingClientRect(); if (r.width < innerWidth * 0.5 || r.height < 30 || r.height > innerHeight * 0.6) return;
         n.__prismAppWords = "an app banner service"; out.push(n);
       });
@@ -508,12 +515,13 @@
           var named = t.length <= 60 && APP_WORDS.test(t), linked = appLink(b), said = named || linked;
           if (!said && !(t.length <= 30 && APP_PRESS.test(t))) continue;   // the words without the blank space the markup puts around them (B-650: 72 characters for 18 of words)
           for (var n = b, d = 0; n && d < 14 && n !== document.body && n !== document.documentElement; n = flatUp(n), d++) {
-            if (n.getAttribute && (n.hasAttribute("data-prism-ui") || n.getAttribute("data-prism-held"))) break;
+            if (n.getAttribute && (n.hasAttribute(PV.A("ui")) || n.getAttribute(PV.A("held")))) break;
             if (!said && d && wordsLen(n) <= 400) { var ws = wordsOf(n); if (ws.length <= 400 && APP_SAYS.test(ws)) { said = true; t = APP_SAYS.exec(ws)[0]; } }
             if (n.tagName === "SLOT" || getComputedStyle(n).position !== "fixed") continue;
             var r = n.getBoundingClientRect();
             var edge = r.top <= 8 || r.bottom >= innerHeight - 8;
-            if (said && onScreen(n) && edge && r.width >= innerWidth * 0.5 && r.height >= 40 && r.height <= innerHeight * 0.5 && wordsLen(n) <= 400 && !appBar(n)) { var box = sheetAround(n); if (out.indexOf(box) < 0 && !box.getAttribute("data-prism-held")) { box.__prismAppWords = t.replace(/\s+/g, " ").trim().slice(0, 60); out.push(box); } }
+            var whole = r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9 && wordsLen(document.body) > wordsLen(n) + 200;
+            if (said && onScreen(n) && edge && r.width >= innerWidth * 0.5 && r.height >= 40 && (r.height <= innerHeight * 0.5 || whole) && wordsLen(n) <= 400 && !appBar(n)) { var box = sheetAround(n); if (out.indexOf(box) < 0 && !box.getAttribute(PV.A("held"))) { box.__prismAppWords = t.replace(/\s+/g, " ").trim().slice(0, 60); out.push(box); } }
             break;
           }
         } catch (e2) {}
@@ -552,7 +560,7 @@
   }
   function notifyPrompts() {
     var out = [];
-    var take = function (n) { if (n && out.indexOf(n) < 0 && !n.getAttribute("data-prism-held") && getComputedStyle(n).position === "fixed" && onScreen(n)) out.push(n); };
+    var take = function (n) { if (n && out.indexOf(n) < 0 && !n.getAttribute(PV.A("held")) && getComputedStyle(n).position === "fixed" && onScreen(n)) out.push(n); };
     try { Array.prototype.forEach.call(document.querySelectorAll(ONESIGNAL), take); } catch (e0) {}
     if (Date.now() - notifyAt < 900) return out;
     notifyAt = Date.now();
@@ -565,7 +573,7 @@
         if (!t) continue;   // may get its words later
         if (t.length > 40 || !REFUSE.test(t)) { notRefuse.add(b); continue; }
         for (var n = b, d = 0; n && d < 12 && n !== document.body && n !== document.documentElement; n = n.parentElement, d++) {
-          if (n.hasAttribute("data-prism-ui") || n.getAttribute("data-prism-held")) break;
+          if (n.hasAttribute(PV.A("ui")) || n.getAttribute(PV.A("held"))) break;
           if (getComputedStyle(n).position !== "fixed") continue;
           if (onScreen(n) && wordsLen(n) <= 900 && !appBar(n)) { var w = wordsOf(n); if (w.length <= 400 && NOTIFY_SAYS.test(w) && NOTIFY_ASKS.test(w) && !WALL_SAYS.test(w)) take(n); }
           break;
@@ -758,7 +766,7 @@
       }
       var all = [el].concat(Array.prototype.slice.call(el.querySelectorAll("*"), 0, MAX_INNER));
       all.forEach(function (n) { if (n.style && n.style.getPropertyValue("pointer-events") !== "none") { keep(n, "pointer-events"); n.style.setProperty("pointer-events", "none", "important"); } });
-      el.setAttribute("data-prism-held", "clear");
+      el.setAttribute(PV.A("held"), "clear");
       // the unit's dark sheet goes with it (B-616)
       mattesOf(el).forEach(function (m) {
         if (m.style.getPropertyValue("transform") === MATTE_TF && m.style.getPropertyValue("pointer-events") === "none") return;
@@ -782,7 +790,7 @@
         var sibs = n.parentElement.children;
         for (var i = 0; i < sibs.length && i < 40; i++) {
           var m = sibs[i];
-          if (m === n || m.children.length || !m.style || (m.hasAttribute && (m.hasAttribute("data-prism-veil") || m.hasAttribute("data-prism-ui")))) continue;
+          if (m === n || m.children.length || !m.style || (m.hasAttribute && (m.hasAttribute(PV.A("veil")) || m.hasAttribute(PV.A("ui"))))) continue;
           if (/^(SCRIPT|STYLE|LINK|META|IFRAME|IMG|VIDEO|CANVAS)$/.test(m.tagName) || (m.textContent || "").trim()) continue;
           if (m.style.getPropertyValue("transform") === MATTE_TF) { out.push(m); continue; }   // one already put away
           if (getComputedStyle(m).position !== "fixed") continue;
@@ -800,11 +808,11 @@
         for (var p in props) { try { if (props[p][0]) n.style.setProperty(p, props[p][0], props[p][1]); else n.style.removeProperty(p); } catch (e) {} }
       });
       rec.saved = null;
-      rec.el.removeAttribute("data-prism-held");
+      rec.el.removeAttribute(PV.A("held"));
     } catch (e2) {}
   }
-  function coverOn(rec) { clearOff(rec); rec.lockCover = scrollLocked() && !soundingVideo(rec.el); rec.mode = "cover"; rec.el.setAttribute("data-prism-held", "cover"); PV.inpageCovers.set(rec.el, { reason: rec.reason }); }
-  function coverOff(rec) { PV.inpageCovers.delete(rec.el); try { rec.el.removeAttribute("data-prism-held"); } catch (e) {} }
+  function coverOn(rec) { clearOff(rec); rec.lockCover = scrollLocked() && !soundingVideo(rec.el); rec.mode = "cover"; rec.el.setAttribute(PV.A("held"), "cover"); PV.inpageCovers.set(rec.el, { reason: rec.reason }); }
+  function coverOff(rec) { PV.inpageCovers.delete(rec.el); try { rec.el.removeAttribute(PV.A("held")); } catch (e) {} }
   function hold(rec) {
     if (rec.kind === "offer") {
       // tucked away with the page's scroll put back; covered where the scroll cannot be put back
@@ -885,6 +893,7 @@
   }
   function inOwnPlace(el, tucked) {
     try {
+      if (el.__prismKeepCover) return true;   // fixed side-rail ad in the page's own gutter, never over content (B-724): keep PRISM's picture on it
       var p = el.parentElement;
       if (!p || p === document.body || p === document.documentElement) return false;
       if (clipWindow(el, el.offsetWidth, el.offsetHeight)) return true;
@@ -910,7 +919,7 @@
     var tr = t.getBoundingClientRect(), ta = tr.width * tr.height, unit = null;
     for (var i = 0; i < path.length; i++) {
       var r = path[i].getBoundingClientRect(), a = r.width * r.height;
-      if (path[i].getAttribute("data-prism-held")) return null;
+      if (path[i].getAttribute(PV.A("held"))) return null;
       if (a > 0 && a <= innerWidth * innerHeight * 0.5 && ta >= a * 0.3 && onScreen(path[i])) unit = path[i];
     }
     return unit && !inOwnPlace(unit, false) ? unit : null;
@@ -920,7 +929,7 @@
     for (var i = 0; n && n.nodeType === 1 && i < 8 && n !== document.body && n !== document.documentElement; i++, n = n.parentElement) {
       var cs; try { cs = getComputedStyle(n); } catch (e) { return null; }
       if (cs.position !== "fixed") { path.push(n); continue; }
-      if (n.hasAttribute("data-prism-ui") || n.hasAttribute("data-prism-veil") || n.getAttribute("data-prism-held")) return null;
+      if (n.hasAttribute(PV.A("ui")) || n.hasAttribute(PV.A("veil")) || n.getAttribute(PV.A("held"))) return null;
       if (path.length && clearHolder(cs)) return unitInHolder(t, path);
       if (!onScreen(n)) return null;
       var r = n.getBoundingClientRect(), tr = t.getBoundingClientRect(), a = r.width * r.height;
@@ -945,7 +954,7 @@
       try {
         var r = f.getBoundingClientRect();
         if (r.width * r.height < win * 0.5 || !onScreen(f)) continue;
-        if (f.closest("[data-prism-ui],[data-prism-veil],[data-prism-held]")) continue;
+        if (f.closest("[" + PV.A("ui") + "],[" + PV.A("veil") + "],[" + PV.A("held") + "]")) continue;
         var unit = null;
         for (var n = f, d = 0; n && d < 10 && n !== document.body && n !== document.documentElement; n = n.parentElement, d++) {
           if (getComputedStyle(n).position !== "fixed") continue;
@@ -1033,7 +1042,7 @@
   var watching = new Map(), fast = 0, WATCH_MS = 20000, WATCH_MAX = 8;
   function maybeUnit(k) {
     try {
-      if (k.hasAttribute("data-prism-ui") || k.hasAttribute("data-prism-veil") || /^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/.test(k.tagName)) return false;
+      if (k.hasAttribute(PV.A("ui")) || k.hasAttribute(PV.A("veil")) || /^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/.test(k.tagName)) return false;
       var cs = getComputedStyle(k);
       if (cs.position === "fixed" && zOf(cs) >= Z_MIN) return true;
       var r = k.getBoundingClientRect();
@@ -1145,7 +1154,7 @@
     el.style.setProperty("box-shadow", "0 0 0 " + Math.round(8 / k) + "px rgba(8,10,14,.72)", "important");
     // a press on PRISM's own controls (the buttons under the preview) is theirs to answer and does not end it here
     var end = function (e) {
-      try { if (e && e.type === "pointerdown" && e.composedPath && e.composedPath().some(function (n) { return n && n.tagName === "PRISM-POPUP-BUTTON"; })) return; } catch (e2) {}
+      try { if (e && e.type === "pointerdown" && e.composedPath && e.composedPath().some(function (n) { return n && n.localName === PV.TAG(); })) return; } catch (e2) {}
       previewOff();
     };
     preview = { rec: rec, props: props, raised: raised, end: end, onEnd: onEnd, timer: setTimeout(function () { previewOff(); }, ms > 0 ? ms : PREVIEW_MS) };
@@ -1181,7 +1190,7 @@
   function oursIn(e) {
     try {
       var path = e.composedPath ? e.composedPath() : [e.target];
-      for (var i = 0; i < path.length && i < 12; i++) { var n = path[i]; if (n && n.hasAttribute && (n.hasAttribute("data-prism-ui") || n.hasAttribute("data-prism-veil") || /^PRISM-/.test(n.tagName))) return true; }
+      for (var i = 0; i < path.length && i < 12; i++) { var n = path[i]; if (n && n.hasAttribute && (n.hasAttribute(PV.A("ui")) || n.hasAttribute(PV.A("veil")) || n.localName === PV.TAG())) return true; }
     } catch (x) {}
     return false;
   }

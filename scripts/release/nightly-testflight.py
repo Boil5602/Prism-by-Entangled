@@ -86,7 +86,9 @@ def main():
     code, out = run("npx vitest run --config prototypes/prism-veil-extension/tests/vitest.config.mjs", shell=True)
     m = re.search(r"Tests\s+(?:\x1b\[[0-9;]*m)*\s*(\d+) passed", re.sub(r"\x1b\[[0-9;]*m", "", out))
     if code != 0:
-        log("the extension's tests failed: no build")
+        # which test, for one that fails now and then (2026-12-26: a run failed, the next four passed, and nothing said which)
+        bad = [x.strip() for x in re.sub(r"\x1b\[[0-9;]*m", "", out).splitlines() if re.match(r"\s*(FAIL |AssertionError|Error: )", x)]
+        log("the extension's tests failed: no build: %s" % " | ".join(bad)[:600])
         return 1
     code, out2 = run(["node", "scripts/audit-brand.mjs"])
     if code != 0:

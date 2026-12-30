@@ -296,6 +296,12 @@ Edge, Chrome and Firefox. It reverses the deferral of 2026-09-12 (docs/veil-rele
   scenes or playlists can move between them. Box work (memory: app features parked until the box): nothing is built from this note alone, and
   any announcement stays on the local network and carries the name and nothing else.
 
+- **The PRISM app on an iPhone or iPad: the remote, not a player (decided 2026-12-28).** A test the same day
+  (`docs/features/ios-lab.md`) found that some services' desktop pages play in an app's web view on an iPhone and others send a
+  phone to their own app; playing the services on iOS was dropped. The iPhone app is the PRISM remote
+  (`docs/features/ios-remote.md`, `targets/ios-lab/`), built in the test app first and put into the app that carries the Safari
+  extension when it is ready. Apple TV has no web view: not a target.
+
 ## Room sound in step with a phone's listening (built 2026-10-31; docs/features/phone.md)
 
 Asked:, for music only. Two routes failed first - a session at

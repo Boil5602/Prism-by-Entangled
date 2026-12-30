@@ -7,6 +7,58 @@
   time, so load order only matters for top-level execution (main.js, last).
 */
 (function () {
+  // THE NAMES PRISM PUTS ON A PAGE (third-party services policy, rule 7, decided 2026-12-29: masking is allowed). An attribute
+  // that PRISM writes on the page's elements, or on its own, has no fixed name: PV.A("veil") gives the name for this load of
+  // this page, "data-" and five to nine letters taken at random, another for each name and at each load. So a page cannot find
+  // PRISM's covers, or take them away with one rule of its stylesheet, by a name it knows. Every file asks PV.A for the name and
+  // none writes it out. A frame of the page's own site takes the names of the page over it, where the browser lets one copy
+  // read the other's, so the two agree on what is PRISM's.
+  // Not masked yet: the five names the page-world scripts share with this world (ad, adpod, adrem, ytv, ytv-seen: ima-hook.js,
+  // src/ytv-cues.js), and the readouts written for a development install alone.
+  // For the checks: a development install (bg.js keeps pv:dev; a store install never has it) writes the names of this load on
+  // <html data-prism-names>, so a test tool can find the covers. The tests run with the old fixed names
+  // (window.__prismPlainNames, set in this world, which no page can reach).
+  var NS0 = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!NS0.A) {
+    var NAMES = {}, USED = {}, PLAIN = false, namesOut = false;
+    try { PLAIN = window.__prismPlainNames === true; } catch (eP) {}
+    try { var up = window.parent !== window && window.parent.__prismVeilNS; if (up && up.A && up.__names) NAMES = up.__names; } catch (eU) {}   // another site's frame throws here, or gives nothing
+    var KNOWN = ["veil", "ui", "held", "why", "own", "ai", "marked", "hidden", "app-seen", "mark", "errors", "settings-h", "look", "cc"];
+    var rndName = function () {
+      var n = 5, out = "", buf = null;
+      try { buf = new Uint8Array(10); crypto.getRandomValues(buf); } catch (eR) { buf = null; }
+      var at = function (i) { return buf ? buf[i] : Math.floor(Math.random() * 256); };
+      n += at(9) % 5;
+      for (var i = 0; i < n; i++) out += String.fromCharCode(97 + at(i) % 26);
+      return "data-" + out;
+    };
+    var writeNames = function () { if (!namesOut) return; try { document.documentElement.setAttribute("data-prism-names", JSON.stringify(NAMES)); } catch (eW) {} };
+    NS0.A = function (k) {
+      var v = NAMES[k]; if (v) return v;
+      if (PLAIN) v = "data-prism-" + k;
+      else { do { v = rndName(); } while (USED[v] || /^data-(prism|ad)/.test(v)); }
+      USED[v] = 1; NAMES[k] = v; writeNames();
+      return v;
+    };
+    // The name of PRISM's one element on the page, the button's host (2026-12-29): a custom element's name of this load, two
+    // runs of three to six letters with a hyphen, for the same reason. Kept with the names, so the checks read it there ("tag").
+    NS0.TAG = function () {
+      var v = NAMES.tag; if (v) return v;
+      if (PLAIN) v = "prism-popup-button";
+      else { var a = rndName().slice(5), b = rndName().slice(5); v = a.slice(0, 3 + a.length % 4) + "-" + b.slice(0, 3 + b.length % 4); }
+      NAMES.tag = v; writeNames();
+      return v;
+    };
+    NS0.__names = NAMES;
+    // What an attribute says can name PRISM as well as its name can (a rule's name on a cover, the trace on the root). On a store
+    // install such a value is kept in this world and the attribute says "1" or is not written; a development install and the
+    // tests have the words on the page, where the checks read them.
+    NS0.plainValues = function () { return PLAIN || namesOut; };
+    NS0.__errs = "";
+    for (var kn = 0; kn < KNOWN.length; kn++) NS0.A(KNOWN[kn]);
+    NS0.TAG();
+    try { chrome.storage.local.get("pv:dev", function (r) { try { void chrome.runtime.lastError; } catch (e0) {} if (r && r["pv:dev"]) { namesOut = true; writeNames(); } }); } catch (eD) {}
+  }
   // Diagnostics: content-script exceptions are invisible to the page console.
   // Record them on <html data-prism-errors> so they can be read from any tab
   // (Report ad includes them too). No page data, no network - local only.
@@ -22,7 +74,7 @@
         try { window.parent.postMessage({ __prismFrameTrace: 1, href: location.href.slice(0, 120), errs: _errs.slice() }, "*"); } catch (e) {}
       }, 800);
     };
-    var _rec = function (msg) { try { _errs.push(String(msg).slice(0, 300)); if (_errs.length > 12) _errs.shift(); document.documentElement.setAttribute("data-prism-errors", JSON.stringify(_errs)); _relay(); } catch (e) {} };
+    var _rec = function (msg) { try { _errs.push(String(msg).slice(0, 300)); if (_errs.length > 12) _errs.shift(); NS0.__errs = JSON.stringify(_errs); if (NS0.plainValues()) document.documentElement.setAttribute(NS0.A("errors"), NS0.__errs); _relay(); } catch (e) {} };
     addEventListener("error", function (e) { if (e && e.filename && /chrome-extension:|moz-extension:/.test(e.filename)) _rec(e.filename.replace(/^.*\//, "") + ":" + e.lineno + " " + (e.message || e.error)); }, true);
     addEventListener("unhandledrejection", function (e) { var r = e && e.reason; if (r && (r.stack || "").match(/chrome-extension:|moz-extension:/)) _rec("promise: " + (r.message || r)); }, true);
     window.__prismVeilNS = window.__prismVeilNS || {}; window.__prismVeilNS.recordError = _rec;
@@ -214,7 +266,7 @@
       var b = boxes[i], el = rings[i];
       if (!el) {
         el = document.createElement("div");
-        el.setAttribute("data-prism-veil", "1"); el.setAttribute("aria-hidden", "true");
+        el.setAttribute(PV.A("veil"), "1"); el.setAttribute("aria-hidden", "true");
         el.style.cssText = "position:absolute;box-sizing:border-box;pointer-events:none;z-index:2147483647;margin:0;padding:0;border:2px solid #F0A83C";
         rings[i] = el; liveRings.push(el);
       }
@@ -248,14 +300,14 @@
   var LIFT_CSS = [["border", "0"], ["padding", "0"], ["margin", "0"], ["background", "transparent"], ["overflow", "visible"], ["inset", "auto"], ["width", "auto"], ["height", "auto"], ["max-width", "none"], ["max-height", "none"], ["color", "inherit"]];
   PV.keepOnTop = function (el) {
     if (!el) return;
-    try { el.setAttribute("data-prism-ui", "1"); } catch (e) {}
+    try { el.setAttribute(PV.A("ui"), "1"); } catch (e) {}
     var root = document.documentElement, keep = { mo: null, timer: 0, released: false };
     el.__prismKeep = keep;
     function fix() {
       if (keep.released) return;
       if (!el.isConnected) { try { root.appendChild(el); } catch (e) {} return; }
       var n = el.nextElementSibling, need = false;
-      while (n) { if (!(n.hasAttribute && (n.hasAttribute("data-prism-ui") || n.hasAttribute("data-prism-veil")))) { need = true; break; } n = n.nextElementSibling; }
+      while (n) { if (!(n.hasAttribute && (n.hasAttribute(PV.A("ui")) || n.hasAttribute(PV.A("veil"))))) { need = true; break; } n = n.nextElementSibling; }
       if (need) { try { root.appendChild(el); } catch (e) {} }
       lift();
     }
@@ -264,7 +316,7 @@
     // reaches. While the page has one, the PRISM element is shown there too, as a popover of its own, and shown again when the
     // page opens another one after it (the last one shown is on top). When the page has none, it is as it was. An element that
     // is a popover by its own doing (the Report catcher) is left alone.
-    function ours(n) { return n === el || (n.hasAttribute && (n.hasAttribute("data-prism-ui") || n.hasAttribute("data-prism-veil"))); }
+    function ours(n) { return n === el || (n.hasAttribute && (n.hasAttribute(PV.A("ui")) || n.hasAttribute(PV.A("veil")))); }
     function lift() {
       var tops = [];
       try { tops = Array.prototype.filter.call(document.querySelectorAll("dialog:modal, :popover-open"), function (n) { return !ours(n); }); } catch (e) { return; }

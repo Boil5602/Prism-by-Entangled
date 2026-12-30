@@ -52,6 +52,37 @@ describe("the quick bar and the menu", () => {
   beforeEach(() => { vi.useFakeTimers(); document.body.innerHTML = ""; });
   afterEach(() => { vi.useRealTimers(); Element.prototype.attachShadow = realAttach; document.querySelectorAll("prism-popup-button").forEach((h) => h.remove()); });
 
+  // Quiet button (2026-12-29): the button stays the circle; a notice glows on the circle and brings no words out
+  it("quiet button: stays the circle through a notice, one press opens the bar, and a site may answer for itself", async () => {
+    const p = load("news.example"); await p.pass(0);
+    const pill = p.$(".pill"), small = () => pill.classList.contains("collapsed");
+    expect(small()).toBe(false);
+    p.PV.uiPrefs.quietButton = true; p.PV.applyPillQuiet();
+    expect(small()).toBe(true);
+    p.block("https://ads.example/a"); await p.pass(0);
+    expect(pill.classList.contains("glow")).toBe(true);
+    expect(small()).toBe(true);                                            // the notice glows; the circle stays
+    await p.pass(5000);
+    expect(pill.classList.contains("glow")).toBe(false);
+    expect(small()).toBe(true);
+    p.press(".pill"); await p.pass(0);
+    expect(p.cells().length).toBeGreaterThan(0);                           // one press: the bar, not the name first
+    expect(small()).toBe(true);
+    p.press('[data-q="more"]');
+    expect(p.rows()).toContain("Quiet button");
+    p.press(p.$('[data-k="quietButton"]:not(.qglb)')); p.PV.applyPillQuiet();
+    expect(p.PV.uiPrefs.siteChoice).toEqual({ "news.example": { quietButton: false } });
+    expect(small()).toBe(false);                                           // this site answers for itself: the name is back
+    p.press('.qglb[data-k="quietButton"]'); p.PV.applyPillQuiet();
+    expect(p.PV.uiPrefs.siteChoice).toEqual({});
+    expect(small()).toBe(true);
+    // a report pick shows its words, because they say how to stop it
+    p.PV.onReportPick(true);
+    expect(small()).toBe(false);
+    p.PV.onReportPick(false);
+    expect(small()).toBe(true);
+  });
+
   it("gives its rules as a sheet made in script on a page whose policy leaves the style element with no sheet", async () => {
     const d = Object.getOwnPropertyDescriptor(HTMLStyleElement.prototype, "sheet");
     Object.defineProperty(HTMLStyleElement.prototype, "sheet", { configurable: true, get: () => null });
@@ -151,23 +182,23 @@ describe("the quick bar and the menu", () => {
     expect(p.$(".qrow")).not.toBe(before);                                 // drawn once the finger is up
     window.scrollY = 0;
   });
-  it("opens the menu from More: two tabs, the site's rows, the seven groups and Share PRISM for all sites, and a page a tap in that writes its setting", async () => {
+  it("opens the menu from More: two tabs, the site's rows, the seven groups, Share PRISM and Rate PRISM for all sites, and a page a tap in that writes its setting", async () => {
     const p = load("news.example"); await p.pass(0);
     p.press(".pill"); await p.pass(0);
     p.press('[data-q="more"]');
     expect(p.all(".qtabs button").map((b) => b.textContent)).toEqual(["This site", "All sites"]);
     expect(p.$(".qhead b").textContent).toBe("news.example");
-    expect(p.rows()).toEqual(["Popups", "PRISM button"]);
+    expect(p.rows()).toEqual(["Popups", "PRISM button", "Quiet button"]);
     p.press(p.all(".qtabs button")[1]);
-    expect(p.rows()).toEqual(["Video ads", "Live TV", "Feeds", "Source ratings", "Pictures", "Popups", "More", "Share PRISM"]);
+    expect(p.rows()).toEqual(["Video ads", "Live TV", "Feeds", "Source ratings", "Pictures", "Popups", "More", "Share PRISM", "Rate PRISM"]);
     p.press(p.all(".qrow.go")[0]);
     expect(p.$(".qhead b").textContent).toBe("Video ads");
     p.press(p.all(".qseg")[0].querySelectorAll("button")[1]);
     expect(p.PV.uiPrefs.breakLook).toBe("mute");
     p.press(".qback");
-    expect(p.rows().length).toBe(8);
+    expect(p.rows().length).toBe(9);
     p.press(p.all(".qrow.go")[6]);
-    expect(p.rows()).toEqual(["Small view", "Button glow", "Rule updates", "Ads covered", "Log"]);
+    expect(p.rows()).toEqual(["Small view", "Button glow", "Quiet button", "Rule updates", "Ads covered", "Log"]);
     // the glow's sample is the control: a press changes it in place
     expect(p.$(".qglow").getAttribute("data-glow")).toBe("normal");
     p.press(".qglow");
@@ -190,7 +221,7 @@ describe("the quick bar and the menu", () => {
     try {
       const p = load("www.reddit.com", true); await p.pass(0);
       p.press(".pill"); await p.pass(0); p.press('[data-q="more"]');
-      expect(p.rows()).toEqual(["Paid promotions", "App banners", "Popups", "PRISM button"]);
+      expect(p.rows()).toEqual(["Paid promotions", "App banners", "Popups", "PRISM button", "Quiet button"]);
       p.press('.qeye[data-k="appBannerHide"]');
       expect(p.PV.uiPrefs.siteChoice).toEqual({ "www.reddit.com": { appBannerHide: true } });
     } finally { if (ua) Object.defineProperty(navigator, "userAgent", ua); else delete navigator.userAgent; }
@@ -201,7 +232,7 @@ describe("the quick bar and the menu", () => {
     p.press(".pill"); await p.pass(0);
     expect(p.all(".qchip").length).toBe(0);                            // the quick bar is as it was: nothing is added to it
     p.press('[data-q="more"]');
-    expect(p.rows()).toEqual(["Paid promotions", "Popups", "PRISM button"]);
+    expect(p.rows()).toEqual(["Paid promotions", "Popups", "PRISM button", "Quiet button"]);
     const e = () => p.$('.qeye[data-k="promotedVeil"]');
     expect(e().getAttribute("data-hidden")).toBe("1");
     p.press(e());
@@ -216,7 +247,7 @@ describe("the quick bar and the menu", () => {
     const p = load("www.example.com"); await p.pass(0);
     p.press(".pill"); await p.pass(0);
     p.press('[data-q="more"]');
-    expect(p.rows()).toEqual(["Popups", "PRISM button"]);
+    expect(p.rows()).toEqual(["Popups", "PRISM button", "Quiet button"]);
   });
 
   it("shows a site's own answer: the globe lit and the eye greyed while the site follows all sites, the globe out and the eye lit once the site answers", async () => {
@@ -226,7 +257,7 @@ describe("the quick bar and the menu", () => {
     expect(p.all(".qchip").length).toBe(0); expect(p.$(".qstrip")).toBe(null);   // no switches over the bar (2026-11-28)
     expect(p.cells()).toEqual(["reveal", "report", "prism", "more"]);
     p.press('[data-q="more"]');
-    expect(p.rows()).toEqual(["Suggested", "AI-made", "Popups", "PRISM button"]);
+    expect(p.rows()).toEqual(["Suggested", "AI-made", "Popups", "PRISM button", "Quiet button"]);
     const g = () => p.$('.qglb[data-k="aiVeil"]'), e = () => p.$('.qeye[data-k="aiVeil"]');
     expect(g().classList.contains("on")).toBe(true);
     expect(e().classList.contains("dim")).toBe(true);
@@ -240,5 +271,94 @@ describe("the quick bar and the menu", () => {
     expect(p.PV.uiPrefs.siteChoice).toEqual({});
     expect(g().classList.contains("on")).toBe(true);
     expect(e().getAttribute("data-hidden")).toBe("1");
+  });
+
+  // 30-day Quiet button suggestion (2026-12-30): shown once inside the open panel after 30 days of use
+  it("quiet button hint: waits 30 days, shows once in the open panel, and Turn on enables Quiet button", async () => {
+    const DAY = 86400 * 1000;
+    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    const p = load("news.example"); await p.pass(0);
+    // Before 30 days: no hint
+    p.PV.uiPrefs.firstUsedAt = Date.now() - 29 * DAY;
+    p.press(".pill"); await p.pass(0);
+    expect(p.$('[data-q="quiet-hint"]')).toBe(null);
+    expect(p.cells()).toEqual(["reveal", "report", "prism", "more"]);
+    p.press(".pill"); await p.pass(0);                                     // close panel
+
+    // At 30 days: never shown while panel is closed, shown once panel opens
+    p.PV.uiPrefs.firstUsedAt = Date.now() - 30 * DAY;
+    expect(p.$('[data-q="quiet-hint"]')).toBe(null);
+    p.press(".pill"); await p.pass(0);
+    expect(p.$('[data-q="quiet-hint"]')).not.toBe(null);
+    expect(p.cells()).toEqual(["reveal", "report", "prism", "more"]);
+
+    // Turn on: enables Quiet button, collapses button to circle, dismisses permanently
+    p.press('[data-q="quiet-on"]'); await p.pass(0);
+    expect(p.PV.uiPrefs.quietButton).toBe(true);
+    expect(p.PV.uiPrefs.quietHintDone).toBe(true);
+    expect(p.$(".pill").classList.contains("collapsed")).toBe(true);
+    expect(p.$('[data-q="quiet-hint"]')).toBe(null);
+  });
+
+  it("quiet button hint: Keep as is dismisses permanently without turning Quiet button on", async () => {
+    const DAY = 86400 * 1000;
+    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    const p = load("news.example"); await p.pass(0);
+    p.PV.uiPrefs.firstUsedAt = Date.now() - 35 * DAY;
+    p.press(".pill"); await p.pass(0);
+    expect(p.$('[data-q="quiet-hint"]')).not.toBe(null);
+    p.press('[data-q="quiet-keep"]'); await p.pass(0);
+    expect(p.PV.uiPrefs.quietButton).toBe(undefined);
+    expect(p.PV.uiPrefs.quietHintDone).toBe(true);
+    expect(p.$(".pill").classList.contains("collapsed")).toBe(false);
+    expect(p.$('[data-q="quiet-hint"]')).toBe(null);
+    // Reopening the panel does not show it again
+    p.press(".pill"); await p.pass(0);
+    p.press(".pill"); await p.pass(0);
+    expect(p.$('[data-q="quiet-hint"]')).toBe(null);
+  });
+
+  it("quiet button hint: manual switch in More marks the hint done so it never prompts later", async () => {
+    const DAY = 86400 * 1000;
+    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    const p = load("news.example"); await p.pass(0);
+    p.PV.uiPrefs.firstUsedAt = Date.now() - 35 * DAY;
+    p.press(".pill"); await p.pass(0);
+    p.press('[data-q="more"]');
+    p.press(p.all(".qtabs button")[1]);
+    p.press(p.all(".qrow.go")[6]);                                         // More -> Quiet button
+    const quietSw = () => p.all(".qrow").find((r) => r.querySelector(".l")?.textContent === "Quiet button").querySelector(".qsw");
+    p.press(quietSw());                                                    // turn on
+    expect(p.PV.uiPrefs.quietButton).toBe(true);
+    expect(p.PV.uiPrefs.quietHintDone).toBe(true);
+    p.press(quietSw());                                                    // turn back off
+    expect(p.PV.uiPrefs.quietButton).toBe(undefined);
+    p.press(".pill"); await p.pass(0);                                     // close
+    p.press(".pill"); await p.pass(0);                                     // reopen bar
+    expect(p.$('[data-q="quiet-hint"]')).toBe(null);
+  });
+
+  it("quiet button hint: hides while the Popups list is open over the bar", async () => {
+    const DAY = 86400 * 1000;
+    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    const p = load("news.example"); await p.pass(0);
+    p.PV.uiPrefs.firstUsedAt = Date.now() - 35 * DAY;
+    p.block("https://ads.example/a"); await p.pass(0);
+    p.press(".pill"); await p.pass(0); if (!p.$(".qbar")) { p.press(".pill"); await p.pass(0); }
+    expect(p.$('[data-q="quiet-hint"]')).not.toBe(null);
+    p.press('[data-q="popups"]');
+    expect(p.$('[data-q="quiet-hint"]')).toBe(null);
+    expect(p.all(".qover .qrow .l").map((l) => l.textContent)).toEqual(["ads.example"]);
+  });
+
+  it("shows Open for a (blank) row only when it has a real blob/data address, and always shows Allow", async () => {
+    const p = load("portal.example"); await p.pass(0);
+    p.block(""); await p.pass(0);
+    p.press(".pill"); await p.pass(0); if (!p.$(".qbar")) { p.press(".pill"); await p.pass(0); }
+    p.press('[data-q="popups"]');
+    expect(p.all(".qover .qrow .l").map((l) => l.textContent)).toEqual(["(blank)"]);
+    expect(p.all(".qover .qmini").map((b) => b.textContent)).toEqual(["Allow"]);
+    p.block("blob:https://portal.example/pdf-1"); await p.pass(0);
+    expect(p.all(".qover .qmini").map((b) => b.textContent)).toEqual(["Open", "Allow"]);
   });
 });

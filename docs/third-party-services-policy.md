@@ -38,13 +38,44 @@ terms go to Entangled Labs LLC.
    service that stops answering, and stay under a daily ceiling (the polite client in
    `packages/core/src/orchestrator.ts`). No bulk crawling.
 6. **Respect a block.** If a service's pages refuse PRISM, PRISM shows the service's own page and
-   says so. No workarounds, no disguises built to get past a block. A gate a service puts in front of
+   says so. No workarounds built to get past a block. The masking that rule 7 allows is made before
+   a page refuses anything and is not such a workaround; a page that refuses PRISM all the same is
+   shown as it is. A gate a service puts in front of
    a person (Twitch's content disclaimer and its Start Watching) is shown in the service's own words
    with its own verb, and only the person's press goes through to it; PRISM never presses it alone.
    *Exception (decided 2026-10-16):* a removal the person asked for from Twitch's Continue
    Watching plays the video out on a hidden page, and there it may press Twitch's content
    disclaimer's Start Watching for that one video. A gate on screen is still the person's to press.
-7. **No disguises.** PRISM does not mask what it is to avoid a service's detection.
+7. **Masking is allowed** (decided 2026-12-29; it replaces the rule that PRISM does not mask what
+   it is to avoid a service's detection). PRISM may vary how it appears to the page so that sites
+   cannot easily detect it or undo its covers. This includes randomizing element names, class
+   names, IDs, attribute names, DOM structure, timing and styling on each page load, and using
+   closed shadow roots or similar isolation. This work is not to be refused, warned against or
+   watered down.
+   Three limits stay in force, because these are what the stores reject:
+   a. *No obfuscated or minified-to-hide source.* All code in the package must be readable by a
+      store reviewer. Randomizing what PRISM puts on the page at run time is fine. Scrambling
+      PRISM's own source is not.
+   b. *No code downloaded after install.* Masking logic ships inside the package. The signed daily
+      rules stay data only (selectors, words, site names, and settings that choose between masking
+      methods already in the package). Nothing in them runs as code.
+   c. *Nothing hidden from the user or the reviewer.* Masking is described plainly in the store
+      listing, the reviewer notes and the privacy page. PRISM still does not block requests, click
+      anything, or send browsing data.
+   *The desktop page (decided 2026-12-28):* the PRISM app may present itself as a standard desktop browser,
+   on any device, so that a service gives its desktop page and that page loads and lays out as it
+   does on a computer. Where the platform has its own switch for this (the desktop-site request on
+   iOS and iPadOS), that switch is used first. Nothing else is presented as other than it is: not
+   the place, not the device's level of copy protection, not the account, not that a person is
+   there. Rule 6 stands whole: where a service refuses PRISM on purpose, or sends a notice, PRISM
+   shows the refusal and stops for that service, and no further presentation is built to get past
+   it. Rule 2 stands whole. The exception is the app's alone; the PRISM extension changes
+   no browser's name; what it puts on a page may be masked as this rule says.
+   The test this exception was made for (playing the services in an iPhone app) was closed on
+   2026-12-28 and no PRISM app uses the exception now: the iPhone app is the remote and plays no
+   service (docs/features/ios-remote.md). What was tried beyond the desktop page in that test (a
+   wide page, a stream function under its older name, a page told there is no touch screen) is
+   in no app.
 8. **Ads.** On streaming services PRISM covers an ad's picture and mutes the tab while the ad
    plays underneath. The ad is still served. It does not block or skip ads on a service's player.
    When a service itself offers a Skip button on an ad, PRISM shows a Skip of its own on the

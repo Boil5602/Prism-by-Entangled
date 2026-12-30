@@ -94,7 +94,7 @@
   // a Veil cover over the video: an element of its own with an area that meets the video's (the page keeps empty 0x0 ones too). The tab's
   // stream shows what is on screen, so a frame under a cover is the cover, not the picture.
   function veilCoverUp(v) {
-    var r = v.getBoundingClientRect(), els = document.querySelectorAll("[data-prism-veil]");
+    var r = v.getBoundingClientRect(), els = document.querySelectorAll("[" + PV.A("veil") + "]");
     for (var i = 0; i < els.length; i++) {
       var c = els[i].getBoundingClientRect();
       if (c.width > 1 && c.height > 1 && c.right > r.left && c.left < r.right && c.bottom > r.top && c.top < r.bottom) return true;
@@ -152,8 +152,8 @@
   // and they are switched back off and shown as before. The words feed the break watch either way.
   var CC_BTN = ".ypc-captions-button", ccOurs = false, ccStyle = null;
   function ccHide(on) {
-    if (on && !ccStyle) { ccStyle = document.createElement("style"); ccStyle.setAttribute("data-prism-ui", "1"); ccStyle.textContent = "html.prism-cc-hidden .ytp-caption-window-container{visibility:hidden !important}"; (document.head || document.documentElement).appendChild(ccStyle); }
-    document.documentElement.classList.toggle("prism-cc-hidden", !!on);
+    if (on && !ccStyle) { ccStyle = document.createElement("style"); ccStyle.setAttribute(PV.A("ui"), "1"); ccStyle.textContent = "html[" + PV.A("cc") + "] .ytp-caption-window-container{visibility:hidden !important}"; (document.head || document.documentElement).appendChild(ccStyle); }
+    if (on) document.documentElement.setAttribute(PV.A("cc"), "1"); else document.documentElement.removeAttribute(PV.A("cc"));
   }
   // YouTube TV remembers CC across reloads, so captions PRISM turned on come back on with the next page (2026-11-06: after a reload they
   // were taken for the person's and shown). PRISM keeps a mark that the captions are its own until it turns them off or the person
@@ -186,6 +186,7 @@
   }, true);
 
   var PV = root.__prismVeilNS || (root.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
   var spotted = { up: false, p: 0, at: 0, noise: null, why: "" };
   // the state attributes on <html> (data-prism-live-picture, data-prism-live-text) are development diagnostics: written for an unpacked
   // install alone (bg.js keeps pv:dev), never on a store install, where a page would read what the extension reads
@@ -368,7 +369,7 @@
     if (!on) { if (chip) chip.style.display = "none"; return; }
     if (!chip) {
       chip = document.createElement("button");
-      chip.setAttribute("data-prism-ui", "1"); chip.type = "button";
+      chip.setAttribute(PV.A("ui"), "1"); chip.type = "button";
       chip.textContent = "PRISM: read the picture";
       chip.title = "PRISM reads this channel's picture to spot commercial breaks. The browser asks to share this tab; nothing leaves the browser.";
       chip.style.cssText = "position:fixed;z-index:2147483600;top:76px;right:20px;padding:8px 14px;font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;color:#0A0C0F;background:#F0A83C;border:0;border-radius:9px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5)";
@@ -428,7 +429,7 @@
     qrLook(share.sv, { x: vr.left - br.left, y: vr.top - br.top, w: vr.width, h: vr.height }, br.width, br.height);
     var qr = qrNow, screen = screenNow; qrNow = false; screenNow = null;
     // the veil is left out of the picture unless it was drawn inside the box (full screen can put it there)
-    var inside = [].some.call(document.querySelectorAll("[data-prism-veil]"), function (e) { var r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && box.contains(e); });
+    var inside = [].some.call(document.querySelectorAll("[" + PV.A("veil") + "]"), function (e) { var r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && box.contains(e); });
     var art = inside && PV.spottedCoverInfo ? PV.spottedCoverInfo() : null;
     var behind = false; try { behind = !!(PV.ytvBehindLive && PV.ytvBehindLive(v)); } catch (e) {}
     var cc = ccBuf.join(" "); ccBuf = [];

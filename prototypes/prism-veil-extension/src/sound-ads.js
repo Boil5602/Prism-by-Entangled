@@ -17,6 +17,7 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
   if (PV.soundAdSigns) return;
 
   function vis(e) { try { if (!e) return false; var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; } catch (x) { return false; } }
@@ -129,7 +130,7 @@
   function noteShow(r) {
     try {
       if (!note) {
-        note = document.createElement("div"); note.setAttribute("data-prism-ui", "1");
+        note = document.createElement("div"); note.setAttribute(PV.A("ui"), "1");
         noteRoot = note.attachShadow({ mode: "closed" });
         noteRoot.innerHTML = "<style>:host{all:initial}.n{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483647;display:inline-flex;align-items:center;gap:12px;"
           + "height:34px;padding:0 6px 0 14px;border-radius:17px;background:rgba(20,23,28,.86);color:#E8ECF2;border:1px solid rgba(255,255,255,.14);"

@@ -143,7 +143,21 @@ function scheduleReinject() {
   if (reinjectT) return;
   reinjectT = setTimeout(function () { reinjectT = 0; reinjectOpenTabs(); }, 1500);
 }
-try { chrome.runtime.onInstalled.addListener(function (d) { if (d && (d.reason === "install" || d.reason === "update")) scheduleReinject(); }); } catch (e) {}
+// Stamp the first time PRISM ran on this browser (local-only, never sent anywhere)
+// so the one-time Quiet button suggestion in the panel waits 30 days (2026-12-30).
+function ensureFirstUsed() {
+  try {
+    if (!chrome.storage || !chrome.storage.local) return;
+    chrome.storage.local.get("pv:ui", function (r) {
+      if (chrome.runtime.lastError || !r) return;
+      var cur = r["pv:ui"] && typeof r["pv:ui"] === "object" ? Object.assign({}, r["pv:ui"]) : {};
+      if (typeof cur.firstUsedAt === "number" && cur.firstUsedAt > 0) return;
+      cur.firstUsedAt = Date.now();
+      chrome.storage.local.set({ "pv:ui": cur }, function () { void chrome.runtime.lastError; });
+    });
+  } catch (e) {}
+}
+try { chrome.runtime.onInstalled.addListener(function (d) { ensureFirstUsed(); if (d && (d.reason === "install" || d.reason === "update")) scheduleReinject(); }); } catch (e) {}
 // Switched on again at edge://extensions, or the browser just started: no
 // onInstalled, but a fresh worker with an empty session store. A worker that
 // only woke from idle finds the mark and does nothing.
@@ -151,6 +165,7 @@ try {
   if (chrome.storage && chrome.storage.session) chrome.storage.session.get("booted", function (r) {
     if (chrome.runtime.lastError || (r && r.booted)) return;
     chrome.storage.session.set({ booted: Date.now() });
+    ensureFirstUsed();
     scheduleReinject();
   });
 } catch (e) {}
@@ -854,6 +869,15 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     });
     return true;
   }
+  if (msg && msg.type === "pv:rate") {
+    // the address is this script's own, never one a page gave; the tab opens beside the one the menu was on
+    try {
+      var rt = sender && sender.tab, ro = { url: rateUrl(), active: true };
+      if (rt && typeof rt.index === "number") ro.index = rt.index + 1;
+      chrome.tabs.create(ro, function () { void chrome.runtime.lastError; });
+    } catch (e) {}
+    return;
+  }
   if (msg && msg.type === "prism-cred-get") { credGet(String(msg.src || "list"), sendResponse); return true; }
   if (msg && msg.type === "prism-cred-open") { var u = String(msg.url || ""); if (/^https:\/\/(en\.wikipedia\.org|mediabiasfactcheck\.com|iffy\.news|github\.com\/StevenBlack)\//.test(u)) { try { chrome.tabs.create({ url: u, active: true }); } catch (e) {} } return; }
   if (!msg || !sender.tab) return;
@@ -902,6 +926,26 @@ function wasDeliberate(opener, url) {
 // The browser's menu for this extension has the extension's name as its first item, and that opens this extension's store page in a new tab
 // with the tab you were on as its opener. That page saw no click, called it a popup, and the tab closed as it opened (2026-11-17). A store
 // page that carries this extension's own id is the browser's doing, or harmless: it is left alone.
+// Rate PRISM in the menu (2026-12-27): the store this copy came from, at PRISM's reviews. Safari's copy comes from the App Store
+// (one record for the iPhone and the Mac app) and Firefox's from Mozilla; a Chromium copy says which store by its id, and a copy
+// from no store (a development one) by the browser's name.
+var RATE = {
+  apple: "https://apps.apple.com/app/id6837872114?action=write-review",
+  firefox: "https://addons.mozilla.org/firefox/addon/prism-by-entangled/reviews/",
+  edge: "https://microsoftedge.microsoft.com/addons/detail/gknihggmfffmpocbfakckhkdlnhlegcb",
+  chrome: "https://chromewebstore.google.com/detail/dhdlohmmnplaadhpafnbmamjciapcnfj/reviews"
+};
+function rateUrl() {
+  var base = "", id = "", ua = "";
+  try { base = String(chrome.runtime.getURL("") || ""); } catch (e) {}
+  if (/^safari-web-extension:/i.test(base)) return RATE.apple;
+  if (/^moz-extension:/i.test(base)) return RATE.firefox;
+  try { id = String(chrome.runtime.id || ""); } catch (e) {}
+  if (id && RATE.edge.indexOf(id) > 0) return RATE.edge;
+  if (id && RATE.chrome.indexOf(id) > 0) return RATE.chrome;
+  try { ua = String(navigator.userAgent || ""); } catch (e) {}
+  return /\bEdg\//.test(ua) ? RATE.edge : RATE.chrome;
+}
 function isOwnListing(url) {
   try { return /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore|microsoftedge\.microsoft\.com\/addons)\//i.test(url) && url.indexOf(chrome.runtime.id) >= 0; } catch (e) { return false; }
 }

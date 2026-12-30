@@ -81,7 +81,7 @@ const port = server.address().port;
 const urlOf = (p) => "http://" + p.host + ":" + port + "/" + p.page;
 
 const COVERS = `JSON.stringify({ w: innerWidth, h: innerHeight, version: document.documentElement.getAttribute("data-prism-version") || "", title: document.title,
-  covers: Array.from(document.querySelectorAll("[data-prism-why]")).map(function (c) { var r = c.getBoundingClientRect(); return { why: c.getAttribute("data-prism-why"), w: Math.round(r.width), h: Math.round(r.height) }; }) })`;
+  covers: Array.from(document.querySelectorAll(("[" + (JSON.parse(document.documentElement.getAttribute("data-prism-names") || "{}")["why"] || "data-prism-why") + "]"))).map(function (c) { var r = c.getBoundingClientRect(); return { why: c.getAttribute((JSON.parse(document.documentElement.getAttribute("data-prism-names") || "{}")["why"] || "data-prism-why")), w: Math.round(r.width), h: Math.round(r.height) }; }) })`;
 // a page's covers once they have stood still for a second and a half (four seconds at least, twelve at most)
 async function settled(read) {
   const t0 = Date.now(); let last = "", since = Date.now(), got = null;

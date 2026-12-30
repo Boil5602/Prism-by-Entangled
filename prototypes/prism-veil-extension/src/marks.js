@@ -19,7 +19,7 @@
     - nothing is hidden, dimmed, reordered or blocked; unlisted = grey disk
     - lists arrive from bg.js (signed, verified, cached a day); pages never
       fetch them and never ask unless the switch is on
-    - marks are inert to the page: [data-prism-ui] spans, capture-phase click
+    - marks are inert to the page: spans with the attribute PV.A("ui"), capture-phase click
       with stopPropagation, no attributes touched on the page's own anchors
     - shadow DOM feeds (MSN etc.) are walked via PV.collectRoots
     - bounded: a page gets at most MAX marks, rescans are throttled
@@ -27,6 +27,7 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
   if (window !== window.top) return;   // page-level feature: top frame only (the veil runs in player embeds too)
   var MAX = 600, on = false, timer = 0, count = 0, mo = null;
   var TIER_COLORS = { r: "#f85149", y: "#d29922", g: "#3fb950", none: "#7d8590" };
@@ -139,7 +140,7 @@
   var card = null, cardFor = null;
   function credCard(ms, hint) {
     var c = document.createElement("div");
-    c.setAttribute("data-prism-ui", "1");
+    c.setAttribute(PV.A("ui"), "1");
     c.style.cssText = "position:fixed;z-index:2147483647;max-width:320px;background:#0F1216;color:#F2F4F7;border:1px solid #3A4250;border-radius:10px;padding:9px 12px;" +
       "font:12px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.6);pointer-events:none;text-align:left;white-space:normal";
     var h = document.createElement("div"); h.textContent = "Source reliability"; h.style.cssText = "font-weight:600;color:#FFFFFF;margin:0 0 4px"; c.appendChild(h);
@@ -174,7 +175,7 @@
   var scrim = null;
   function scrimOn() {
     if (scrim || !noHover()) return;
-    scrim = document.createElement("div"); scrim.setAttribute("data-prism-ui", "1");
+    scrim = document.createElement("div"); scrim.setAttribute(PV.A("ui"), "1");
     scrim.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483646;background:transparent;pointer-events:auto;-webkit-tap-highlight-color:transparent";
     var born = Date.now();   // the press that brought the card may still send its own click: that one is taken and the card stays
     var take = function (e) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} if (Date.now() - born > 350) hideCredTip(); };
@@ -195,7 +196,7 @@
   PV.showTextTip = function (anchor, text) {
     hideCredTip(); armAway(); cardFor = anchor;
     if (noHover()) { var mine = anchor; setTimeout(function () { hideCredTip(mine); }, 6000); }   // a line of help in the panel is still wanted on a phone: it goes at the next press, or by itself
-    card = document.createElement("div"); card.setAttribute("data-prism-ui", "1"); card.textContent = text;
+    card = document.createElement("div"); card.setAttribute(PV.A("ui"), "1"); card.textContent = text;
     card.style.cssText = "position:fixed;z-index:2147483647;max-width:320px;background:#0F1216;color:#F2F4F7;border:1px solid #3A4250;border-radius:10px;padding:9px 12px;" +
       "font:12px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.6);pointer-events:none;text-align:left;white-space:normal";
     (document.fullscreenElement || document.documentElement).appendChild(card);
@@ -210,7 +211,7 @@
   // ---- marks on links
   function mark(ms) {
     var s = document.createElement("span");
-    s.setAttribute("data-prism-ui", "1"); s.setAttribute("data-prism-mark", "1"); s.setAttribute("role", "link");
+    s.setAttribute(PV.A("ui"), "1"); s.setAttribute(PV.A("mark"), "1"); s.setAttribute("role", "link");
     s.style.cssText = "display:inline-block;margin:0 0 0 4px;vertical-align:middle;line-height:0;font-size:0;cursor:help;position:relative;z-index:1;flex:none;" +
       "filter:drop-shadow(0 0 1px rgba(255,255,255,.9))";
     s.appendChild(glyph(ms, 0.85));
@@ -228,12 +229,12 @@
     return s;
   }
   function markAnchor(a) {
-    if (count >= MAX || a.hasAttribute("data-prism-marked")) return;
+    if (count >= MAX || a.hasAttribute(PV.A("marked"))) return;
     var href = a.getAttribute("href"); if (!href || href.charAt(0) === "#" || /^(javascript|mailto|tel):/i.test(href)) return;
     var u; try { u = new URL(href, location.href); } catch (e) { return; }
     if (regDomain(u.hostname) === SITE) return;             // stays on this site: not a source mark
-    if (a.closest && a.closest("[data-prism-ui]")) return;   // our own UI
-    a.setAttribute("data-prism-marked", "");                 // scanned once; an unrated link is left as-is
+    if (a.closest && a.closest("[" + PV.A("ui") + "]")) return;   // our own UI
+    a.setAttribute(PV.A("marked"), "");                 // scanned once; an unrated link is left as-is
     var ms = marksFor(u.href); if (!anyInfo(ms)) return;
     var text = (a.textContent || "").trim();
     if (!text) return;                                       // image-only / icon anchors: a glyph would float oddly
@@ -244,7 +245,7 @@
     if (!on || !loadedAny()) return;
     var roots = (PV.collectRoots && PV.collectRoots()) || [document];
     for (var r = 0; r < roots.length; r++) {
-      var list; try { list = roots[r].querySelectorAll("a[href]:not([data-prism-marked])"); } catch (e) { continue; }
+      var list; try { list = roots[r].querySelectorAll("a[href]:not([" + PV.A("marked") + "])"); } catch (e) { continue; }
       for (var i = 0; i < list.length && count < MAX; i++) markAnchor(list[i]);
     }
   }
@@ -253,8 +254,8 @@
     var roots = (PV.collectRoots && PV.collectRoots()) || [document];
     roots.forEach(function (root) {
       try {
-        root.querySelectorAll("[data-prism-mark]").forEach(function (d) { d.remove(); });
-        root.querySelectorAll("[data-prism-marked]").forEach(function (a) { a.removeAttribute("data-prism-marked"); });
+        root.querySelectorAll("[" + PV.A("mark") + "]").forEach(function (d) { d.remove(); });
+        root.querySelectorAll("[" + PV.A("marked") + "]").forEach(function (a) { a.removeAttribute(PV.A("marked")); });
       } catch (e) {}
     });
     count = 0;

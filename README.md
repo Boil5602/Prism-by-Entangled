@@ -46,8 +46,8 @@ PRISM menu > Updates, and only the files that changed are downloaded.
 - **You already have it.** A heads-up when a title you are about to rent or buy is
   included in something you already pay for.
 - **Ads covered.** Video, picture, text and music ads are covered with nature scenes
-  and quiet. PRISM observes only; it never signs in for you, breaks DRM or disguises
-  itself. See [how PRISM treats the services it shows](docs/third-party-services-policy.md).
+  and quiet. PRISM observes only; it never signs in for you or breaks DRM. What it
+  puts on a page may vary from load to load so a site cannot easily undo its covers. See [how PRISM treats the services it shows](docs/third-party-services-policy.md).
 - **Music with a view.** A music player with audio-reactive scenes and private
   listening to your phone.
 - **Your phone is the remote.** Pair by QR code. It is a keyboard for the screen, a

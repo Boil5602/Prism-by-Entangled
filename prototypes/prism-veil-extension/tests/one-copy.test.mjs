@@ -3,7 +3,7 @@
   open and leaves the old copy running, so three updates gave one page three PRISM buttons. A copy that reads another copy's
   mark on the page's root stands down: its covers and its own button go, and it idles.
 */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -11,6 +11,12 @@ import { loadVeil } from "./harness.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (f) => readFileSync(join(here, "..", "src", f), "utf8");
+
+// The scripts start timers of their own. Each is stopped when this file ends: one that fires after the page is gone throws, and the
+// run ends as failed with every test passed (2026-12-26, about one run in six).
+const timers = [], real = { setTimeout: globalThis.setTimeout, setInterval: globalThis.setInterval };
+["setTimeout", "setInterval"].forEach((k) => { globalThis[k] = function () { const id = real[k].apply(this, arguments); timers.push(id); return id; }; });
+afterAll(() => { Object.assign(globalThis, real); timers.forEach((id) => { clearTimeout(id); clearInterval(id); }); });
 
 let sent = [], listeners = [];
 function start() {
@@ -29,12 +35,23 @@ const root = () => document.documentElement;
 const tell = (msg, sender) => listeners.forEach((f) => f(msg, sender || {}, () => {}));
 
 describe("one copy of the scripts a page", () => {
-  it("writes its mark as it starts, and says nothing to the background where no other copy was there", () => {
+  it("writes no mark as it starts, and says nothing to the background where no other copy was there", () => {
     root().removeAttribute("data-prism-copy");
     const PV = start();
-    expect(root().getAttribute("data-prism-copy")).toMatch(/^[a-z0-9]{6,}$/);
+    expect(root().getAttribute("data-prism-copy")).toBe(null);            // 2026-12-29: nothing with a fixed name is left on the page
+    expect(PV.__copy).toMatch(/^[a-z0-9]{6,}$/);
     expect(sent.filter((m) => m.type === "pv:copy-hello")).toEqual([]);
     expect(PV.suppressed()).toBe(false);
+  });
+  it("learns of a copy already there with no mark on the page, and tells the background", () => {
+    root().removeAttribute("data-prism-copy");
+    const first = start(), id1 = first.__copy;
+    const second = start();
+    expect(second.__copy).not.toBe(id1);
+    const hello = sent.filter((m) => m.type === "pv:copy-hello");
+    expect(hello.length).toBe(1);
+    expect(hello[0].copy).toBe(second.__copy);
+    expect(root().getAttribute("data-prism-copy")).toBe(null);
   });
   it("tells the background when it starts in a page that carries another copy's mark", () => {
     root().setAttribute("data-prism-copy", "oldcopy1");
@@ -62,7 +79,7 @@ describe("one copy of the scripts a page", () => {
     let removed = 0; PV.removePill = () => { removed++; };
     const newer = document.createElement("prism-popup-button"); root().appendChild(newer);
     tell({ type: "pv:copy-newer", copy: "oldercopy", at: Date.now() - 60000 });
-    tell({ type: "pv:copy-newer", copy: root().getAttribute("data-prism-copy"), at: Date.now() + 5 });
+    tell({ type: "pv:copy-newer", copy: PV.__copy, at: Date.now() + 5 });
     expect(PV.suppressed()).toBe(false);
     tell({ type: "pv:copy-newer", copy: "newercopy", at: Date.now() + 5 });
     expect(PV.suppressed()).toBe(true);

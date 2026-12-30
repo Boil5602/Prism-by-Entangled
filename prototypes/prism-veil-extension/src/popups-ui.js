@@ -20,6 +20,7 @@
 (function () {
   "use strict";
   var PV = window.__prismVeilNS || (window.__prismVeilNS = {});
+  if (!PV.A) PV.A = function (k) { return "data-prism-" + k; }; if (!PV.TAG) PV.TAG = function () { return "prism-popup-button"; };   // src/dom.js gives the names of this load; without it (a test of this file alone) the fixed ones
   // A PAGE THAT REFUSES INLINE STYLES (2026-12-01, seen on entangled.world in Safari on an iPhone: the button was bare words and
   // a triangle the size of the page). A page's `style-src 'self'` policy has no word for a <style> element made by a script.
   // Chrome and Firefox do not hold an extension's elements to it; Safari does, so the style element is there and gives no sheet.
@@ -238,6 +239,7 @@ opacity:.45;cursor:pointer;user-select:none;-webkit-backdrop-filter:blur(6px);ba
 .pill.dissolve .lbl{opacity:0}\
 .pill.collapsed{right:14px;padding:0;width:34px;height:34px;border-radius:50%;justify-content:center;opacity:.6;background:rgba(20,23,28,.5);border-color:rgba(255,255,255,.3);box-shadow:0 2px 6px rgba(0,0,0,.4)}\
 .pill.collapsed:hover{opacity:1}\
+.pill.collapsed.glow{opacity:1;border-color:#F0A83C}\
 .pill .tri{display:none;line-height:0}.pill.collapsed .tri{display:block}.pill .tri svg{display:block;width:20px;height:20px}\
 .pill.collapsed .lbl,.pill.collapsed .x{display:none}\
 .pill .x{opacity:.7;font-size:33px;line-height:1;display:inline-flex;align-items:center;justify-content:center;align-self:stretch;width:36px;margin:0 -12px 0 -6px;padding-bottom:7px;border-radius:0 14px 14px 0}\
@@ -301,8 +303,8 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
 
   function mount() {
     if (host) return;
-    host = document.createElement("prism-popup-button");
-    host.setAttribute("data-prism-veil", "1");
+    host = document.createElement(PV.TAG());
+    host.setAttribute(PV.A("veil"), "1");
     // the host is an unregistered custom element, and a page may hide every one it does not know (Reddit: :not(:defined) is hidden,
     // 2026-11-04, the button gone on Reddit and the popup's switch unable to bring it back): inline !important outranks the page
     host.style.setProperty("visibility", "visible", "important");
@@ -337,7 +339,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
       try { if (navigator.vibrate) { navigator.vibrate(12); return; } } catch (e) {}
       var h = null;
       try {
-        h = document.createElement("div"); h.setAttribute("data-prism-ui", "1"); h.setAttribute("aria-hidden", "true"); h.style.cssText = "display:none!important";
+        h = document.createElement("div"); h.setAttribute(PV.A("ui"), "1"); h.setAttribute("aria-hidden", "true"); h.style.cssText = "display:none!important";
         var sr = h.attachShadow({ mode: "closed" }), lb = document.createElement("label"), inp = document.createElement("input");
         inp.type = "checkbox"; inp.setAttribute("switch", ""); lb.appendChild(inp); sr.appendChild(lb);
         document.documentElement.appendChild(h);
@@ -396,7 +398,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     addEventListener("resize", function () { if (!mv) pillPlace(); });
     pill.addEventListener("contextmenu", function (e) { if (mv || Date.now() - movedAt < 600) e.preventDefault(); });
     pillPlace();
-    pill.addEventListener("click", function (e) { e.stopPropagation(); if (Date.now() - movedAt < 600) return; if (PV.cancelReportPick && PV.cancelReportPick()) return; if (autoSmall && !prefs.collapsed) { autoSmall = false; applyPrefs(prefs); togglePanel(); return; } if (pill.classList.contains("collapsed")) { setCollapsed(false); return; } togglePanel(); });
+    pill.addEventListener("click", function (e) { e.stopPropagation(); if (Date.now() - movedAt < 600) return; if (PV.cancelReportPick && PV.cancelReportPick()) return; if (quiet()) { togglePanel(); return; } if (autoSmall && !prefs.collapsed) { autoSmall = false; applyPrefs(prefs); togglePanel(); return; } if (pill.classList.contains("collapsed")) { setCollapsed(false); return; } togglePanel(); });
     // this site's reliability: the styled card above the pill (same card as
     // the link marks), not a browser title bubble
     pill.addEventListener("mouseenter", function () { if (pill.__credMs && PV.showCredTip && !panelOpen) PV.showCredTip(pill, pill.__credMs, "Open the panel for the Why? links"); });
@@ -446,6 +448,17 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
   // the name, a notice brings the words back, and one press on the circle opens the panel (a circle the person made with the
   // arrow opens to the name first, as it did). Not while the panel is open, a report is being picked, or PRISM is off (those
   // words stay to be read).
+  // Quiet button (2026-12-29, asked for): the button stays the circle. A notice makes the circle glow and brings no words, one
+  // press on the circle opens the panel, and the panel open leaves it a circle. A setting for all sites (pv:ui.quietButton) that
+  // a site may answer for itself (report.js, SITE_CHOICES). The words come back only while a report is being picked, because
+  // they say how to stop it.
+  function quiet() { try { return !picking && !!(PV.prefHere ? PV.prefHere("quietButton") : ui("quietButton")); } catch (e) { return false; } }
+  var quietWas = false;
+  PV.applyPillQuiet = function () {
+    var q = quiet(), changed = q !== quietWas;
+    if (changed) { quietWas = q; applyPrefs(prefs); }
+    if (panelOpen && (changed || (view === "bar" && panel && panel.querySelector(".qhint") && !quietHintDue()))) renderPanel();
+  };
   var SMALL_MS = 5000, autoSmall = false, smallTimer = 0, touchy = false;
   try { touchy = matchMedia("(pointer:coarse)").matches; } catch (e) {}
   function armSmall() {
@@ -460,10 +473,10 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
   function applyPrefs(p) {
     prefs = p || {};
     if (!pill) return;
-    pill.classList.toggle("collapsed", !!prefs.collapsed || autoSmall);
+    pill.classList.toggle("collapsed", !!prefs.collapsed || autoSmall || quiet());
     armSmall();
     pill.classList.toggle("hidden", !!prefs.hidden || fullscreenNow());
-    if (prefs.collapsed || prefs.hidden) closePanel();
+    if ((prefs.collapsed && !quiet()) || prefs.hidden) closePanel();
     scheduleMorph();   // a notice that waited for the button (made, shown again, out of fullscreen) is due now
   }
   function fullscreenNow() {
@@ -482,7 +495,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
       var all = document.body.querySelectorAll("*");
       for (var i = 0; i < all.length && i < 2500; i++) {
         var el = all[i];
-        if (el === host || el.hasAttribute("data-prism-veil") || el.hasAttribute("data-prism-ui")) continue;
+        if (el === host || el.hasAttribute(PV.A("veil")) || el.hasAttribute(PV.A("ui"))) continue;
         var cs = getComputedStyle(el);
         if (cs.position !== "fixed" && cs.position !== "sticky") continue;
         var r = el.getBoundingClientRect();
@@ -540,13 +553,13 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     if (glowAnim) { try { glowAnim.cancel(); } catch (e0) {} glowAnim = null; }
     if (on) {
       autoSmall = false; if (smallTimer) { clearTimeout(smallTimer); smallTimer = 0; }
-      pill.classList.remove("collapsed");
+      if (!quiet()) pill.classList.remove("collapsed");
       pill.classList.add("glow");
       if (!reduced) { try { glowAnim = pill.animate([{ boxShadow: "0 0 6px 1px rgba(240,168,60,.45)" }, { boxShadow: "0 0 18px 5px rgba(240,168,60,.95)" }], { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" }); } catch (e1) {} }
       return;
     }
     pill.classList.remove("glow");
-    if (panelOpen && prefs.collapsed) setCollapsed(false);
+    if (panelOpen && prefs.collapsed && !quiet()) setCollapsed(false);
     else applyPrefs(prefs);
   }
   function setLabel(text, accent) {
@@ -561,7 +574,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
   function veilIsOff() { return !!(PV.veilOff && PV.veilOff()); }
   function baseLabel() { return picking ? "✕ Cancel report" : veilIsOff() ? "PRISM off" : "PRISM"; }
   function restLabel() { if (!pill) return; pill.classList.toggle("off", veilIsOff() && !picking); setLabel(baseLabel(), picking); if (autoSmall && (picking || veilIsOff())) { autoSmall = false; applyPrefs(prefs); } else armSmall(); }
-  PV.onReportPick = function (on) { picking = !!on; if (on) closePanel(); restLabel(); if (!on) scheduleMorph(); };
+  PV.onReportPick = function (on) { picking = !!on; if (on) closePanel(); restLabel(); applyPrefs(prefs); if (!on) scheduleMorph(); };
   PV.onVeilToggle = function () { restLabel(); if (panelOpen) renderPanel(); };
 
   // ---- the panel ------------------------------------------------------------
@@ -676,8 +689,8 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     ".qbarwrap,.qsheet{font:15px/1.3 'Segoe UI',-apple-system,Roboto,sans-serif;color:#F2F4F7}",
     ".panel.qbarwrap{background:none;border:0;box-shadow:none;overflow:visible;max-height:none;width:auto;max-width:calc(100vw - 28px);border-radius:0}",
     // one height for every page of the menu (2026-11-25, asked for: the sheet changed its height with each page). It is the
-    // height of the All sites tab; a longer page scrolls inside it.
-    ".panel.qsheet{width:min(390px,calc(100vw - 28px));height:560px;max-height:80vh;border-radius:16px}",
+    // height of the All sites tab; a longer page scrolls inside it. One row more since Rate PRISM (2026-12-27).
+    ".panel.qsheet{width:min(390px,calc(100vw - 28px));height:611px;max-height:80vh;border-radius:16px}",
     ".qbody{padding:14px 14px 4px}",
     "button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:left}",
     "button:focus-visible{outline:2px solid #F0A83C;outline-offset:2px}",
@@ -688,6 +701,12 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     ".qc:hover{color:#F2F4F7}",
     ".qbd{position:absolute;top:7px;left:50%;margin-left:6px;min-width:18px;height:18px;border-radius:9px;background:#F0A83C;color:#0A0C0F;font:700 11px/18px 'Segoe UI',-apple-system,Roboto,sans-serif;text-align:center;padding:0 4px}",
     ".qover{margin-bottom:8px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.6);max-height:50vh;overflow:auto}.qover .qlist{margin:0}",
+    ".qhint{padding:11px 13px;background:#1D222A;border:1px solid rgba(240,168,60,.45);display:flex;flex-direction:column;gap:7px;max-width:340px}",
+    ".qhint .qht{display:flex;align-items:center;gap:8px;font:600 14px/1.3 'Segoe UI',-apple-system,Roboto,sans-serif;color:#F2F4F7}",
+    ".qhint .qht .qi{color:#F0A83C;width:19px;height:19px}",
+    ".qhint .qhd{font:13px/1.35 'Segoe UI',-apple-system,Roboto,sans-serif;color:#C8CFD8}",
+    ".qhint .qha{display:flex;gap:8px;margin-top:2px}",
+    ".qhint .qmini.pri{background:linear-gradient(#F7C469,#E39A2C);color:#0A0C0F;border-color:#0A0C0F}",
     ".qsw{flex:none;display:inline-block;width:60px;height:30px;border-radius:9px;border:1px solid #2C333E;background:#0A0C0F;position:relative}",
     ".qsw span{position:absolute;left:2px;top:2px;width:30px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 11px/1 'Segoe UI',-apple-system,Roboto,sans-serif;color:#F2F4F7;background:linear-gradient(#4A5362,#2F3642)}",
     ".qsw.on{border-color:#F0A83C}.qsw.on span{left:26px;color:#0A0C0F;background:linear-gradient(#F7C469,#E39A2C)}",
@@ -815,7 +834,7 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
   // what was stopped on this visit, one row each: a window opens by Open, a unit held in the page is looked at by Preview
   function blockedRows() {
     return listRows().map(function (v) {
-      var dest = v.dest, inPage = !!(PV.inpageHeld && PV.inpageHeld(dest)), noAddress = /\.invalid$/.test(dest), right = [];
+      var dest = v.dest, inPage = !!(PV.inpageHeld && PV.inpageHeld(dest)), noAddress = /\.invalid$/.test(dest) || (dest === "(blank)" && !/^(https?:|blob:|data:)/i.test(String(v.url || ""))), right = [];
       if (inPage) right.push(qmini("Preview", function () { previewWith(site, dest); }));
       else if (!noAddress) right.push(qmini("Open", function () {
         var o = policy.open(site, dest); if (!o) return;
@@ -854,12 +873,44 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     placePanel();
     if (keep) panel.scrollTop = keep;
   }
+  // One-time Quiet button suggestion after 30 days of local use (2026-12-30): shown inside the
+  // open PRISM panel only, never unprompted on the page, and dismissed permanently on either choice
+  // or once the person switches Quiet button on themselves.
+  var QUIET_HINT_MS = 30 * 86400 * 1000;
+  function quietHintDue() {
+    if (ui("quietButton") || ui("quietHintDone")) return false;
+    var at = ui("firstUsedAt");
+    return typeof at === "number" && at > 0 && (Date.now() - at) >= QUIET_HINT_MS;
+  }
+  function quietHintCard() {
+    var box = el("div", "qover qhint"); box.setAttribute("data-q", "quiet-hint");
+    add(box,
+      add(el("div", "qht"), ico("btn"), el("span", null, "Try Quiet button?")),
+      el("div", "qhd", "Keeps the PRISM button as a small circle. You can change it anytime in More."),
+      add(el("div", "qha"),
+        (function () {
+          var b = qmini("Turn on", function () {
+            setUi("quietButton", true);
+            setUi("quietHintDone", true);
+            if (PV.applyPillQuiet) PV.applyPillQuiet();
+          });
+          b.classList.add("pri"); b.setAttribute("data-q", "quiet-on");
+          return b;
+        })(),
+        (function () {
+          var b = qmini("Keep as is", function () { setUi("quietHintDone", true); });
+          b.setAttribute("data-q", "quiet-keep");
+          return b;
+        })()));
+    return box;
+  }
   // ---- the bar
   function renderBar() {
     var vtotal = listRows().length;
     if (!vtotal) popsUp = false;
     var off = veilIsOff();
     if (popsUp) add(panel, add(el("div", "qover"), qlist(blockedRows())));
+    else if (quietHintDue()) add(panel, quietHintCard());
     // No switches over the bar (2026-11-28, asked for the Suggested and AI-made chips to go: the bar holds its four cells and the
     // list of stopped popups, nothing more; the two settings have their rows under This site and All sites).
     var bar = el("div", "qbar");
@@ -903,6 +954,19 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     e.setAttribute("data-k", k);
     return qrow(icon, label, [g, e]);
   }
+  // the same choice with a switch: the globe follows the setting for all sites, the switch is this site's own answer
+  function hereSw(icon, label, k) {
+    var own = PV.siteChoice ? PV.siteChoice(k) : null, val = own === null ? prefAll(k) : own;
+    var g = tapBtn("qglb" + (own === null ? " on" : ""), [ico("globe")], function () { if (own !== null && PV.setSiteChoice) PV.setSiteChoice(k, null); renderPanel(); },
+      own === null ? label + ": follows the setting for all sites" : label + ": use the setting for all sites");
+    g.setAttribute("data-k", k);
+    var s = qsw(label + " on this site", val, function (on) {
+      if (PV.setSiteChoice) PV.setSiteChoice(k, on);
+      if (k === "quietButton" && on && !ui("quietHintDone")) setUi("quietHintDone", true);
+    });
+    s.setAttribute("data-k", k);
+    return qrow(icon, label, [g, s]);
+  }
   function ratingDots() {
     var ms = PV.credSite ? PV.credSite() : null, d = el("span", "qdots");
     (PV.CRED_SOURCES || []).forEach(function (src, i) { var m = ms ? ms[i] : null, x = el("span", "qdot"); x.style.background = PV.credColor(m && !m.off && m.tier ? m.tier : null); d.appendChild(x); });
@@ -931,7 +995,8 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
       qrow("btn", "PRISM button", [qsw("PRISM button on this site", !policy.prefs(site).hidden, function (on) {
         policy.setHidden(site, !on); if (on) policy.setCollapsed(site, false);
         applyPrefs(effectivePrefs());   // off: the button and this menu go now; the toolbar brings them back
-      })])
+      })]),
+      hereSw("btn", "Quiet button", "quietButton")
     ]));
   }
   function allTab(b) {
@@ -940,8 +1005,12 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     var go = function (icon, label, name) { return qrow(icon, label, [], function () { goTo(name); }); };
     add(b, qlist([go("video", "Video ads", "video"), go("tv", "Live TV", "livetv"), go("feed", "Feeds", "feeds"), go("shield", "Source ratings", "ratings"),
       go("pic", "Pictures", "pics"), go("win", "Popups", "popsall"), go("more", "More", "more"),
-      qrow("share", "Share PRISM", [shareNote, qmini("Share", sharePrism)])]));
+      qrow("share", "Share PRISM", [shareNote, qmini("Share", sharePrism)]),
+      qrow("star", "Rate PRISM", [], ratePrism)]));
   }
+  // Rate PRISM (2026-12-27, a way to rate PRISM was asked for): a row a person presses, never a question PRISM puts. The background
+  // opens this browser's own store at PRISM's reviews; the address is chosen there, and nothing is sent or counted until the press.
+  function ratePrism() { try { chrome.runtime.sendMessage({ type: "pv:rate" }, function () { void chrome.runtime.lastError; }); } catch (e) {} }
   // Share PRISM (2026-12-11, asked for a way to pass PRISM on): the page that links every store, so the friend picks their own
   // browser. A phone or tablet opens its share sheet; a PC copies the link (the Windows share box is no help there).
   var SHARE_URL = "https://entangled.world/prism/extensions", shareNote = "";
@@ -1110,6 +1179,10 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
       add(b, head("More", null, true), qlist([
         !touchy && qrow("zoom", "Small view", [qsw("Small view", ui("smallView") !== false, function (on) { setUi("smallView", on); })]),
         glowRow(),
+        qrow("btn", "Quiet button", [qsw("Quiet button on all sites", !!ui("quietButton"), function (on) {
+          setUi("quietButton", on || undefined);
+          if (on && !ui("quietHintDone")) setUi("quietHintDone", true);
+        })]),
         qrow("sync", "Rule updates", [qsw("Rule updates", !!ui("packUpdates"), function (on) {
           setUi("packUpdates", on);
           if (on) { try { chrome.runtime.sendMessage({ type: "pv:pack-check" }, function () { void chrome.runtime.lastError; }); } catch (e) {} }
@@ -1137,13 +1210,13 @@ h2+.toggle,h3+.toggle,.sub+.toggle{border-top:0}\
     if (!setFrame) return;
     setWant = +h || setWant;
     h = Math.max(240, Math.min(setWant, innerHeight - 32));
-    setFrame.style.height = h + "px"; try { setHost.setAttribute("data-prism-settings-h", String(h)); } catch (e) {}   // read by the checks: the settings said how tall they are
+    setFrame.style.height = h + "px"; try { setHost.setAttribute(PV.A("settings-h"), String(h)); } catch (e) {}   // read by the checks: the settings said how tall they are
   }
   function settingsToggle(tabId, pass) {
     if (setHost) { settingsClose(); return true; }
     try {
       closePanel();
-      setHost = document.createElement("div"); setHost.setAttribute("data-prism-ui", "1");
+      setHost = document.createElement("div"); setHost.setAttribute(PV.A("ui"), "1");
       var root = setHost.attachShadow({ mode: "closed" });
       var st = document.createElement("style");
       st.textContent = ":host{all:initial}.dim{position:fixed;inset:0;z-index:2147483647;background:rgba(6,8,11,.62)}"
