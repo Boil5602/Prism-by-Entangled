@@ -116,7 +116,7 @@ Content blocking is a shell feature, not an adapter: network-level filtering fro
 | `trackers` | on | EasyPrivacy (community) |
 | `scam-disinfo` | off | StevenBlack `fakenews` hosts list (community, MIT) — known hoax/scam/disinfo domains |
 
-Rules: users can disable any category, add their own list URLs, and inspect exactly which category (and therefore whose judgment) blocked a given request — the blocked-request log names the list. Anthropic-of-the-project stance: the shell never ships an unlabeled "truth filter"; every filtering decision is traceable to a named, inspectable source the user chose to enable.
+Rules: users can disable any category, add their own list URLs, and inspect exactly which category (and therefore whose judgment) blocked a given request — the blocked-request log names the list. Project stance: the shell never ships an unlabeled "truth filter"; every filtering decision is traceable to a named, inspectable source the user chose to enable.
 
 **Credibility labeling (adapter, not blocking).** For contested-but-legal news sources, the shell labels rather than censors: an optional `news-credibility` adapter badges links/tiles with the source outlet's reliability rating. v0.1 data source: Wikipedia's Perennial Sources list (CC BY-SA, community-adjudicated, methodology public), chosen for transparency over coverage; the badge links to the rating's rationale. Alternative datasets (e.g., Iffy Index/MBFC) may be offered as clearly labeled options where licensing allows. Labeling is off by default, per-tile, and never hides content — informing the reader is the feature; deciding for them is not.
 
